@@ -1,0 +1,103 @@
+# Development
+
+The source is split into modules (HTML, 6 CSS files, ES modules). The build step joins them back into one file,
+`dist/index.html`. The original single-file version is kept in the tag
+[`v0-single-file`](https://github.com/blandjelly/f1-in-motion/tree/v0-single-file).
+
+Related documents: [ARCHITECTURE.md](ARCHITECTURE.md) (modules, data flow, rules),
+[TESTING.md](TESTING.md) (tests and console handles).
+
+## Quick start
+
+Requires Node.js 18+.
+
+```powershell
+npm install
+```
+
+```powershell
+npm run dev
+```
+
+Open http://localhost:8080. Edit files in `src/` and reload the browser (no build needed).
+
+```powershell
+npm run build
+```
+
+Creates `dist/index.html`: one self-contained file that opens with a double click and can be published as an artifact.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | serves `src/` at http://localhost:8080 (ES modules do not load from `file://`) |
+| `npm run build` | builds `dist/index.html` (esbuild) |
+| `npm run preview` | serves `dist/` at http://localhost:8080 to preview the build |
+| `npm test` | builds and runs the `layout`, `interactions` and `model` tests (about 1 min) |
+| `npm run test:autopilot` | a full real-time autopilot run (~2.5 min) |
+| `npm run screenshots -- 1920x1080` | 3D screenshots of every chapter into `tests/out/` |
+
+An internet connection is needed: Three.js 0.170 loads from `cdn.jsdelivr.net` (through the `importmap` in `<head>`),
+and the Barlow and Barlow Condensed fonts from Google Fonts. Offline, the page falls back to 2D: the telemetry works,
+the 3D scene does not.
+
+`npm install` may warn about esbuild's install scripts ("install-scripts"). This can be ignored: esbuild works
+without them.
+
+## Repository layout
+
+```
+├─ src/                       page source (edit this)
+│  ├─ index.html              all the HTML: top bar, 10 chapters, HUD; links to the CSS and the two scripts
+│  ├─ css/                    styles, in cascade order
+│  │  ├─ base.css             colour variables (:root), scale --s, backdrop, stage
+│  │  ├─ topbar.css           top bar, chapter menu, buttons (.ghost, .go)
+│  │  ├─ chapters.css         chapters and panels: hero, .pan, charts, eras, game, Finish
+│  │  ├─ hud.css              telemetry (bottom left) and timing with minimap (bottom right)
+│  │  ├─ overlays.css         loading message, toast, body.cutaway
+│  │  └─ responsive.css       @media breakpoints for narrow and short windows, reduced motion
+│  └─ js/
+│     ├─ main.js              page logic entry: 2D fallback and frame loop
+│     ├─ core.js              window.F1, $, $$, clamp, lerp, reduce
+│     ├─ state.js             shared flags (ui.lapsDirty)
+│     ├─ sim/                 model: circuit, physics, event prediction
+│     ├─ ui/                  HUD, scrolling, autopilot, lights, game, sound, chart, eras
+│     └─ scene/               3D scene (separate entry: scene/index.js)
+├─ tools/
+│  ├─ build.mjs               src/ → dist/index.html
+│  └─ serve.mjs               small static file server with no dependencies
+├─ tests/                     Playwright tests (open dist/index.html)
+├─ docs/                      technical documentation
+├─ CLAUDE.md                  guidance for Claude Code sessions
+└─ dist/                      build output (not committed)
+```
+
+## Common changes
+
+| I want to… | Where |
+|---|---|
+| change a chapter's text | `src/index.html`, the matching `<section id="…">` |
+| add an era to the history | the `ERAS` array in `src/js/ui/eras.js` |
+| change how long autopilot stays on a chapter | the section's `data-dwell` attribute in `src/index.html` |
+| change the car's performance | the `PH` object in `src/js/sim/physics.js`; then `npm run test:model` and fix the numbers in the texts |
+| change the circuit's shape | the `SEGS` array in `src/js/sim/track.js` |
+| change a chapter's camera shot | `pose()` → the matching `case` in `src/js/scene/camera.js` |
+| change the interface colours | variables in `:root` in `src/css/base.css` |
+| change the circuit and surroundings colours | materials `M` in `src/js/scene/materials.js` |
+| change the car's look | `makeCar()` in `src/js/scene/car.js` |
+| add a chapter | a new `<section>` in `src/index.html` + a `case` in `pose()` (+ `data-event` if needed) |
+
+When adding or reordering a chapter, mind the order: chapter `k` in `<main>` has camera `case k` in `pose()`, and the
+3D effects in `scene/index.js` are tied to chapter numbers (`w(1)`, `w(2)`…). Details in
+[ARCHITECTURE.md](ARCHITECTURE.md#chapters).
+
+**When adding a new dimension in CSS, write it as `calc(Npx*var(--s))`**, or it will not scale on large monitors
+(see [Styles and scaling](ARCHITECTURE.md#styles-and-scaling)).
+
+## Publishing as a Claude artifact
+
+Published version: https://claude.ai/artifact/GzZzfvutsFaM58Lerg1Dgb
+
+The artifact is the built file `dist/index.html`. After changes, run `npm run build` and ask Claude to republish
+`dist/index.html` to the same artifact. The page follows the artifact rules: libraries only from an allowed CDN, a
+`claude:search` meta tag in `<head>`, links open in a new tab, `localStorage` wrapped in `try/catch`. If you change the
+page's content, also update the description in `<meta name="claude:search">` in `src/index.html`.

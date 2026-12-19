@@ -9,4 +9,4 @@ film, and a start-lights reaction game.
 The car and circuit are original designs. This is an independent fan project, not affiliated with Formula 1, the FIA
 or any team.
 
-Technical documentation (in Polish) is in [`docs/`](docs/ROZWOJ.md).
+Technical documentation is in [`docs/`](docs/DEVELOPMENT.md).
