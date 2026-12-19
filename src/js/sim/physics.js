@@ -1,0 +1,138 @@
+import { F1, clamp, lerp } from '../core.js';
+import { ui } from '../state.js';
+import { N, kap, ds, cum, L, idxAt, at } from './track.js';
+
+/* ---------- physics: quasi-steady point mass ---------- */
+const PH = { g: 9.81, m: 850, rho: 1.225, CdA: 1.32, ClA: 3.9, mu: 1.62, P: 760000, trac: 1.06 };
+const kL = 0.5 * PH.rho * PH.ClA / PH.m, kD = 0.5 * PH.rho * PH.CdA / PH.m;
+const aAcc = (v, gr = 1) => Math.max(0, Math.min(PH.trac * PH.g * gr + PH.mu * gr * kL * v * v * 0.45, PH.P / (PH.m * Math.max(v, 0.5))) - kD * v * v);
+const aBrk = (v, gr = 1) => PH.mu * gr * (PH.g + kL * v * v) + kD * v * v;
+const VMAX = 100, BRK = 0.9;
+F1.phys = { PH, kL, kD };
+const grip = new Float64Array(N).fill(1);
+let env = null;
+function envelope() {
+  const e = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    const a = Math.abs(kap[i]), mk = PH.mu * grip[i] * kL;
+    e[i] = a <= mk ? VMAX : Math.min(VMAX, Math.sqrt(PH.mu * grip[i] * PH.g / (a - mk)));
+  }
+  for (let k = 2 * N - 1; k >= 0; k--) {
+    const i = k % N, j = (i + 1) % N, lim = Math.sqrt(e[j] * e[j] + 2 * BRK * aBrk(e[j], grip[j]) * ds[i]);
+    if (lim < e[i]) e[i] = lim;
+  }
+  return e;
+}
+function newGrip() {
+  const f = [0, 1, 2].map(() => 1 + (Math.random() - 0.5) * 0.024);
+  for (let i = 0; i < N; i++) grip[i] = f[Math.min(2, Math.floor(cum[i] / L * 3))];
+  env = envelope();
+}
+newGrip();
+const envAt = s => { const [i, f] = idxAt(s); return lerp(env[i], env[(i + 1) % N], f); };
+
+const GV = [86, 124, 160, 196, 232, 268, 304, 342];
+const gearFor = kmh => { const g = GV.findIndex(x => kmh < x * 0.975); return g < 0 ? 8 : g + 1; };
+const GRID_S = L - 8;
+const car = F1.car = {};
+function resetCar(keep) {
+  const kept = keep && car.laps ? { laps: car.laps, best: car.best, bestSec: car.bestSec, lastLap: car.lastLap, lastBrake: car.lastBrake, top: car.top, peakLat: car.peakLat, peakBrk: car.peakBrk, lapOff: car.laps.length ? car.laps[0].n : 0 } : null;
+  Object.assign(car, { s: GRID_S, v: 0, aL: 0, aT: 0, thr: 0, brk: 0, gear: 0, rpm: 4200, mode: 'grid', revs: false, lap: 0, lapT: 0, t: 0,
+    temps: [380, 380, 340, 340], soc: 0.72, ersKw: 0, ers: 'Hold', aeroOpen: false, light: false, peakLat: 0, peakLatLap: 0, peakBrk: 0, top: 0,
+    secT: [null, null, null], secStart: 0, lastSec: null, laps: [], best: Infinity, bestSec: [Infinity, Infinity, Infinity], lastLap: null, brakeEv: null, lastBrake: null, lapOff: 0 });
+  if (kept) Object.assign(car, kept);
+  newGrip();
+}
+resetCar();
+function launchCar() { car.mode = 'race'; car.t = 0; car.lapT = 0; }
+
+function lapDone() {
+  if (car.lap > 0 && car.secT[0] != null && car.secT[1] != null) {
+    car.secT[2] = car.t - car.secStart;
+    const time = car.secT[0] + car.secT[1] + car.secT[2];
+    const rec = { n: car.lap + car.lapOff, sec: car.secT.slice(), time, cls: [] };
+    rec.cls = rec.sec.map((x, k) => (x <= car.bestSec[k] ? 'p' : 'y'));
+    rec.sec.forEach((x, k) => { car.bestSec[k] = Math.min(car.bestSec[k], x); });
+    rec.best = time <= car.best;
+    car.best = Math.min(car.best, time);
+    car.laps.unshift(rec);
+    car.lastLap = rec;
+    ui.lapsDirty = true;
+  }
+  car.lap++;
+  car.lapT = 0;
+  car.secT = [null, null, null];
+  car.secStart = car.t;
+  car.peakLatLap = 0;
+  newGrip();
+}
+function simStep(dt) {
+  if (car.mode === 'grid') {
+    car.v = 0; car.aL = 0; car.aT = 0; car.thr = car.revs ? 0.35 : 0; car.brk = car.revs ? 0 : 0.3; car.gear = car.revs ? 1 : 0;
+    const target = car.revs ? 10400 + Math.sin(performance.now() / 90) * 500 : 4300 + Math.sin(performance.now() / 300) * 120;
+    car.rpm += (target - car.rpm) * Math.min(1, dt * 6);
+    return;
+  }
+  const n = Math.max(1, Math.ceil(dt / 0.005)), h = dt / n;
+  let aSum = 0;
+  for (let k = 0; k < n; k++) {
+    const v0 = car.v;
+    let v = v0 + aAcc(v0, grip[idxAt(car.s)[0]]) * h;
+    const lim = envAt(car.s + v0 * h);
+    if (v > lim) v = Math.max(lim, v0 - aBrk(v0) * h);
+    const s0 = car.s;
+    car.s += (v0 + v) / 2 * h;
+    car.v = v;
+    car.t += h; car.lapT += h;
+    aSum += (v - v0) / h;
+    const b1 = L / 3, b2 = 2 * L / 3;
+    if (car.lap > 0) {
+      if (s0 < b1 && car.s >= b1 && car.secT[0] == null) { car.secT[0] = car.t - car.secStart; car.secStart = car.t; }
+      if (s0 < b2 && car.s >= b2 && car.secT[1] == null) { car.secT[1] = car.t - car.secStart; car.secStart = car.t; }
+    }
+    if (car.s >= L) { car.s -= L; lapDone(); }
+  }
+  const aL = aSum / n, v = car.v;
+  car.aL += (aL - car.aL) * Math.min(1, dt * 12);
+  const tr = at(car.s);
+  car.aT = v * v * tr.k;
+  const aa = aAcc(v), ab = aBrk(v);
+  if (car.aL < -1.5) { car.brk = clamp(-car.aL / ab, 0, 1); car.thr = 0; }
+  else if (car.aL > aa * 0.95) { car.thr = 1; car.brk = 0; }
+  else { car.thr = clamp(0.25 + 0.75 * Math.max(0, car.aL) / Math.max(aa, 0.1), 0.18, 1); car.brk = 0; }
+  const kmh = v * 3.6;
+  car.gear = gearFor(kmh);
+  car.rpm = Math.max(5200, 11800 * kmh / GV[car.gear - 1]);
+  car.top = Math.max(car.top, kmh);
+  const latG = Math.abs(car.aT) / PH.g, brkG = Math.max(0, -car.aL) / PH.g;
+  car.peakLatLap = Math.max(car.peakLatLap, latG);
+  car.peakLat = Math.max(car.peakLat, latG);
+  car.peakBrk = Math.max(car.peakBrk, brkG);
+  /* braking zones */
+  if (car.brk > 0.2 && !car.brakeEv) car.brakeEv = { v0: kmh, s0: car.s, t0: car.t, peak: 0, quiet: 0 };
+  if (car.brakeEv) {
+    const e = car.brakeEv;
+    e.peak = Math.max(e.peak, brkG);
+    e.quiet = car.brk < 0.05 ? e.quiet + dt : 0;
+    if (e.quiet > 0.12) {
+      const dist = ((car.s - e.s0) % L + L) % L;
+      if (e.v0 - kmh > 40) car.lastBrake = { v0: e.v0, v1: kmh, dt: car.t - e.t0 - e.quiet, dist, peak: e.peak };
+      car.brakeEv = null;
+    }
+  }
+  /* brake temperatures */
+  const heat = car.brk * PH.m * ab * v / 1e6 * 92;
+  car.temps = car.temps.map((T, w) => T + (heat * (w < 2 ? 1.12 : 0.82) - (T - 180) * (0.03 + v * 0.0011)) * dt);
+  /* energy store, 4 MJ for display */
+  const E = 4e6;
+  if (car.brk > 0.08) { const p = Math.min(350e3, car.brk * PH.m * ab * v * 0.45); car.soc = Math.min(1, car.soc + p * dt / E); car.ersKw = -p / 1000; car.ers = 'Harvest'; }
+  else if (car.thr > 0.95 && v > 25 && car.soc > 0.05) { const taper = clamp((97 - v) / 17, 0.25, 1); const p = 350e3 * taper; car.soc = Math.max(0, car.soc - p * dt / E * 0.5); car.ersKw = p / 1000; car.ers = 'Deploy'; }
+  else { car.ersKw = 0; car.ers = 'Hold'; }
+  car.light = car.ers === 'Deploy' && car.ersKw < 330;
+  /* active aero with hysteresis */
+  const ahead = envAt(car.s + 140);
+  if (!car.aeroOpen && v > 58 && car.thr > 0.95 && Math.abs(tr.k) < 1 / 650 && ahead > v * 0.98) car.aeroOpen = true;
+  else if (car.aeroOpen && (car.brk > 0.02 || Math.abs(tr.k) > 1 / 450 || ahead < v * 0.9)) car.aeroOpen = false;
+}
+
+export { PH, kL, kD, aAcc, aBrk, envAt, GV, gearFor, car, resetCar, launchCar, simStep };

@@ -1,11 +1,17 @@
 // Shared helpers for the test scripts. Paths are relative to this folder, so the
 // scripts work wherever the project folder sits (Linux, macOS or Windows).
+// The tests open the built single file dist/index.html (run `npm run build` first; `npm test` does it).
+// Set F1_PAGE to test another address instead, e.g. F1_PAGE=http://localhost:8080 while `npm run dev` runs.
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
-const PAGE = pathToFileURL(path.resolve(__dirname, '..', 'index.html')).href;
+const PAGE = process.env.F1_PAGE || pathToFileURL(path.resolve(__dirname, '..', 'dist', 'index.html')).href;
+if (!process.env.F1_PAGE && !fs.existsSync(path.resolve(__dirname, '..', 'dist', 'index.html'))) {
+  console.error('dist/index.html not found: run `npm run build` first.');
+  process.exit(1);
+}
 const OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true });
 

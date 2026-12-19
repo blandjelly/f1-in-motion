@@ -1,0 +1,15 @@
+/* Small helpers shared by the 3D modules. */
+import * as THREE from 'three';
+
+export const V3 = THREE.Vector3;
+export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), lerp = (a, b, t) => a + (b - a) * t;
+export const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+/* track coordinates (x, y in metres, h height) to Three.js world space: y up, track y becomes -z */
+export const W3 = (x, y, h = 0) => new V3(x, h, -y);
+/* seeded random numbers, so textures, crowd, city and streaks look the same on every load.
+   The scene modules share one sequence: building them in a different order changes the look. */
+export function makeRnd(seed) {
+  return () => (seed = seed * 16807 % 2147483647) / 2147483647;
+}
+/* bounding box [minX, minY, maxX, maxY] of a list of [x, y] points */
+export const bbox = P => P.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [1e9, 1e9, -1e9, -1e9]);

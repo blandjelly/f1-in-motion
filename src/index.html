@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formula 1 in motion</title>
+<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops and seven decades of history. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/topbar.css">
+<link rel="stylesheet" href="css/chapters.css">
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/overlays.css">
+<link rel="stylesheet" href="css/responsive.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="vig" aria-hidden="true"></div>
+<div class="cut" id="cut" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brand" href="#start"><i></i>F1 in motion</a>
+  <nav class="rail" id="rail" aria-label="Chapters of the lap"></nav>
+  <div class="ctl">
+    <span class="next" id="next" aria-live="polite"></span>
+    <button class="ghost" id="snd" type="button" aria-pressed="false" title="Synthesised engine sound that follows the live revs">Sound off</button>
+    <button class="go" id="auto" type="button" data-auto aria-pressed="false" title="Let the page scroll itself, chapter by chapter (key A)">
+      <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>
+      <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3.6v12H3zM9.4 2H13v12H9.4z"/></svg>
+      <span class="lbl">Autopilot</span><kbd>A</kbd><span class="bar"></span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <section class="ch hero" id="start" data-name="Start" data-side="l" data-dwell="7">
+    <h1>Formula 1 in motion</h1>
+    <p class="lede">A Formula 1 car reaches 100 km/h in about 2.6 seconds, brakes at around 5 g and takes fast corners at up to 5 g. Below, an original car laps an original floodlit circuit in real time. Every number on the dashboard comes from a live model of grip, downforce, drag and power.</p>
+    <div class="startrow">
+      <div class="lights" id="lights" role="img" aria-label="Start lights"><span></span><span></span><span></span><span></span><span></span></div>
+      <p class="status" id="status" aria-live="polite">Engines running</p>
+    </div>
+    <div class="cta">
+      <button class="go big" type="button" data-auto aria-pressed="false">
+        <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>
+        <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3.6v12H3zM9.4 2H13v12H9.4z"/></svg>
+        <span class="lbl">Ride the lap on autopilot</span><span class="bar"></span>
+      </button>
+      <p class="hint">Scroll to drive through the lap yourself, or let autopilot play the page like a film. Scroll the mouse wheel or press an arrow key to take back control.</p>
+    </div>
+  </section>
+
+  <section class="ch" id="launch" data-name="Launch" data-side="l" data-dwell="11">
+    <div class="pan">
+      <h2>0 to 100 km/h in about 2.6 seconds</h2>
+      <p>Off the line a Formula 1 car has more power than its rear tyres can use. Traction control is banned, so the driver feeds in roughly 1,000 horsepower with the right foot until speed builds enough downforce to hold the car down. Each shift of the eight-speed seamless gearbox takes a few milliseconds, with no gap in drive.</p>
+      <div class="figs">
+        <div><b>~2.6 s</b><span>0–100 km/h</span></div>
+        <div><b>~4.9 s</b><span>0–200 km/h</span></div>
+        <div><b>~8.5 s</b><span>0–300 km/h, depending on gearing</span></div>
+      </div>
+      <div class="live">
+        <div class="lhead"><h3>Standing start of this page's car, from the live model</h3><button class="ghost sm" type="button" id="relaunch">Watch the start again</button></div>
+        <div class="fig" id="launchFig"><svg id="launchSvg" role="img" aria-label="Speed against time for a standing start, with gear changes marked"></svg></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="straight" data-name="Straight" data-side="r" data-event="straight" data-dwell="11">
+    <div class="pan">
+      <h2>340 km/h is almost a football pitch every second</h2>
+      <p>On the straights the fight moves from grip to air. Drag grows with the square of speed and the power needed to beat it with the cube, so the last few km/h are the most expensive. From 2011 to 2025 a driver chasing a rival could open a slot in the rear wing, called DRS. Since 2026 every car switches to Straight Mode on the straights: flaps on both wings open to shed drag, then close again in Corner Mode before the braking zone.</p>
+      <div class="live">
+        <h3>Live from the car</h3>
+        <div class="kv">
+          <div><b id="lvMs">0.0</b><span>metres per second</span></div>
+          <div><b id="lvKmh">0</b><span>km/h</span></div>
+          <div><span class="chip" id="lvAero">Corner Mode</span><span style="display:block;margin-top:6px">active aero</span></div>
+        </div>
+        <p class="note">The sparks are titanium skid blocks under the floor touching the track as the car runs low at speed.</p>
+      </div>
+      <div class="figs">
+        <div><b>372.6 km/h</b><span>highest official top speed (Montoya, Monza 2005)</span></div>
+        <div><b>264.7 km/h</b><span>fastest average lap (Verstappen, Monza 2025)</span></div>
+        <div><b>~55%</b><span>less drag targeted by the 2026 rules</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="braking" data-name="Braking" data-side="l" data-event="brake" data-dwell="12">
+    <div class="pan">
+      <h2>From 330 to 60 km/h in about 3 seconds</h2>
+      <p>Braking is the most violent part of the lap. Downforce presses the tyres into the track, so the car stops hardest when it is fastest: around 5 g at the top of the braking zone, fading as speed and grip drop away. The carbon discs can run above 1,000 °C and each is drilled with more than a thousand cooling holes. Boards at 300, 200 and 100 metres count the driver in.</p>
+      <div class="live">
+        <h3>Last braking zone, live</h3>
+        <div class="kv">
+          <div><b id="lvBv">–</b><span>km/h, in → slowest</span></div>
+          <div><b id="lvBt">–</b><span>time and distance</span></div>
+          <div><b id="lvBg">–</b><span>peak deceleration</span></div>
+        </div>
+        <p class="note" id="lvBnext"></p>
+        <div class="temps" id="temps"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="corners" data-name="Corners" data-side="r" data-event="corner" data-dwell="12">
+    <div class="pan">
+      <h2>Up to 5 g sideways, without lifting</h2>
+      <p>Downforce grows with the square of speed. At around 200 km/h it can exceed the car's own weight, so in theory a Formula 1 car could drive along a ceiling. That turns intuition upside down: fast corners are often easier than slow ones, and the sweeping esses on this circuit are taken flat out. At 5 g the driver's head and helmet, about 7 kg at rest, pull sideways like 35 kg.</p>
+      <div class="live">
+        <h3>Live from the car</h3>
+        <div class="kv">
+          <div><b id="lvLat">0.0 g</b><span>lateral now</span></div>
+          <div><b id="lvPeak">0.0 g</b><span>peak this lap</span></div>
+          <div><b id="lvDf">0.0×</b><span>downforce ÷ weight</span></div>
+        </div>
+        <p class="note" id="lvCnext"></p>
+        <p class="note">The streaks around the car trace the airflow: over the bodywork, under the floor and into the vortices that peel off the wing tips.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="power" data-name="Power" data-side="l" data-dwell="12">
+    <div class="pan">
+      <h2>Nearly half the power is electric</h2>
+      <p>Every car since 2014 has used a 1.6-litre turbocharged V6 hybrid. Until 2025 the electric motor-generator added 120 kW; from 2026 it delivers up to 350 kW, close to the engine's roughly 400 kW, and the fuel is fully sustainable. The battery recharges under braking and is spent on the straights. In 2026 a flashing red rear light warns the driver behind when a car's electric boost is fading.</p>
+      <div class="live">
+        <h3>Energy store, live</h3>
+        <div class="kv">
+          <div><b id="lvSoc">0%</b><span>battery charge</span></div>
+          <div><b id="lvKw">0 kW</b><span>electric power</span></div>
+          <div><span class="chip" id="lvErs">Hold</span><span style="display:block;margin-top:6px" id="lvLight">rear light off</span></div>
+        </div>
+        <div class="soc"><i id="lvSocBar"></i></div>
+        <p class="note" style="margin:0">X-ray view: fuel cell behind the driver, battery beneath it, V6 and turbo behind, motor-generator beside the engine.</p>
+      </div>
+      <div class="figs">
+        <div><b>1.6 L V6</b><span>turbo hybrid since 2014</span></div>
+        <div><b>350 kW</b><span>electric, up from 120 kW</span></div>
+        <div><b>~1,000 hp</b><span>combined output</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="pit" data-name="Pit stop" data-side="r" data-dwell="12">
+    <div class="pan">
+      <h2>Four new tyres in about two seconds</h2>
+      <p>A pit stop is choreography for about 20 people: three per wheel, a jack at each end and two holding the car steady. The car arrives at the pit-lane speed limit, stops on its marks, rises, swaps all four wheels and drops back down. The fastest stop on record is McLaren's 1.80 seconds at the 2023 Qatar Grand Prix.</p>
+      <div class="live">
+        <h3>In the pit box, live</h3>
+        <div class="kv">
+          <div><b id="lvPitT">0.00 s</b><span>stationary</span></div>
+          <div><b id="lvTyre">Medium</b><span>tyres going on</span></div>
+          <div><b id="lvPitV">0</b><span>km/h in the pit lane</span></div>
+        </div>
+        <div class="phases" id="phases"><span>Jacks up</span><span>Wheels off</span><span>Wheels on</span><span>Go</span></div>
+        <div class="tyres">
+          <span><i style="--c:#e8312a"></i>Soft</span><span><i style="--c:#f6c21a"></i>Medium</span><span><i style="--c:#f2f2f2"></i>Hard</span><span><i style="--c:#2fb34a"></i>Intermediate</span><span><i style="--c:#2a7de1"></i>Wet</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch wide" id="eras" data-name="Eras" data-side="r" data-dwell="14">
+    <div class="pan">
+      <h2>Seven decades of getting faster</h2>
+      <p class="intro">Each era found speed somewhere new: the engine, the air, the floor, the battery. Bars show rounded estimates of peak engine power.</p>
+      <div class="eras" id="eraList"></div>
+    </div>
+  </section>
+
+  <section class="ch" id="reflex" data-name="Reflexes" data-side="l" data-dwell="9">
+    <div class="pan">
+      <h2>Lights out: test your reactions</h2>
+      <p>Five red lights come on one per second. After a random pause of up to about three seconds they all go out, and the race starts. Click the lights or press Space as soon as they go dark. Drivers typically react in about 0.2 seconds.</p>
+      <div class="rx">
+        <button class="rxpad" id="rxPad" type="button" aria-describedby="rxMsg"><span></span><span></span><span></span><span></span><span></span></button>
+        <p class="rxmsg" id="rxMsg" aria-live="polite">Click the lights to start</p>
+        <p class="rxsub" id="rxSub">Your best: none yet. Your time includes your screen and mouse delay.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch finish" id="finish" data-name="Finish" data-side="l" data-dwell="8">
+    <div class="pan">
+      <h2>Chequered flag</h2>
+      <p>That was one lap, but the car keeps going. Each lap the model varies grip slightly, and a sector turns purple on the timing screen when it beats the best so far.</p>
+      <div class="sum">
+        <div><b id="sBest">–</b><span>best lap</span></div>
+        <div><b id="sTop">–</b><span>top speed</span></div>
+        <div><b id="sLat">–</b><span>peak lateral g</span></div>
+        <div><b id="sBrk">–</b><span>peak braking g</span></div>
+      </div>
+      <table class="laps"><thead><tr><th>Lap</th><th>Sector 1</th><th>Sector 2</th><th>Sector 3</th><th>Time</th></tr></thead><tbody id="lapRows"><tr><td colspan="5" style="text-align:left;color:var(--mute)">The first lap is still under way.</td></tr></tbody></table>
+      <div class="btnrow">
+        <button class="go" type="button" id="regrid"><svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg><span class="lbl">Back to the grid</span></button>
+        <button class="ghost" type="button" data-auto aria-pressed="false"><span class="lbl">Ride again on autopilot</span></button>
+      </div>
+      <p class="src">The car and circuit are original designs, not any real team or venue. The live model is a simplified point-mass lap simulation using realistic values for grip, downforce, drag and power; text figures are rounded public numbers. Further reading: <a target="_blank" rel="noopener noreferrer" href="https://www.formula1.com/en/latest/article/the-beginners-guide-to-the-2026-regulations.6j0tS0hrHG2T01tpmK6XYz">2026 regulations explained</a>, <a target="_blank" rel="noopener noreferrer" href="https://www.fia.com/regulation/category/110">FIA Formula 1 regulations</a>, <a target="_blank" rel="noopener noreferrer" href="https://www.formula1.com/en/results/2026/awards/fastest-pit-stops">fastest pit stops</a>.</p>
+    </div>
+    <footer>Built with Three.js. An independent fan page, not affiliated with Formula 1, the FIA or any team.</footer>
+  </section>
+</main>
+
+<div class="hud tele" aria-hidden="true">
+  <div class="leds" id="leds"></div>
+  <div class="tm">
+    <div class="spd"><b id="hSpd">0</b><span>km/h</span></div>
+    <div class="gear" id="hGear">N</div>
+    <canvas id="gm" width="168" height="168"></canvas>
+  </div>
+  <div class="ped"><span>Throttle</span><i id="hThr"></i><span>Brake</span><i class="br" id="hBrk"></i></div>
+  <div class="hrow"><span id="hRpm">4,200 rpm</span><span class="chip" id="hAero">Corner Mode</span><span class="chip" id="hErs">ERS hold</span></div>
+</div>
+<div class="hud timing" aria-hidden="true">
+  <svg id="map" viewBox="0 0 150 118"></svg>
+  <div class="tt">
+    <div><span id="hLapN">On the grid</span><b id="hCur">0:00.000</b></div>
+    <div><span>Last</span><b id="hLast">–</b></div>
+    <div><span>Best</span><b id="hBest">–</b></div>
+    <div class="secs" id="secs"><span>S1</span><span>S2</span><span>S3</span></div>
+  </div>
+</div>
+<div class="load" id="load" role="status">Loading the 3D circuit…</div>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- page logic first, then the 3D scene: if Three.js cannot load, only the scene fails and the page runs in 2D -->
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/scene/index.js"></script>
+</body>
+</html>

@@ -3,177 +3,127 @@
 Interaktywna strona (po angielsku) o dynamice Formuły 1. Fikcyjny bolid przejeżdża w 3D (Three.js) fikcyjny nocny tor
 w czasie rzeczywistym, a kolejne rozdziały, przewijane ręcznie albo przyciskiem **Autopilot**, opowiadają o starcie,
 prędkości, hamowaniu, zakrętach, napędzie, pit stopie i historii. Wszystkie liczby na telemetrii pochodzą z prostego
-modelu fizyki zapisanego w tym samym pliku.
+modelu fizyki w `src/js/sim/`.
 
 Opublikowana wersja: https://claude.ai/artifact/GzZzfvutsFaM58Lerg1Dgb
 
-## Zawartość folderu
+Kod źródłowy jest podzielony na moduły (HTML, 6 plików CSS, moduły ES). Krok budowania skleja je z powrotem w jeden
+plik `dist/index.html`, taki jak pierwotna strona. Pierwotna wersja jednoplikowa jest zachowana w tagu
+[`v0-single-file`](https://github.com/blandjelly/f1-in-motion/tree/v0-single-file).
 
-```
-f1/
-├─ index.html            cała strona: HTML + CSS + JS w jednym pliku, bez kroku budowania
-├─ README.md             ten plik
-└─ tests/                testy Playwright (opcjonalne, tylko do sprawdzania zmian)
-   ├─ package.json       zależność: playwright; skróty npm run …
-   ├─ _page.cjs          wspólne funkcje: ścieżka do index.html, uruchomienie przeglądarki
-   ├─ layout.cjs         czy panele mieszczą się na ekranie i nie zachodzą na HUD (od 1200×610 do 3840×2160)
-   ├─ interactions.cjs   klawiatura i mysz: autopilot, test refleksu, linki, komunikat o braku 3D
-   ├─ model.cjs          czasy okrążeń, prędkość maks., przeciążenia, gdzie trafiają cięcia rozdziałów
-   ├─ autopilot.cjs      pełny przejazd autopilota w czasie rzeczywistym (~2,5 min) z logiem
-   └─ screenshots.cjs    zrzuty 3D każdego rozdziału do tests/out/ (np. 1440x900, 3840x2160)
+Szczegółowy opis modułów, przepływu danych i zasad: **[docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md)**.
+
+## Szybki start
+
+Wymagany Node.js 18+.
+
+```powershell
+npm install
 ```
 
-Strona nie ma żadnego procesu budowania: plik `index.html` **jest** źródłem. Edytujesz go i odświeżasz przeglądarkę.
+```powershell
+npm run dev
+```
 
-## Uruchamianie
+Otwórz http://localhost:8080. Edytujesz pliki w `src/` i odświeżasz przeglądarkę (bez budowania).
 
-- Najprościej: otwórz `index.html` dwuklikiem w Chrome, Edge lub Firefoksie.
-- Potrzebny jest internet. Three.js 0.170 ładuje się z `cdn.jsdelivr.net` (przez `importmap`), a fonty Barlow
-  i Barlow Condensed z Google Fonts. Bez sieci strona przełącza się na tryb 2D: telemetria działa, scena 3D nie.
-- Jeśli przeglądarka blokuje moduły z `file://`, uruchom lokalny serwer w folderze, np. `npx serve .` albo
-  `python -m http.server`, i wejdź na `http://localhost:…`.
+```powershell
+npm run build
+```
 
-## Budowa `index.html`
+Tworzy `dist/index.html`: jeden samodzielny plik, który otwiera się dwuklikiem i nadaje się do publikacji jako artefakt.
 
-Plik ma 4 bloki, w tej kolejności:
-
-| Linie (ok.) | Blok | Co zawiera |
-|---|---|---|
-| 11–184 | `<style>` | cały CSS (patrz „Style i skalowanie”) |
-| 185 | `<script type="importmap">` | adresy Three.js i dodatków (`three/addons/`) |
-| 193–398 | HTML | pasek górny, 10 sekcji rozdziałów w `<main>`, HUD, toast, nakładka cięcia |
-| 400–1120 | `<script>` (zwykły) | tor, fizyka, symulacja okrążenia, HUD, przewijanie, autopilot, gra, dźwięk, pętla klatek |
-| 1122–1912 | `<script type="module">` | scena 3D: tor, bolid, efekty, pit stop, kamery, post-processing |
-
-Oba skrypty komunikują się przez globalny obiekt **`window.F1`**. Zwykły skrypt prowadzi symulację i w każdej klatce
-woła `F1.render(dt, t)`, które ustawia moduł 3D. Jeśli 3D się nie załaduje, strona działa dalej w 2D (`F1.no3d`).
-
-### Rozdziały (HTML)
-
-Każdy rozdział to `<section class="ch" …>` wewnątrz `<main>`. Atrybuty sterują zachowaniem:
-
-| Atrybut | Znaczenie |
+| Polecenie | Co robi |
 |---|---|
-| `id` | nazwa techniczna (`start`, `launch`, `straight`, `braking`, `corners`, `power`, `pit`, `eras`, `reflex`, `finish`) |
-| `data-name` | etykieta w menu u góry (generowanym automatycznie) |
-| `data-side="l"` / `"r"` | po której stronie jest panel; kamera przesuwa bolid na drugą stronę |
-| `data-dwell="11"` | ile sekund autopilot zatrzymuje się na rozdziale |
-| `data-event="straight"` / `"brake"` / `"corner"` | „cięcie jak w transmisji”: po wejściu na rozdział symulacja przewija się do tego momentu okrążenia |
-| `class="ch wide"` | szeroki panel (Eras); HUD się wtedy chowa |
+| `npm run dev` | serwer `src/` na http://localhost:8080 (moduły ES nie ładują się z `file://`) |
+| `npm run build` | buduje `dist/index.html` (esbuild) |
+| `npm run preview` | serwer `dist/` na http://localhost:8080, podgląd zbudowanej wersji |
+| `npm test` | buduje i uruchamia testy `layout`, `interactions`, `model` (ok. 1 min) |
+| `npm run test:autopilot` | pełny przejazd autopilota w czasie rzeczywistym (~2,5 min) |
+| `npm run screenshots -- 1920x1080` | zrzuty 3D każdego rozdziału do `tests/out/` |
 
-Kolejność sekcji = kolejność kamer w funkcji `pose(k, …)` w module 3D (`case 0` … `case 8`, a dla Finish domyślna
-kamera krążąca wokół bolidu). **Dodając lub przestawiając rozdział, dopisz/przestaw też jego `case` w `pose()`.**
+Potrzebny jest internet: Three.js 0.170 ładuje się z `cdn.jsdelivr.net` (przez `importmap` w `<head>`), a fonty Barlow
+i Barlow Condensed z Google Fonts. Bez sieci strona przełącza się na tryb 2D: telemetria działa, scena 3D nie.
 
-### Zwykły skrypt (logika)
+## Struktura repozytorium
 
-Sekcje są oznaczone komentarzami `/* ---------- nazwa ---------- */`:
-
-- **circuit**: tor budowany „żółwiem” (proste + łuki), domykany automatycznie, wygładzany; obliczana krzywizna.
-- **racing line**: linia jazdy jako „gumka” naciągnięta w granicach toru (±5,2 m).
-- **physics**: model punktu materialnego. Stałe w `PH`:
-  - masa 850 kg;
-  - `CdA` 1,32 (opór) i `ClA` 3,9 (docisk);
-  - przyczepność `mu` 1,62;
-  - moc 760 kW.
-
-  Do tego obwiednia prędkości z hamowaniem liczonym wstecz, 8 biegów (`GV`), temperatury tarcz, ERS, aktywna
-  aerodynamika (Straight/Corner Mode) i losowa zmiana przyczepności sektorów co okrążenie. Krok symulacji to
-  `simStep(h)`.
-- **look-ahead**:
-  - `predict()` przewiduje, kiedy nastąpi zdarzenie;
-  - `STR` wyznacza początek najdłuższej prostej, `BRKZ` duże hamowania, a `CORZ` najmocniejszy zakręt na pełnym gazie;
-  - `warp()` przewija symulację tak, by zdarzenie wypadło 1–2 s po cięciu.
-- **launch chart**: wykres 0–300 km/h z tego samego modelu.
-- **eras**: tablica `ERAS` (rok, opis, moc). Tu dopisuje się kolejne epoki.
-- **HUD**: prędkość, bieg, diody, G-metr, pedały, minimapa, czasy sektorów, panele „Live from the car”.
-- **start lights**: sekwencja świateł startowych.
-- **scroll → chapter position**:
-  - `measure()` liczy kotwice rozdziałów;
-  - `view.p` to ciągły numer rozdziału, który czyta kamera;
-  - `uiScale()` ustawia skalę interfejsu (patrz niżej).
-- **autopilot**: obiekt `AP` z trybami `launch` (czeka na zgaśnięcie świateł), `dwell`, `glide`
-  (płynny przejazd, easing) i `relaunch`. Kółko myszy, strzałki lub klik w pasek przewijania oddają sterowanie,
-  a klawisz **A** włącza i wyłącza autopilota.
-- **reaction game**: test refleksu; najlepszy wynik zapisuje się w `localStorage`.
-- **engine sound**: syntezowany dźwięk silnika z WebAudio, domyślnie wyłączony.
-- **main loop**: `requestAnimationFrame`, które wywołuje symulację, HUD, autopilota i `F1.render`.
-
-### Moduł 3D
-
-- **Materiały i tekstury** są rysowane na `<canvas>`. Strona nie używa żadnych plików graficznych.
-- **Tor**: geometrie „wstęg” wzdłuż linii środkowej (asfalt, tarki, pobocza, bariery). Do tego maszty z
-  reflektorami, brama startowa, tablice hamowania, trybuna z kibicami, garaże i miasto w tle.
-- **Bolid**: zbudowany z przekrojów (`loft`).
-  - Skrzydła to profile NACA, opony z kolorem mieszanki, tarcze żarzą się według modelu temperatur.
-  - Ruchome klapy pokazują Straight/Corner Mode.
-  - Tryb rentgenowski z wnętrzem napędu działa w rozdziale Power.
-- **Efekty**: linie opływu powietrza (Corners), smugi prędkości, iskry spod podłogi, świetlny ślad linii jazdy (Eras).
-- **Pit stop**: pętla 8,2 s z ekipą mechaników.
-- **Kamera**:
-  - `pose(k)` zwraca pozycję kamery dla rozdziału `k`;
-  - między rozdziałami kamera płynnie interpoluje;
-  - `setViewOffset` odsuwa bolid od panelu (`o.sh` poziomo, `o.sv` pionowo);
-  - `fitEras()` dopasowuje widok toru z góry do miejsca obok szerokiego panelu.
-- **Post-processing**: bloom (`UnrealBloomPass`).
-- **Wydajność**:
-  - bufor 3D ma budżet ~5 mln pikseli (`targetPR`);
-  - `perfWatch()` obniża rozdzielczość 3D, jeśli płynność przez ~4 s spada poniżej 40 kl./s.
-
-## Style i skalowanie
-
-- **Zmienne kolorów** są w `:root`: `--bg`, `--ink`, `--red`, `--panel`, `--line`, kolory czasów (fiolet, zieleń, żółć).
-- **Skala `--s`**: wszystkie wymiary w CSS mają postać `calc(Npx*var(--s))`.
-  - `uiScale()` ustawia `--s` = 1 do rozmiaru 1920×1080, a powyżej rośnie proporcjonalnie, maksymalnie do 2.
-    Dlatego 1440p przy 100% dostaje skalę 1,33, a 4K przy 100% skalę 2.
-  - Każda strona wygląda więc jak układ Full HD.
-  - **Dopisując nowy wymiar w px, zapisz go jako `calc(Npx*var(--s))`**, inaczej nie będzie się skalował na
-    dużych monitorach.
-- **Progi dla niskich okien** (np. ramka podglądu na laptopie):
-  - `@media (max-height:900px)`, `(max-height:760px)` i `(max-height:720px)` zmniejszają panele, wykres i HUD;
-  - przy ≤720 px tabela okrążeń pokazuje tylko 3 wiersze.
-- **`body.cutaway`** chowa HUD w rozdziałach Eras i Finish.
+```
+├─ src/                       źródła strony (to edytujesz)
+│  ├─ index.html              cały HTML: pasek górny, 10 rozdziałów, HUD; linki do CSS i dwóch skryptów
+│  ├─ css/                    style, w kolejności kaskady
+│  │  ├─ base.css             zmienne kolorów (:root), skala --s, tło, scena
+│  │  ├─ topbar.css           pasek górny, menu rozdziałów, przyciski (.ghost, .go)
+│  │  ├─ chapters.css         rozdziały i panele: hero, .pan, wykresy, epoki, gra, Finish
+│  │  ├─ hud.css              telemetria (lewy dół) i pomiar czasu z minimapą (prawy dół)
+│  │  ├─ overlays.css         napis ładowania, toast, body.cutaway
+│  │  └─ responsive.css       progi @media dla wąskich i niskich okien, reduced motion
+│  └─ js/
+│     ├─ main.js              wejście logiki strony: tryb 2D i pętla klatek
+│     ├─ core.js              window.F1, $, $$, clamp, lerp, reduce
+│     ├─ state.js             współdzielone flagi (ui.lapsDirty)
+│     ├─ sim/                 model: tor, fizyka, przewidywanie zdarzeń
+│     ├─ ui/                  HUD, przewijanie, autopilot, światła, gra, dźwięk, wykres, epoki
+│     └─ scene/               scena 3D (osobne wejście: scene/index.js)
+├─ tools/
+│  ├─ build.mjs               src/ → dist/index.html
+│  └─ serve.mjs               mały serwer plików bez zależności
+├─ tests/                     testy Playwright (otwierają dist/index.html)
+├─ docs/ARCHITEKTURA.md       opis modułów i zasad
+└─ dist/                      wynik budowania (nie trafia do gita)
+```
 
 ## Typowe zmiany
 
 | Chcę… | Gdzie |
 |---|---|
-| zmienić tekst rozdziału | HTML w odpowiedniej `<section id="…">` |
-| dodać epokę do historii | tablica `ERAS` (zwykły skrypt) |
-| zmienić czas postoju autopilota | atrybut `data-dwell` sekcji |
-| zmienić osiągi bolidu | obiekt `PH`; potem uruchom `tests/model.cjs` i popraw liczby w tekstach |
-| zmienić kadr kamery rozdziału | `pose()` → odpowiedni `case` (moduł 3D) |
-| zmienić kolory | zmienne w `:root` oraz materiały `M` w module 3D |
-| dodać rozdział | nowa `<section>` + `case` w `pose()` (+ ewentualnie `data-event`) |
+| zmienić tekst rozdziału | `src/index.html`, odpowiednia `<section id="…">` |
+| dodać epokę do historii | tablica `ERAS` w `src/js/ui/eras.js` |
+| zmienić czas postoju autopilota | atrybut `data-dwell` sekcji w `src/index.html` |
+| zmienić osiągi bolidu | obiekt `PH` w `src/js/sim/physics.js`; potem `npm run test:model` i popraw liczby w tekstach |
+| zmienić kształt toru | tablica `SEGS` w `src/js/sim/track.js` |
+| zmienić kadr kamery rozdziału | `pose()` → odpowiedni `case` w `src/js/scene/camera.js` |
+| zmienić kolory interfejsu | zmienne w `:root` w `src/css/base.css` |
+| zmienić kolory toru i otoczenia | materiały `M` w `src/js/scene/materials.js` |
+| zmienić wygląd bolidu | `makeCar()` w `src/js/scene/car.js` |
+| dodać rozdział | nowa `<section>` w `src/index.html` + `case` w `pose()` (+ ewentualnie `data-event`) |
 
-## Testy (opcjonalnie)
+Dodając lub przestawiając rozdział, pamiętaj o kolejności: rozdział nr `k` w `<main>` ma kamerę `case k` w `pose()`,
+a efekty 3D w `scene/index.js` są przypięte do numerów rozdziałów (`w(1)`, `w(2)`…). Szczegóły w
+[docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md#rozdziały).
 
-Wymagany Node.js 18+. W folderze `tests`:
+**Dopisując nowy wymiar w CSS, zapisz go jako `calc(Npx*var(--s))`**, inaczej nie będzie się skalował na dużych
+monitorach (patrz „Style i skalowanie” w dokumentacji architektury).
 
-```bash
-npm install
-```
+## Testy
 
-```bash
+Testy otwierają zbudowany `dist/index.html` w Chromium (Playwright). Za pierwszym razem pobierz przeglądarkę:
+
+```powershell
 npx playwright install chromium
 ```
 
-```bash
+```powershell
 npm test
 ```
 
-`npm test` uruchamia `layout`, `interactions` i `model`, co trwa około minuty. Osobno możesz uruchomić:
+`npm test` buduje stronę i uruchamia `layout`, `interactions` i `model`. Pojedyncze skrypty można też wywołać
+bezpośrednio, np. `node tests/screenshots.cjs 2560x1440 1.5` (4K przy 150%). Aby przetestować wersję z `src/`, uruchom
+`npm run dev` i ustaw zmienną `F1_PAGE`:
 
-```bash
-node autopilot.cjs 1440x900
+```powershell
+$env:F1_PAGE = "http://localhost:8080/"; node tests/interactions.cjs
 ```
 
-```bash
-node screenshots.cjs 1920x1080
-```
+Testy 3D korzystają z programowego renderera (SwiftShader), więc są wolne, a symulacja idzie w nich w zwolnionym
+tempie. To normalne i nie świadczy o wydajności strony na prawdziwej karcie graficznej.
 
-`screenshots.cjs` przyjmuje też gęstość pikseli, np. `node screenshots.cjs 2560x1440 1.5`, co symuluje 4K przy 150%.
-Zrzuty trafiają do `tests/out/`. Testy 3D korzystają z programowego renderera (SwiftShader), więc są wolne, a symulacja
-idzie w nich w zwolnionym tempie. To normalne i nie świadczy o wydajności strony na prawdziwej karcie graficznej.
+| Plik | Co sprawdza |
+|---|---|
+| `tests/layout.cjs` | czy panele mieszczą się na ekranie i nie zachodzą na HUD (od 1200×610 do 3840×2160) |
+| `tests/interactions.cjs` | klawiatura i mysz: autopilot, test refleksu, linki, komunikat o braku 3D |
+| `tests/model.cjs` | czasy okrążeń, prędkość maks., przeciążenia, gdzie trafiają cięcia rozdziałów |
+| `tests/autopilot.cjs` | pełny przejazd autopilota w czasie rzeczywistym z logiem |
+| `tests/screenshots.cjs` | zrzuty 3D każdego rozdziału do `tests/out/` |
 
 Przydatne uchwyty w konsoli przeglądarki (F12):
 
@@ -188,6 +138,7 @@ Przydatne uchwyty w konsoli przeglądarki (F12):
 
 ## Publikacja jako artefakt Claude
 
-Strona spełnia zasady artefaktów: biblioteki tylko z dozwolonego CDN, meta `claude:search` w `<head>`, linki
-otwierane w nowej karcie, `localStorage` w `try/catch`. Po edycji wystarczy poprosić Claude o ponowną publikację pliku
-`index.html` do tego samego artefaktu. Jeśli zmienisz treść strony, zaktualizuj też opis w `<meta name="claude:search">`.
+Artefaktem jest zbudowany plik `dist/index.html`. Po zmianach uruchom `npm run build` i poproś Claude o ponowną
+publikację `dist/index.html` do tego samego artefaktu. Strona spełnia zasady artefaktów: biblioteki tylko z
+dozwolonego CDN, meta `claude:search` w `<head>`, linki otwierane w nowej karcie, `localStorage` w `try/catch`. Jeśli
+zmienisz treść strony, zaktualizuj też opis w `<meta name="claude:search">` w `src/index.html`.

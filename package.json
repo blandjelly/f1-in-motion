@@ -1,0 +1,20 @@
+{
+  "name": "f1-in-motion",
+  "private": true,
+  "description": "Formula 1 in motion: a scroll-driven 3D page about the dynamics of Formula 1",
+  "scripts": {
+    "dev": "node tools/serve.mjs src",
+    "build": "node tools/build.mjs",
+    "preview": "node tools/serve.mjs dist",
+    "test": "node tools/build.mjs && node tests/layout.cjs && node tests/interactions.cjs && node tests/model.cjs",
+    "test:layout": "node tests/layout.cjs",
+    "test:interactions": "node tests/interactions.cjs",
+    "test:model": "node tests/model.cjs",
+    "test:autopilot": "node tests/autopilot.cjs",
+    "screenshots": "node tests/screenshots.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.50.0"
+  }
+}
