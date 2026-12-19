@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Strona „Formula 1 in motion”: przewijana strona o dynamice F1 z bolidem 3D (Three.js z CDN) i modelem fizyki.
-Treść strony jest po angielsku; dokumentacja i rozmowa z użytkownikiem po polsku.
+Treść strony jest po angielsku, w odmianie brytyjskiej (tyres, metres, colour); dokumentacja i rozmowa
+z użytkownikiem po polsku.
 
 ## Gdzie szukać
 
@@ -35,5 +36,10 @@ Artefakt: slug `GzZzfvutsFaM58Lerg1Dgb` (https://claude.ai/artifact/GzZzfvutsFaM
 
 ## Git
 
-Repo: https://github.com/blandjelly/f1-in-motion, gałąź `main`. Oryginał jednoplikowy w tagu `v0-single-file`.
-Commituj i pushuj tylko na prośbę użytkownika. Autor commitów jest ustawiony lokalnie na adres noreply GitHuba.
+Repo: https://github.com/blandjelly/f1-in-motion. Oryginał jednoplikowy w tagu `v0-single-file`.
+Pracujemy bezpośrednio na `main`, bez gałęzi i pull requestów. Commituj i pushuj tylko na prośbę użytkownika.
+Autor commitów jest ustawiony lokalnie na adres noreply GitHuba.
+
+## Plan rozwoju
+
+1. Tryb „ultra” grafiki: lepszy model bolidu, bardziej zaawansowane oświetlenie i materiały.
