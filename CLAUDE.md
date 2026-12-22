@@ -13,8 +13,10 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 ## Commands
 
 - `npm run dev`: serves `src/` at http://localhost:8080
-- `npm test`: build + `layout`, `interactions`, `model` tests (~1 min); 3D (`npm run screenshots`) takes several minutes
-- `npm run build`: `dist/index.html`, one self-contained file
+- `npm test`: build + `layout`, `interactions`, `model` tests, run in parallel (~1 min)
+- `npm run test:gpu`: screenshots and fps of every chapter on the real graphics card (~30 s), from `dist/` or, with `-- src`, from `src/`
+- `npm run build`: `dist/index.html` (all CSS and JS inside) + `dist/assets/` (the car model)
+- `npm run car:lite`: rebuilds `src/assets/f1_car_lite.glb` from `f1_car.glb`
 
 ## Rules
 
@@ -23,6 +25,7 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 - `src/js/ui/*` import each other in a cycle: top-level code may use only `core`, `state`, `sim/`; the rest only inside functions.
 - The 3D scene (`src/js/scene/`) imports nothing from the page logic, it only reads `window.F1`. The page must work without 3D.
 - Values written by several modules live in `state.js`, not in an exported `let`.
+- Both cars (`scene/car-model.js` from the GLB, `scene/car.js` as the fallback) share one interface, described at the top of `car.js`: change them together.
 - The build order in `scene/index.js` fixes the seeded `rnd()` sequence: add new random elements at the end.
 - The chapter number (order of `<section>` in `<main>`) ties together `pose()` in `scene/camera.js` and the `w(k)` weights in `scene/index.js`.
 - CSS dimensions always as `calc(Npx*var(--s))`.
@@ -31,15 +34,18 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 
 ## Publishing
 
-Artifact: https://claude.ai/artifact/GzZzfvutsFaM58Lerg1Dgb. Publish `dist/index.html` after `npm run build`,
-only when the user asks.
+Artifact: https://claude.ai/artifact/GzZzfvutsFaM58Lerg1Dgb. Leave it alone until the user asks: it still holds the version
+without the car model, and how to publish the page with `dist/assets/` is decided at the end of the ultra mode work.
 
 ## Git
 
 Repo: https://github.com/blandjelly/f1-in-motion. The original single file is in the tag `v0-single-file`.
-Work directly on `main`, no branches or pull requests. Commit and push only when the user asks.
+Each part of the work gets its own branch and a pull request to `main`; the user merges it. Never push to `main` directly.
 The commit author is set locally to the GitHub noreply address.
 
 ## Roadmap
 
-1. "Ultra" graphics mode: a better car model, more advanced lighting and materials.
+1. Done: the car from the Blender model (light version) in the classic mode.
+2. "Ultra" graphics mode on WebGPU: a mode switch, Three.js r188 next to r170, the full car model (`src/assets/f1_car.glb`).
+3. Night lighting and post-processing for ultra: floodlights as real lights, reflections, temporal antialiasing, motion blur.
+4. Later: better materials and objects around the circuit, publishing.

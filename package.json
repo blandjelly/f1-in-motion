@@ -6,15 +6,22 @@
     "dev": "node tools/serve.mjs src",
     "build": "node tools/build.mjs",
     "preview": "node tools/serve.mjs dist",
-    "test": "node tools/build.mjs && node tests/layout.cjs && node tests/interactions.cjs && node tests/model.cjs",
+    "car:lite": "node tools/car-lite.mjs",
+    "test": "node tools/build.mjs && node tests/all.cjs",
     "test:layout": "node tests/layout.cjs",
     "test:interactions": "node tests/interactions.cjs",
     "test:model": "node tests/model.cjs",
     "test:autopilot": "node tests/autopilot.cjs",
+    "test:gpu": "node tests/gpu.cjs",
     "screenshots": "node tests/screenshots.cjs"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "esbuild": "^0.28.2",
-    "playwright": "^1.50.0"
+    "meshoptimizer": "^1.3.0",
+    "playwright": "^1.50.0",
+    "sharp": "^0.35.6"
   }
 }

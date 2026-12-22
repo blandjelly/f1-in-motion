@@ -1,0 +1,193 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { V3, clamp, lerp, sstep } from './util.js';
+import { COMPOUND } from './car.js';
+import { makeInternals } from './internals.js';
+
+/* ---------- the car from a GLB file ----------
+   loadCarModel(url) prepares the shared asset once; makeModelCar(asset, opt) builds a car from it with the
+   interface described in car.js. The file's own axes are nose +z, left +x, up +y, origin on the ground between
+   the axles. Moving parts are found by node name:
+     Wheel_FL|FR|RL|RR          steering pivot, with the upright and caliper
+     Wheel_*_Spin               rotating wheel
+     SteeringRack, SteeringWheel, Driver_Arms (morph targets L1..L4, R1..R4)
+     RearWing_Flap_Pivot, FrontWing_Flaps_Pivot                                                        */
+const TAGS = ['FL', 'FR', 'RL', 'RR'];
+const WHEEL_R = { F: 0.3525, R: 0.355 }, WHEEL_W = { F: 0.28, R: 0.375 };
+const STEER_MAX = 0.35, ARM_STEP = 0.0875, ARM_KEYS = 4;
+const FLAP_OPEN = { rear: -0.42, front: -0.17 };
+
+/* tune(material) adapts the file's materials to the graphics mode */
+export async function loadCarModel(url, tune = () => {}) {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+  const model = gltf.scene;
+  model.updateMatrixWorld(true);
+  for (const tag of TAGS) splitRim(model, tag);
+  const seen = new Set();
+  model.traverse(o => { if (o.isMesh && !seen.has(o.material)) { seen.add(o.material); tune(o.material); } });
+  return { model, tyreMaps: tyreMaps(model) };
+}
+const materialOf = (o, name) => { let r = null; o.traverse(m => { if (m.isMesh && m.material.name === name) r = m; }); return r; };
+
+/* the spokes become their own mesh, so they can give way to a blurred disc at speed; barrel and hub stay */
+function splitRim(model, tag) {
+  const spin = model.getObjectByName(`Wheel_${tag}_Spin`), rim = materialOf(spin, 'M_Rim'), g = rim.geometry;
+  const toSpin = new THREE.Matrix4().copy(spin.matrixWorld).invert().multiply(rim.matrixWorld), v = new V3(), pos = g.attributes.position, idx = g.index;
+  const rad = Float32Array.from({ length: pos.count }, (_, i) => { v.fromBufferAttribute(pos, i).applyMatrix4(toSpin); return Math.hypot(v.y, v.z); });
+  const keep = [], spokes = [];
+  for (let i = 0; i < idx.count; i += 3) {
+    const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)], r = (rad[t[0]] + rad[t[1]] + rad[t[2]]) / 3;
+    (r > 0.079 && r < 0.207 ? spokes : keep).push(...t);
+  }
+  const part = ix => { const p = new THREE.BufferGeometry(); for (const k in g.attributes) p.setAttribute(k, g.attributes[k]); p.setIndex(ix); return p; };
+  const sp = new THREE.Mesh(part(spokes), rim.material); sp.name = 'Spokes';
+  sp.position.copy(rim.position); sp.quaternion.copy(rim.quaternion); sp.scale.copy(rim.scale);
+  rim.geometry = part(keep); rim.parent.add(sp);
+}
+
+/* ten spokes at speed: a dished ring whose opacity is the share of each radius the spokes cover */
+function blurRing(w, side) {
+  const face = w / 2 - 0.055, prof = [[0.07, -0.034], [0.11, -0.022], [0.14, -0.016], [0.17, -0.01], [0.209, -0.012]], seg = 48;
+  const pos = [], col = [], idx = [];
+  for (const [r, a] of prof) for (let j = 0; j <= seg; j++) {
+    const t = j / seg * Math.PI * 2;
+    pos.push(side * (face + a), Math.cos(t) * r, Math.sin(t) * r);
+    col.push(1, 1, 1, Math.min(0.85, 10 * 0.026 * (1.2 - r * 2) / (2 * Math.PI * r) * 1.25));
+  }
+  for (let i = 0; i < prof.length - 1; i++) for (let j = 0; j < seg; j++) { const a = i * (seg + 1) + j, b = a + seg + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+/* sidewall lettering per compound. The atlas has the soft tyre only, so the other two are drawn over a copy of
+   its two tyre strips (x, y, w, h in the 4096 x 2048 atlas). */
+const STRIP = { x: 8, y: 317, w: 1448, h: 404 }, LABEL = { x: 16, y: 325, w: 1426, h: 158 };
+const GRADE = { Soft: 'S3', Medium: 'S2', Hard: 'S1' };
+function tyreMaps(model) {
+  const atlas = materialOf(model.getObjectByName('Wheel_FL_Spin'), 'M_Decal').material.map, img = atlas.image, k = img.width / 4096, out = {};
+  for (const name in GRADE) {
+    const c = document.createElement('canvas'); c.width = Math.round(STRIP.w * k); c.height = Math.round(STRIP.h * k);
+    const g = c.getContext('2d');
+    g.drawImage(img, STRIP.x * k, STRIP.y * k, STRIP.w * k, STRIP.h * k, 0, 0, c.width, c.height);
+    if (name !== 'Soft') {
+      g.scale(c.width / STRIP.w, c.height / STRIP.h); g.translate(LABEL.x - STRIP.x, LABEL.y - STRIP.y);
+      g.clearRect(-4, -4, LABEL.w + 8, LABEL.h + 8);
+      g.font = 'italic 800 150px "Barlow Condensed", Impact, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = '#eef1f4';
+      const mid = LABEL.h / 2 + 8, put = (s, x, w) => { const m = g.measureText(s).width; g.save(); g.translate(x, 0); g.scale(w / m, 1); g.fillText(s, 0, mid); g.restore(); };
+      put('GRIPLINE', 30, 640);
+      g.beginPath(); g.moveTo(752, 14); g.lineTo(962, 14); g.lineTo(930, 144); g.lineTo(720, 144); g.fill();
+      put(name.toUpperCase(), 1010, name === 'Hard' ? 330 : 390);
+      g.globalCompositeOperation = 'destination-out'; put(GRADE[name], 782, 120);
+    }
+    const t = out[name] = new THREE.CanvasTexture(c);
+    t.colorSpace = atlas.colorSpace; t.flipY = false; t.anisotropy = 8; t.channel = atlas.channel;
+    t.repeat.set(4096 / STRIP.w, 2048 / STRIP.h); t.offset.set(-STRIP.x / STRIP.w, -STRIP.y / STRIP.h);
+  }
+  return out;
+}
+
+export function makeModelCar(asset, opt = {}) {
+  const root = new THREE.Group(), body = new THREE.Group(), model = asset.model.clone(true), get = n => model.getObjectByName(n);
+  /* own copies of the materials that change while driving; the rest are shared between the cars */
+  const own = new Map();
+  const ownMat = (m, key = m) => { if (!own.has(key)) own.set(key, m.clone()); return own.get(key); };
+  const bodyMats = [], bodyMeshes = [];
+
+  /* wheels: steering pivot > (hub: disc, stays on the car in a pit stop) + (spin: tyre and rim) + upright */
+  const wheelAxes = new THREE.Group(); wheelAxes.rotation.y = Math.PI / 2; root.add(wheelAxes);
+  model.updateMatrixWorld(true);
+  const bandM = ownMat(materialOf(model, 'M_Tyre_Band').material), textM = ownMat(materialOf(get('Wheel_FL_Spin'), 'M_Decal').material, 'tyre text');
+  const wheels = TAGS.map((tag, k) => {
+    const steer = get('Wheel_' + tag), spin = get(`Wheel_${tag}_Spin`), side = tag[1] === 'L' ? 1 : -1;
+    const hub = new THREE.Group(); hub.position.copy(spin.position); steer.add(hub); hub.updateMatrixWorld(true);
+    const discMesh = materialOf(spin, 'M_Brake_Disc'), bell = materialOf(spin, 'M_Titanium');
+    for (const o of [discMesh, bell]) if (o) hub.attach(o);
+    const discM = discMesh.material = ownMat(discMesh.material, 'disc' + k);
+    discM.emissive.set(1, 0.32, 0.06); discM.emissiveIntensity = 0;
+    materialOf(spin, 'M_Tyre_Band').material = bandM;
+    const text = materialOf(spin, 'M_Decal'); text.material = textM;
+    const blurM = new THREE.MeshStandardMaterial({ color: 0x1d2026, metalness: 0.8, roughness: 0.42, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    const blur = new THREE.Mesh(blurRing(WHEEL_W[tag[0]], side), blurM); blur.name = 'SpokesBlur'; spin.add(blur);
+    let spokes = null; spin.traverse(o => { if (o.name === 'Spokes') spokes = o; });
+    wheelAxes.add(steer);
+    return { steer, spin, hub, spokes, blur, discM, side, r: WHEEL_R[tag[0]], x0: spin.position.x, front: tag[0] === 'F' };
+  });
+
+  /* everything that is left pitches and rolls with the body */
+  const bodyAxes = new THREE.Group(); bodyAxes.rotation.y = Math.PI / 2; bodyAxes.add(model); body.add(bodyAxes); root.add(body);
+  const lightM = ownMat(materialOf(model, 'M_Light_Red').material), lightOn = lightM.emissiveIntensity * 1.6;
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    if (opt.xray || own.has(o.material)) o.material = ownMat(o.material);
+    bodyMeshes.push(o);
+    if (!bodyMats.includes(o.material)) bodyMats.push(o.material);
+  });
+  root.traverse(o => {
+    if (!o.isMesh || o.name === 'SpokesBlur') return;
+    const flat = o.material.name === 'M_Decal' || o.material.name === 'M_Gap';   /* thin skins just above the surface */
+    o.castShadow = !flat; o.receiveShadow = true;
+    if (flat) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = -1; o.material.polygonOffsetUnits = -40; }
+    if (o.material.map) o.material.map.anisotropy = 8;
+  });
+  const arms = []; get('Driver_Arms').traverse(o => { if (o.morphTargetInfluences) { o.frustumCulled = false; arms.push(o); } });
+  const rack = get('SteeringRack'), steeringWheel = get('SteeringWheel'), rearFlap = get('RearWing_Flap_Pivot'), frontFlaps = get('FrontWing_Flaps_Pivot');
+
+  /* the arms' poses are baked every ARM_STEP rad of steering: blend the two neighbours */
+  function setArms(steer) {
+    const side = steer >= 0 ? 'L' : 'R', f = Math.abs(steer) / ARM_STEP, k = Math.min(Math.floor(f), ARM_KEYS - 1), t = f - k;
+    for (const m of arms) { const inf = m.morphTargetInfluences, d = m.morphTargetDictionary; inf.fill(0); if (k > 0) inf[d[side + k]] = 1 - t; inf[d[side + (k + 1)]] = t; }
+  }
+
+  const api = {
+    root, body,
+    onboard: { p: [-0.36, 1.27, 0], t: [14, 0.62, 0] },
+    wheelPos: [[1.7, 0.8], [1.7, -0.8], [-1.7, 0.755], [-1.7, -0.755]], ends: [2.93, -2.5],
+    air: { top: 1.2, tip: [-2.42, 0.97, 0.59] },
+    setCompound(name) { bandM.color.set(COMPOUND[name]); textM.map = asset.tyreMaps[name]; },
+    setRain(on) { lightM.emissiveIntensity = on ? lightOn : 0.05; },
+    slideWheels(out) { for (const w of wheels) w.spin.position.x = w.x0 + w.side * out; }
+  };
+  api.setCompound('Medium'); api.setRain(false);
+
+  let flap = 0;
+  api.update = (dt, v, steer, pitch, roll, flapOpen, temps) => {
+    /* a stiff ground-effect car: small angles, or the floor would dip into the track */
+    body.rotation.z = pitch * 0.35; body.rotation.x = roll * 0.5;
+    steer = clamp(steer, -STEER_MAX, STEER_MAX);
+    const blurK = clamp((v - 6) / 12, 0, 1);
+    wheels.forEach((w, k) => {
+      w.spin.rotation.x = (w.spin.rotation.x + v / w.r * dt) % (Math.PI * 2); w.hub.rotation.x = w.spin.rotation.x;
+      if (w.front) w.steer.rotation.y = steer;
+      w.blur.visible = blurK > 0; w.blur.material.opacity = blurK; w.spokes.visible = blurK < 0.98;
+      if (temps) w.discM.emissiveIntensity = sstep(400, 640, temps[k]) * 7;   /* the model's discs peak at about 590 °C */
+    });
+    textM.opacity = lerp(1, 0.12, blurK);
+    rack.position.x = 0.09 * Math.sin(steer); steeringWheel.rotation.z = -steer * 4; setArms(steer);
+    flap += ((flapOpen ? 1 : 0) - flap) * Math.min(1, dt * 7);
+    rearFlap.rotation.x = FLAP_OPEN.rear * flap; frontFlaps.rotation.x = FLAP_OPEN.front * flap;
+  };
+
+  /* x-ray: the body fades to a ghost with glowing outlines (opt.xray is the outline material) */
+  if (opt.xray) {
+    const shells = bodyMeshes.filter(o => !o.morphTargetInfluences && o.material.name !== 'M_Decal' && o.material.name !== 'M_Gap').map(o => {
+      const s = new THREE.Mesh(o.geometry, opt.xray); s.visible = false; o.add(s); return s;
+    });
+    const inside = makeInternals(body, -0.05);
+    const base = bodyMats.map(m => ({ m, opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite }));
+    api.setXray = (x, dt, mode) => {
+      const on = x > 0.01;
+      for (const b of base) {
+        const tr = on || b.transparent;
+        if (b.m.transparent !== tr) { b.m.transparent = tr; b.m.needsUpdate = true; }
+        b.m.opacity = b.opacity * (1 - x * 0.9); b.m.depthWrite = b.depthWrite && x < 0.45;
+      }
+      for (const s of shells) s.visible = on;
+      opt.xray.uniforms.uA.value = x;
+      inside.set(x, dt, mode);
+    };
+  }
+  return api;
+}

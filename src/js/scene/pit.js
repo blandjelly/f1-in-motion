@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 import { V3, W3, sstep } from './util.js';
-import { makeCar, COMPOUND } from './car.js';
 
 /* ---------- pit box with a looping 8.2 s stop; publishes its state on F1.pit for the HUD ---------- */
-export function buildPit(scene, TR, T, F1) {
+export function buildPit(scene, TR, newCar, F1) {
   const { C, nrm, tan } = TR;
   const iBox = Math.round(300 / TR.stepC);
   const BOX = W3(C[iBox][0] + nrm[iBox][0] * -28.5, C[iBox][1] + nrm[iBox][1] * -28.5);
   const BOXF = new V3(tan[iBox][0], 0, -tan[iBox][1]), BOXL = new V3(-tan[iBox][1], 0, -tan[iBox][0]);
   const pitRoot = new THREE.Group(); pitRoot.position.copy(BOX); pitRoot.rotation.y = Math.atan2(tan[iBox][1], tan[iBox][0]); scene.add(pitRoot);
-  const pitCar = makeCar(T, {}); pitRoot.add(pitCar.root);
+  const pitCar = newCar({}); pitRoot.add(pitCar.root);
   {
     const boxLine = new THREE.MeshBasicMaterial({ color: 0xf6c21a });
     for (const [w, h, x, z] of [[6.2, 0.12, 0, 1.25], [6.2, 0.12, 0, -1.25], [0.12, 2.6, 3.1, 0], [0.12, 2.6, -3.1, 0]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), boxLine); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.015, z); pitRoot.add(m); }
@@ -36,11 +35,11 @@ export function buildPit(scene, TR, T, F1) {
       pitRoot.add(g);
       crew.push({ g, x, z, role });
     };
-    for (const [fx, fz] of [[1.75, 0.8], [1.75, -0.8], [-1.65, 0.76], [-1.65, -0.76]]) {
+    for (const [fx, fz] of pitCar.wheelPos) {
       const sg = Math.sign(fz);
       person(fx, sg * 1.5, fx, fz, 'gun'); person(fx + 0.62, sg * 1.75, fx, fz, 'off'); person(fx - 0.62, sg * 1.75, fx, fz, 'on');
     }
-    person(3.7, 0, 0, 0, 'jack'); person(-3.2, 0, 0, 0, 'jack'); person(0.1, 1.45, 0.1, 0, 'hold'); person(0.1, -1.45, 0.1, 0, 'hold');
+    person(pitCar.ends[0] + 0.64, 0, 0, 0, 'jack'); person(pitCar.ends[1] - 0.5, 0, 0, 0, 'jack'); person(0.1, 1.45, 0.1, 0, 'hold'); person(0.1, -1.45, 0.1, 0, 'hold');
     const blanket = new THREE.MeshStandardMaterial({ color: 0x2a2d35, roughness: 0.9 }), band = new THREE.MeshStandardMaterial({ color: 0xc81d15, roughness: 0.7 });
     const tyreG = new THREE.CylinderGeometry(0.36, 0.36, 0.33, 24), bandG = new THREE.CylinderGeometry(0.366, 0.366, 0.07, 24);
     for (const [x, z] of [[-3.4, 5.4], [-2.5, 5.8], [2.6, 5.6], [3.5, 5.9]]) for (let k = 0; k < 4; k++) {
@@ -56,7 +55,7 @@ export function buildPit(scene, TR, T, F1) {
   F1.pit = { stat: 0, tyre: 'Medium', phase: -1, v: 0 };
   function pitUpdate(t, dt) {
     const T = 8.2, tau = t % T, loop = Math.floor(t / T);
-    if (loop !== pitLoop) { pitLoop = loop; pitCar.bandM.color.set(COMPOUND[TYRES[(loop + 2) % 3]]); }
+    if (loop !== pitLoop) { pitLoop = loop; pitCar.setCompound(TYRES[(loop + 2) % 3]); }
     const newTyre = TYRES[loop % 3];
     let x = 0, v = 0, lift = 0, out = 0, phase = -1, stat = 0;
     if (tau < 3.2) { const k = 1 - tau / 3.2; x = -35 * k * k; v = 70 / 3.2 * k; }
@@ -65,11 +64,11 @@ export function buildPit(scene, TR, T, F1) {
       lift = sstep(0.12, 0.3, u) - sstep(1.75, 1.95, u);
       out = sstep(0.42, 0.66, u) - sstep(0.86, 1.15, u);
       phase = u < 0.42 ? 0 : u < 0.8 ? 1 : u < 1.75 ? 2 : 3;
-      if (u > 0.76) pitCar.bandM.color.set(COMPOUND[newTyre]);
+      if (u > 0.76) pitCar.setCompound(newTyre);
     } else { const u = tau - 5.3; x = 4.5 * u * u; v = 9 * u; stat = 2.1; phase = u < 0.8 ? 3 : -1; }
     pitCar.root.position.set(x, lift * 0.05, 0);
     pitCar.root.visible = x < 50;
-    pitCar.wheels.forEach((w, k) => { w.steer.position.z = Math.sign(w.steer.position.z) * ((k < 2 ? 0.8 : 0.76) + out * 0.65); });
+    pitCar.slideWheels(out * 0.65);
     pitCar.update(dt, v, 0, 0, 0, false, null);
     const aside = sstep(4.95, 5.25, tau);
     crew.forEach(c => {
@@ -79,5 +78,5 @@ export function buildPit(scene, TR, T, F1) {
     pitLamp.material = phase === 3 ? pitGreen : pitRed;
     Object.assign(F1.pit, { stat, tyre: newTyre, phase, v });
   }
-  return { BOX, BOXF, BOXL, update: pitUpdate };
+  return { BOX, BOXF, BOXL, car: pitCar, update: pitUpdate };
 }
