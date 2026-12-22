@@ -1,12 +1,13 @@
 # Architecture
 
 The page has three layers: **HTML + CSS** (content and look), the **page logic** (`src/js/main.js` and what it
-imports: the model, HUD, scrolling, autopilot) and the **3D scene** (`src/js/scene/index.js`). The logic and the
-scene are two separate entry points that talk to each other only through the global object `window.F1`.
+imports: the model, HUD, scrolling, autopilot) and the **3D scene** (`src/js/scene`, and `src/js/ultra` for the ultra graphics mode). The logic and the
+scene are separate entry points that talk to each other only through the global object `window.F1`.
 
 ## Contents
 
 - [Load order and the `F1` object](#load-order-and-the-f1-object)
+- [Graphics modes](#graphics-modes)
 - [Chapters](#chapters)
 - [Page logic (`src/js`)](#page-logic-srcjs)
 - [3D scene (`src/js/scene`)](#3d-scene-srcjsscene)
@@ -18,26 +19,29 @@ scene are two separate entry points that talk to each other only through the glo
 
 ```
 index.html
- ├─ <script type="importmap">     three → cdn.jsdelivr.net (Three.js 0.170)
- ├─ <script type="module" src="js/main.js">         logic: creates window.F1, starts the frame loop
- └─ <script type="module" src="js/scene/index.js">  3D scene: builds the world, sets F1.render
+ ├─ <script src="js/gfx.js">                             graphics mode: creates window.F1, inserts the import map
+ ├─ <script type="module" src="js/main.js">              logic: fills F1, starts the frame loop
+ ├─ <script type="gfx/classic" src="js/scene/index.js">  one of the two 3D scenes, started by gfx.js:
+ └─ <script type="gfx/ultra" src="js/ultra/index.js">    builds the world, sets F1.render
 ```
 
-1. `main.js` runs first. `core.js` creates `window.F1`, the `sim/` modules compute the circuit and the model, the
+1. `gfx.js` runs first and picks the mode (see [Graphics modes](#graphics-modes)). Then `main.js` runs: the `sim/` modules compute the circuit and the model, the
    `ui/` modules attach their event handlers, and finally `main.js` starts the start-lights sequence and the
    `requestAnimationFrame` loop.
-2. `scene/index.js` reads the circuit (`F1.track`), the car state (`F1.car`) and the scroll position (`F1.view`) from
+2. `scene/world.js` reads the circuit (`F1.track`), the car state (`F1.car`) and the scroll position (`F1.view`) from
    `F1`, builds the scene and sets `F1.render(dt, t)`. The loop in `main.js` calls it every frame once it exists.
-3. `scene/index.js` waits for the car model `assets/f1_car_lite.glb`. If it cannot load (`file://`, blocked download) or takes
-   over 10 s, the scene uses the car built in code and logs a warning.
+3. The scene waits for the car model. In classic, if `assets/f1_car_lite.glb` cannot load (`file://`, blocked download) or
+   takes over 10 s, the scene uses the car built in code and logs a warning. Ultra reports the progress of its 11.5 MB
+   download through `F1.loading()`, which also restarts the 20 s limit below.
 4. When the scene is ready: `F1.ready3d = true`, class `body.ready` (the canvas fades in) and `F1.onReady()`.
-5. If Three.js fails to load (no network, older browser), only `scene/index.js` fails. After 20 s, or on a build
-   error, `F1.no3d()` adds class `body.no3d` and changes the loading message; the telemetry keeps running.
+5. If Three.js fails to load (no network, older browser), only the scene fails. After 20 s, or on a build
+   error, `F1.no3d()` goes back from ultra to classic, or in classic adds class `body.no3d` and changes the loading message; the telemetry keeps running.
 
 `F1` fields:
 
 | Field | Set by | Read by |
 |---|---|---|
+| `F1.gfx` (`mode`, `supported`, `choose()`) | `gfx.js` | `ui/graphics.js`, `main.js`, ultra scene |
 | `F1.track` | `sim/track.js` | scene (circuit geometry), tests |
 | `F1.phys` | `sim/physics.js` | console |
 | `F1.car` | `sim/physics.js` | scene (position, pitch/roll, brake disc temperatures, ERS), tests |
@@ -46,11 +50,36 @@ index.html
 | `F1.uiS` | `ui/scroll.js` (`uiScale()`) | launch chart, scene (`fitEras()`) |
 | `F1.reduce` | `core.js` | scene (no camera shake) |
 | `F1.pit` | `scene/pit.js` | `ui/hud.js` (Pit stop panel) |
-| `F1.render`, `F1.ready3d` | `scene/index.js` | `main.js` |
-| `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`) | `scene/index.js` | console, tests |
+| `F1.render`, `F1.ready3d` | `scene/world.js` | `main.js` |
+| `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`) | `scene/world.js` | console, tests |
 | `F1.shot` (`p`, `t`, `fov`, in car axes) | console, tests | `scene/camera.js`: replaces the chapter's camera |
-| `F1.no3d`, `F1.onReady` | `main.js`, `ui/start-lights.js` | scene |
+| `F1.no3d`, `F1.loading`, `F1.onReady` | `main.js`, `ui/start-lights.js` | scene |
 | `F1.simStep`, `F1.warp`, `F1.restart`, `F1.longStraight`, `F1.bigStops`, `F1.hardCorner`, `F1.launchData` | `sim/` and `ui/` modules | tests, console |
+
+## Graphics modes
+
+| | classic | ultra |
+|---|---|---|
+| for | every browser | browsers with WebGPU on a strong graphics card |
+| Three.js | 0.170, WebGL | 0.188, `WebGPURenderer` |
+| entry point | `scene/index.js` | `ultra/index.js` |
+| car model | `f1_car_lite.glb` | `f1_car.glb` |
+| shaders | `scene/kit.js` (GLSL) | `ultra/kit.js` (TSL) |
+| output | `scene/post.js` (`EffectComposer`) | `ultra/post.js` (`RenderPipeline`) |
+
+Both entry points call `startScene()` in `scene/world.js` and hand it their renderer, shader kit, car model and
+post-processing; the circuit, the cars, the pit stop, the effects, the camera and the frame update are the same code. The
+shared modules import `three` and `three/addons/`, and the import map decides which version that is. A page can hold only one version, so
+`gfx.js` fixes the mode before any 3D module loads, and the button in the top bar reloads the page.
+
+`gfx.js` picks the mode from `?gfx=` in the address, then from `localStorage` (`f1m-gfx`), then classic. For ultra it first
+asks the browser for a graphics card; without one the page starts in classic. If ultra fails later (an error while
+building, no progress for 20 s, a lost device), `F1.gfx.choose('classic', message)` stores classic, reloads the page and shows
+the message there.
+
+**Shaders are built while the page loads.** Building one in the middle of a chapter stops the picture, for up to a second or more for
+the car's materials. So `startScene()` compiles and draws every look of the car before the scene appears, and the x-ray
+view switches between prepared materials instead of changing `transparent` on one.
 
 ## Chapters
 
@@ -68,7 +97,7 @@ Each chapter is a `<section class="ch" …>` inside `<main>` in `src/index.html`
 The chapter number (its order in `<main>`, from 0) is used in several places:
 
 - `scene/camera.js`, `pose(k, …)`: `case 0` … `case 8`, with the default orbiting camera for Finish;
-- `scene/index.js`, effect weights: `w(1)` Launch (streaks), `w(2)` Straight (streaks, sparks, shake), `w(4)` Corners
+- `scene/world.js`, effect weights: `w(1)` Launch (streaks), `w(2)` Straight (streaks, sparks, shake), `w(4)` Corners
   (airflow), `w(5)` Power (x-ray), `w(7)` Eras (racing-line trail, overhead view), `w(8)` Reflexes (cockpit
   camera); the lights follow the pit box in Pit stop (`ps` between 5.5 and 6.5);
 - `ui/hud.js`: the "Next braking zone / corner" predictions only run in chapters 2–4.
@@ -136,12 +165,13 @@ several modules write on an object, such as `ui` in `state.js`.
 
 ## 3D scene (`src/js/scene`)
 
-`index.js` builds the scene in a fixed order and defines `F1.render`:
+`world.js` builds the scene in a fixed order and defines `F1.render`:
 
 | Module | Contents |
 |---|---|
 | `util.js` | `V3`, `clamp`, `lerp`, `sstep`, `W3(x, y, h)` (circuit coordinates → Three.js world), `makeRnd(seed)`, `bbox` |
-| `stage.js` | renderer, scene with fog, camera, environment lighting; `targetPR()` – a budget of ~5 million pixels for the 3D buffer |
+| `kit.js` | the shaders: sky, airflow, light trail, x-ray outline, points. The comment at its top describes the interface shared with `ultra/kit.js` |
+| `stage.js` | classic renderer and environment lighting; shared: scene with fog, camera, `targetPR()` – a budget of ~5 million pixels for the 3D buffer |
 | `textures.js` | textures drawn on `<canvas>` (asphalt, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). The only image files are inside the car model |
 | `materials.js` | shared materials `M` for the circuit and its surroundings |
 | `sky.js` | lights (hemisphere, key light with shadows, fill), sky (shader), ground |
@@ -151,15 +181,15 @@ several modules write on an object, such as `ui` in `state.js`.
 | `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it (main car, pit car). Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature, moving flaps, rain light |
 | `car.js` | the fallback car built in code from lofted sections (`loft`) and NACA-profile wings (`foil`). The comment at its top describes the interface both cars share |
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
-| `xray.js` | outline material for the bodywork in the x-ray view |
 | `effects.js` | airflow lines (Corners), speed streaks, sparks from the floor, racing-line light trail and beacon (Eras) |
 | `pit.js` | pit box with a second car and the pit crew, an 8.2 s looping stop; state in `F1.pit`. Places the crew by the car's `wheelPos` and `ends` |
 | `camera.js` | `pose(k)` – the shot for chapter `k`; smooth blends between chapters; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel |
-| `post.js` | post-processing: 4x multisampling and bloom (`UnrealBloomPass`) |
-| `index.js` | assembly, `resize()`, `perfWatch()` (if the page stays below 40 fps for ~4 s, first drops the antialiasing, then lowers the 3D resolution), `F1.render` |
+| `post.js` | classic post-processing: 4x multisampling and bloom (`UnrealBloomPass`) |
+| `index.js` | entry point of the classic mode, loads the light car model |
+| `world.js` | assembly, `resize()`, `perfWatch()` (if the page stays below 40 fps for ~4 s, first asks the output to give up an effect with `degrade()`, then lowers the 3D resolution), `F1.render` |
 
 **Randomness is deterministic.** Textures, crowd, city and streaks share one `rnd` generator (seed 11). The build
-order in `index.js` decides which numbers each element gets, so changing it (or adding a new `rnd()` call in the
+order in `world.js` decides which numbers each element gets, so changing it (or adding a new `rnd()` call in the
 middle) changes the textures and where objects are placed. Build new random elements at the end, or give them their
 own `makeRnd(…)`.
 
@@ -180,12 +210,12 @@ own `makeRnd(…)`.
 
 ## Build (`tools/build.mjs`)
 
-`npm run build` creates `dist/index.html` and `dist/assets/`:
+`npm run build` creates `dist/index.html`, `dist/ultra.js` and `dist/assets/`:
 
 1. every local `<link rel="stylesheet" href="css/…">` becomes one `<style>` (in the same order);
-2. `js/main.js` and its imports are bundled (esbuild) into one classic `<script>` (IIFE), as in the original version;
-3. `js/scene/index.js` is bundled into one `<script type="module">`; Three.js stays external and still loads from
-   the CDN through the `importmap`;
+2. `js/gfx.js` goes inline into `<head>`; `js/main.js` and its imports are bundled (esbuild) into one classic `<script>` (IIFE), as in the original version;
+3. `js/scene/index.js` is bundled into the inline `<script type="gfx/classic">` and `js/ultra/index.js` into `ultra.js`;
+   Three.js stays external and still loads from the CDN through the import map;
 4. the files in the `ASSETS` list are copied from `src/assets/` to `dist/assets/`.
 
 The output is not minified, so the built page stays readable. A new CSS file only needs a link in

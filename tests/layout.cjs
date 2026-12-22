@@ -1,5 +1,5 @@
 // Layout check: every chapter panel fits on screen without an inner scrollbar and stays clear of
-// the HUD; the hero button stays clear of the HUD; the Finish panel is fully visible.
+// the HUD; the hero button stays clear of the HUD; the top bar does not overlap itself; the Finish panel is fully visible.
 // Usage: node layout.cjs [WxH ...]
 const { launch2d, open, sizes } = require('./_page.cjs');
 (async () => {
@@ -10,6 +10,14 @@ const { launch2d, open, sizes } = require('./_page.cjs');
     const hero = await p.evaluate(() => {
       const g = s => document.querySelector(s).getBoundingClientRect();
       return g('.cta .go').bottom < g('.tele').top - 4 ? 'ok' : 'button under HUD';
+    });
+    // the top bar, with the longest texts it can show
+    const bar = await p.evaluate(() => {
+      const g = s => document.querySelector(s).getBoundingClientRect(), next = document.querySelector('#next'), was = next.textContent;
+      next.textContent = 'Next: Reflexes in 11 s';
+      const over = Math.max(g('.brand').right - g('#rail button').left, g('#rail button:last-child').right - g('.ctl').left, g('#auto').right - innerWidth);
+      next.textContent = was;
+      return over > 0 ? `top bar overlaps by ${Math.ceil(over)}px` : 'ok';
     });
     const out = [];
     for (const id of ['launch', 'straight', 'braking', 'corners', 'power', 'pit', 'eras', 'reflex']) {
@@ -35,6 +43,7 @@ const { launch2d, open, sizes } = require('./_page.cjs');
       return pan.top >= g('.top').bottom - 1 && pan.bottom <= innerHeight ? 'ok' : `panel ${Math.round(pan.top)}..${Math.round(pan.bottom)}`;
     });
     if (fin !== 'ok') out.push('finish ' + fin);
+    if (bar !== 'ok') out.push(bar);
     if (hero !== 'ok') out.push('hero ' + hero);
     if (out.length || errors.length) bad++;
     console.log(`${W}x${H}`.padEnd(10), out.join(', ') || 'all fit', errors.length ? '| ' + errors.join(' | ') : '');

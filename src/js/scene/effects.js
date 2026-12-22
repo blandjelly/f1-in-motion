@@ -2,14 +2,10 @@ import * as THREE from 'three';
 import { V3, clamp } from './util.js';
 
 /* ---------- effects: airflow, speed streaks, sparks, light trail, beacon ---------- */
-export function buildEffects(scene, carRoot, TR, T, rnd, air) {
+export function buildEffects(scene, carRoot, TR, T, rnd, air, kit) {
   const { N, R, nrm, cum, L } = TR;
   const { glowT } = T;
-  const flowMat = new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uA: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'attribute float u; varying float vU; void main(){ vU = u; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float uT; uniform float uA; varying float vU; void main(){ float d = fract(vU * 5.0 - uT); float a = smoothstep(0.0, 0.08, d) * (1.0 - d) * (1.0 - d); a *= smoothstep(0.0, 0.08, vU) * smoothstep(1.0, 0.85, vU); gl_FragColor = vec4(vec3(0.55, 0.85, 1.6) * 1.6, a * uA); }'
-  });
+  const flow = kit.flow();
   const flowGroup = new THREE.Group(); carRoot.add(flowGroup);
   {
     const lines = [];
@@ -26,7 +22,7 @@ export function buildEffects(scene, carRoot, TR, T, rnd, air) {
       const curve = new THREE.CatmullRomCurve3(ln.map(p => new V3(...p))), n = 90, pos = new Float32Array(n * 3), u = new Float32Array(n);
       curve.getSpacedPoints(n - 1).forEach((p, k) => { pos.set([p.x, p.y, p.z], k * 3); u[k] = k / (n - 1); });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('u', new THREE.BufferAttribute(u, 1));
-      const line = new THREE.Line(g, flowMat); line.frustumCulled = false; flowGroup.add(line);
+      const line = new THREE.Line(g, flow.material); line.frustumCulled = false; flowGroup.add(line);
     }
   }
   const streakN = 160, streakPos = new Float32Array(streakN * 6), streakSeed = [];
@@ -35,16 +31,11 @@ export function buildEffects(scene, carRoot, TR, T, rnd, air) {
   const streakM = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const streaks = new THREE.LineSegments(streakG, streakM); streaks.frustumCulled = false; carRoot.add(streaks);
   const SPN = 500, spPos = new Float32Array(SPN * 3), spCol = new Float32Array(SPN * 3), spVel = new Float32Array(SPN * 3), spLife = new Float32Array(SPN);
-  const spG = new THREE.BufferGeometry(); spG.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); spG.setAttribute('color', new THREE.BufferAttribute(spCol, 3));
-  const sparks = new THREE.Points(spG, new THREE.PointsMaterial({ size: 0.07, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  sparks.frustumCulled = false; scene.add(sparks);
+  const sparks = kit.points({ positions: spPos, colors: spCol, size: 0.07, additive: true });
+  scene.add(sparks.object);
   let spNext = 0, spAcc = 0;
-  /* max(vD, 0): with multisampling vD can be extrapolated below zero at triangle edges, and exp() would blow up */
-  const trailMat = new THREE.ShaderMaterial({
-    uniforms: { uS: { value: 0 }, uL: { value: L }, uA: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'attribute float sv; uniform float uS; uniform float uL; varying float vD; void main(){ vD = mod(uS - sv + uL, uL); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float uA; varying float vD; void main(){ float d = max(vD, 0.0); float a = exp(-d / 900.0) * uA; vec3 c = mix(vec3(3.0, 0.25, 0.12), vec3(4.0, 3.4, 3.0), exp(-d / 50.0)); gl_FragColor = vec4(c, a); }'
-  });
+  const lightTrail = kit.trail(L);
+  let trail, flowT = 0;
   {
     const pos = new Float32Array((N + 1) * 6), sv = new Float32Array((N + 1) * 2), idx = [];
     for (let k = 0; k <= N; k++) {
@@ -54,7 +45,7 @@ export function buildEffects(scene, carRoot, TR, T, rnd, air) {
       if (k) { const q = (k - 1) * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('sv', new THREE.BufferAttribute(sv, 1)); g.setIndex(idx);
-    const trail = new THREE.Mesh(g, trailMat); trail.frustumCulled = false; scene.add(trail);
+    trail = new THREE.Mesh(g, lightTrail.material); trail.frustumCulled = false; scene.add(trail);
   }
   const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: new THREE.Color(3, 1.2, 0.9), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   beacon.scale.set(40, 40, 1); beacon.position.y = 2; carRoot.add(beacon);
@@ -91,11 +82,11 @@ export function buildEffects(scene, carRoot, TR, T, rnd, air) {
       const b = clamp(spLife[k] * 5, 0, 1) * 3;
       spCol.set([b * 1.6, b * 0.75, b * 0.25], k * 3);
     }
-    spG.attributes.position.needsUpdate = true; spG.attributes.color.needsUpdate = true;
-    /* airflow, light trail, beacon (the x-ray view is driven from index.js) */
-    flowMat.uniforms.uA.value = wCor; flowGroup.visible = wCor > 0.01;
-    flowMat.uniforms.uT.value += dt * (0.4 + car.v / 45);
-    trailMat.uniforms.uS.value = car.s; trailMat.uniforms.uA.value = wEra;
+    sparks.touch();
+    /* airflow, light trail, beacon (the x-ray view is driven from world.js) */
+    flowT += dt * (0.4 + car.v / 45);
+    flow.set(flowT, wCor); flowGroup.visible = wCor > 0.01;
+    lightTrail.set(car.s, wEra); trail.visible = wEra > 0.01;
     beacon.material.opacity = wEra; beacon.visible = wEra > 0.01;
   }
   return { update };

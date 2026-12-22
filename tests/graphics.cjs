@@ -1,0 +1,81 @@
+// The graphics mode switch on the real graphics card: classic by default, the button and the stored choice, and the way
+// back to classic when WebGPU, the graphics card or the car model is missing. Exits with 1 if any check fails.
+// Usage: node tests/graphics.cjs [src]
+const { launchGpu, open } = require('./_page.cjs');
+const folder = process.argv.includes('src') ? 'src' : 'dist';
+let bad = 0;
+const check = (what, ok, got) => { if (!ok) bad++; console.log(ok ? 'ok    ' : 'FAILED', what, ok ? '' : '| got ' + JSON.stringify(got)); };
+const state = p => p.evaluate(() => ({ mode: F1.gfx.mode, webgpu: !!(F1.stage && F1.stage.renderer.isWebGPURenderer), button: document.querySelector('#gfx').textContent, disabled: document.querySelector('#gfx').disabled, y: Math.round(scrollY), toast: document.querySelector('#toast').textContent, stored: localStorage.getItem('f1m-gfx'), search: location.search }));
+const ready = (p, mode) => p.waitForFunction(m => window.F1 && F1.ready3d && F1.gfx.mode === m, mode, { timeout: 40000 }).catch(async e => {
+  throw new Error(`no ${mode} scene: ${e.message.split('\n')[0]} ` + JSON.stringify(await p.evaluate(() => ({ mode: F1.gfx.mode, ready: !!F1.ready3d, stored: localStorage.getItem('f1m-gfx'), message: document.querySelector('#load').textContent }))));
+});
+
+(async () => {
+  const b = await launchGpu();
+  // each case in its own browser context, so the stored choices do not mix
+  // prepare(page) runs before the page loads
+  const browser = (opened, prepare) => ({ newPage: async o => { const c = await b.newContext(o); opened.push(c); const p = await c.newPage(); if (prepare) await prepare(p); return p; } });
+  const cases = {
+    async button(opened) {
+      const { page: p, errors } = await open(browser(opened), { folder });
+      let s = await state(p);
+      check('classic by default', s.mode === 'classic' && !s.webgpu && s.button === 'Ultra off' && !s.disabled, s);
+      await p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, 2000); });
+      await p.waitForTimeout(300);
+      await p.click('#gfx'); await ready(p, 'ultra'); s = await state(p);
+      check('the button starts ultra on WebGPU', s.webgpu && s.button === 'Ultra on' && s.stored === 'ultra', s);
+      check('the page stays where it was', Math.abs(s.y - 2000) < 5, s);
+      await p.reload(); await ready(p, 'ultra');
+      check('the choice survives a reload', true);
+      await p.click('#gfx'); await ready(p, 'classic'); s = await state(p);
+      check('the button returns to classic', !s.webgpu && s.stored === 'classic', s);
+      check('no console errors', !errors.length, errors);
+    },
+    async noWebGPU(opened) {
+      const { page: p } = await open(browser(opened, q => q.addInitScript(() => { delete Navigator.prototype.gpu; })), { folder, query: '?gfx=ultra' });
+      const s = await state(p);
+      check('without WebGPU: classic, button disabled, message', s.mode === 'classic' && s.disabled && /WebGPU/.test(s.toast), s);
+    },
+    async noAdapter(opened) {
+      const { page: p } = await open(browser(opened, q => q.addInitScript(() => { GPU.prototype.requestAdapter = async () => null; })), { folder, query: '?gfx=ultra' });
+      const s = await state(p);
+      check('without a graphics card: classic, button disabled, message', s.mode === 'classic' && s.disabled && /WebGPU/.test(s.toast), s);
+    },
+    async deviceLost(opened) {
+      const { page: p } = await open(browser(opened), { folder, query: '?gfx=ultra' });
+      await p.evaluate(() => { F1.stage.renderer.onDeviceLost({ message: 'test' }); });
+      await ready(p, 'classic'); const s = await state(p);
+      check('graphics card lost while running: back to classic with a message', s.stored === 'classic' && /stopped ultra/.test(s.toast), s);
+    },
+    async slowModel(opened) {   // the model without a known size, arriving in parts over 24 s: the 20 s limit must not stop it
+      const { page: p } = await open(browser(opened, q => q.addInitScript(() => {
+        const real = window.fetch;
+        window.fetch = async (r, i) => {
+          const res = await real(r, i);
+          if (!String(r.url || r).endsWith('/f1_car.glb')) return res;
+          const data = new Uint8Array(await res.arrayBuffer()), n = 8, part = Math.ceil(data.length / n); let k = 0;
+          return new Response(new ReadableStream({ async pull(c) { await new Promise(t => setTimeout(t, 3000)); c.enqueue(data.slice(k * part, ++k * part)); if (k === n) c.close(); } }), { status: 200 });
+        };
+      })), { folder, query: '?gfx=ultra' });
+      const s = await state(p);
+      check('a slow download without a known size still ends in ultra', s.mode === 'ultra' && s.webgpu, s);
+    },
+    async noModel(opened) {
+      const { page: p } = await open(browser(opened, q => q.route('**/f1_car.glb', r => r.abort())), { folder, query: '?gfx=ultra' });
+      const s = await state(p);
+      check('ultra fails to load: back to classic with a message', s.mode === 'classic' && s.stored === 'classic' && s.search === '' && /could not start/.test(s.toast), s);
+    }
+  };
+  /* two at a time, and closed when done: a page left open keeps drawing without a frame limit and starves the others */
+  const queue = Object.entries(cases);
+  const worker = async () => {
+    for (let c; (c = queue.shift());) {
+      const opened = [];
+      await c[1](opened).catch(e => check(c[0], false, e.message));
+      await Promise.all(opened.map(x => x.close()));
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  await b.close();
+  process.exitCode = bad ? 1 : 0;
+})();

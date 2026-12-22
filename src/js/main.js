@@ -1,5 +1,5 @@
 /* Entry point of the page logic: simulation, HUD, scrolling, autopilot, game and sound.
-   The 3D scene is a separate entry (js/scene/index.js) that plugs in through F1.render.
+   The 3D scene is a separate entry (js/scene/ or js/ultra/, started by js/gfx.js) that plugs in through F1.render.
 
    Rule for the ui/ modules, which import each other in a cycle: top-level code may only use
    core.js, state.js and sim/; anything from another ui/ module is used inside functions only
@@ -16,10 +16,17 @@ import { updateView } from './ui/scroll.js';
 import { apStep } from './ui/autopilot.js';
 import './ui/reaction-game.js';
 import { sndStep } from './ui/sound.js';
+import './ui/graphics.js';
 
 /* ---------- 3D fallback ---------- */
-F1.no3d = () => { if (F1.ready3d) return; document.body.classList.add('no3d'); $('#load').textContent = 'The 3D view could not start in this browser; the live data still runs.'; };
-setTimeout(() => { if (!F1.ready3d) F1.no3d(); }, 20000);
+F1.no3d = () => {
+  if (F1.ready3d) return;
+  if (F1.gfx.mode === 'ultra') { F1.gfx.choose('classic', 'Ultra graphics could not start, so classic graphics are on'); return; }
+  document.body.classList.add('no3d'); $('#load').textContent = 'The 3D view could not start in this browser; the live data still runs.';
+};
+let limit = setTimeout(F1.no3d, 20000);
+/* a scene that is still loading shows its progress and gets another 20 s */
+F1.loading = text => { $('#load').textContent = text; clearTimeout(limit); limit = setTimeout(F1.no3d, 20000); };
 
 /* ---------- main loop ---------- */
 let last = performance.now();

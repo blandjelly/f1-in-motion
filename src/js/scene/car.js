@@ -8,7 +8,7 @@ import { makeInternals } from './internals.js';
      root, body                  root sits on the ground between the axles; body pitches and rolls
      update(dt, v, steer, pitch, roll, flapOpen, temps)
      setCompound(name), setRain(on), slideWheels(out)    tyre colours, rear light, wheels moved outwards by out metres
-     setXray(x, dt, mode)        x-ray view of the power unit (only with opt.xray)
+     setXray(x, dt, mode)        x-ray view of the power unit (only with opt.xray: the shader kit, see kit.js)
      onboard {p, t}              cockpit camera position and target, in body space
      wheelPos [[x, z] x 4], ends [front, rear]           for placing the pit crew
      air {top, tip}              height of the airflow over the roll hoop, rear wing tip [x, y, z]          */
@@ -175,7 +175,7 @@ function makeCar(T, opt = {}) {
   if (opt.xray) {
     const wireM = new THREE.MeshBasicMaterial({ wireframe: true, color: new THREE.Color(0.55, 0.85, 1.4), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     [chassisG, airboxG, ...podGs].forEach(gq => body.add(new THREE.Mesh(gq, wireM)));
-    const inside = makeInternals(body);
+    const inside = makeInternals(body, opt.xray);
     api.setXray = (x, dt, mode) => {
       xmats.forEach(m => { const tt = x > 0.01; if (m.transparent !== tt) { m.transparent = tt; m.needsUpdate = true; } m.opacity = 1 - x * 0.86; m.depthWrite = x < 0.45; });
       wireM.opacity = x * 0.11;

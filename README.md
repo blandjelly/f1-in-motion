@@ -9,4 +9,7 @@ film, and a start-lights reaction game.
 The car and circuit are original designs. This is an independent fan project, not affiliated with Formula 1, the FIA
 or any team.
 
+The page has two graphics modes: classic (WebGL, for every browser) and ultra (WebGPU, the full car model, for strong
+graphics cards), switched in the top bar.
+
 Technical documentation is in [`docs/`](docs/DEVELOPMENT.md).

@@ -12,6 +12,7 @@
 .next{font:500 calc(13px*var(--s))/1.2 Barlow;color:var(--mute);white-space:nowrap;text-align:right;min-width:8.5em}
 .ghost{appearance:none;background:rgba(255,255,255,.06);border:calc(1px*var(--s)) solid var(--line);color:var(--ink);font:600 calc(14px*var(--s))/1 Barlow;padding:0 calc(14px*var(--s));height:calc(40px*var(--s));border-radius:calc(999px*var(--s));cursor:pointer;white-space:nowrap}
 .ghost:hover{background:rgba(255,255,255,.12)}
+.ghost:disabled{opacity:.45;cursor:default}
 .ghost[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .go{appearance:none;border:0;cursor:pointer;position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:calc(10px*var(--s));height:calc(44px*var(--s));padding:0 calc(16px*var(--s)) 0 calc(14px*var(--s));border-radius:calc(999px*var(--s));background:var(--red);color:#fff;font:italic 800 calc(20px*var(--s))/1 var(--disp);white-space:nowrap}
 .go:hover{background:#ff4b3e}

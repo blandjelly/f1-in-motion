@@ -18,9 +18,9 @@ const WHEEL_R = { F: 0.3525, R: 0.355 }, WHEEL_W = { F: 0.28, R: 0.375 };
 const STEER_MAX = 0.35, ARM_STEP = 0.0875, ARM_KEYS = 4;
 const FLAP_OPEN = { rear: -0.42, front: -0.17 };
 
-/* tune(material) adapts the file's materials to the graphics mode */
-export async function loadCarModel(url, tune = () => {}) {
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+/* tune(material) adapts the file's materials to the graphics mode; onProgress gets the download's ProgressEvents */
+export async function loadCarModel(url, tune = () => {}, onProgress) {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url, onProgress);
   const model = gltf.scene;
   model.updateMatrixWorld(true);
   for (const tag of TAGS) splitRim(model, tag);
@@ -94,7 +94,7 @@ export function makeModelCar(asset, opt = {}) {
   /* own copies of the materials that change while driving; the rest are shared between the cars */
   const own = new Map();
   const ownMat = (m, key = m) => { if (!own.has(key)) own.set(key, m.clone()); return own.get(key); };
-  const bodyMats = [], bodyMeshes = [];
+  const bodyMeshes = [];
 
   /* wheels: steering pivot > (hub: disc, stays on the car in a pit stop) + (spin: tyre and rim) + upright */
   const wheelAxes = new THREE.Group(); wheelAxes.rotation.y = Math.PI / 2; root.add(wheelAxes);
@@ -118,12 +118,11 @@ export function makeModelCar(asset, opt = {}) {
 
   /* everything that is left pitches and rolls with the body */
   const bodyAxes = new THREE.Group(); bodyAxes.rotation.y = Math.PI / 2; bodyAxes.add(model); body.add(bodyAxes); root.add(body);
-  const lightM = ownMat(materialOf(model, 'M_Light_Red').material), lightOn = lightM.emissiveIntensity * 1.6;
+  const lightM = ownMat(materialOf(model, 'M_Light_Red').material), lightOn = lightM.emissiveIntensity * 1.6, rainMats = [lightM];
   model.traverse(o => {
     if (!o.isMesh) return;
-    if (opt.xray || own.has(o.material)) o.material = ownMat(o.material);
+    if (own.has(o.material)) o.material = ownMat(o.material);
     bodyMeshes.push(o);
-    if (!bodyMats.includes(o.material)) bodyMats.push(o.material);
   });
   root.traverse(o => {
     if (!o.isMesh || o.name === 'SpokesBlur') return;
@@ -147,7 +146,7 @@ export function makeModelCar(asset, opt = {}) {
     wheelPos: [[1.7, 0.8], [1.7, -0.8], [-1.7, 0.755], [-1.7, -0.755]], ends: [2.93, -2.5],
     air: { top: 1.2, tip: [-2.42, 0.97, 0.59] },
     setCompound(name) { bandM.color.set(COMPOUND[name]); textM.map = asset.tyreMaps[name]; },
-    setRain(on) { lightM.emissiveIntensity = on ? lightOn : 0.05; },
+    setRain(on) { for (const m of rainMats) m.emissiveIntensity = on ? lightOn : 0.05; },
     slideWheels(out) { for (const w of wheels) w.spin.position.x = w.x0 + w.side * out; }
   };
   api.setCompound('Medium'); api.setRain(false);
@@ -170,22 +169,28 @@ export function makeModelCar(asset, opt = {}) {
     rearFlap.rotation.x = FLAP_OPEN.rear * flap; frontFlaps.rotation.x = FLAP_OPEN.front * flap;
   };
 
-  /* x-ray: the body fades to a ghost with glowing outlines (opt.xray is the outline material) */
+  /* x-ray: the body fades to a ghost with glowing outlines (opt.xray is the shader kit). Each material gets two see-through
+     copies, one for each half of the fade, and the meshes switch between them: changing `transparent` or `depthWrite` on a
+     material in use would rebuild its shader and stop the picture */
   if (opt.xray) {
+    const outline = opt.xray.xray(), looks = new Map();
+    for (const { material: m } of bodyMeshes) {
+      if (looks.has(m)) continue;
+      const fade = m.clone(), ghost = m.clone(); fade.transparent = ghost.transparent = true; ghost.depthWrite = false;
+      looks.set(m, [m, fade, ghost]);
+      if (m === lightM) rainMats.push(fade, ghost);
+    }
+    const skins = bodyMeshes.map(o => ({ o, looks: looks.get(o.material) }));
     const shells = bodyMeshes.filter(o => !o.morphTargetInfluences && o.material.name !== 'M_Decal' && o.material.name !== 'M_Gap').map(o => {
-      const s = new THREE.Mesh(o.geometry, opt.xray); s.visible = false; o.add(s); return s;
+      const s = new THREE.Mesh(o.geometry, outline.material); s.visible = false; o.add(s); return s;
     });
-    const inside = makeInternals(body, -0.05);
-    const base = bodyMats.map(m => ({ m, opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite }));
+    const inside = makeInternals(body, opt.xray, -0.05);
+    let look = 0;
     api.setXray = (x, dt, mode) => {
-      const on = x > 0.01;
-      for (const b of base) {
-        const tr = on || b.transparent;
-        if (b.m.transparent !== tr) { b.m.transparent = tr; b.m.needsUpdate = true; }
-        b.m.opacity = b.opacity * (1 - x * 0.9); b.m.depthWrite = b.depthWrite && x < 0.45;
-      }
-      for (const s of shells) s.visible = on;
-      opt.xray.uniforms.uA.value = x;
+      const next = x <= 0.01 ? 0 : x < 0.45 ? 1 : 2;
+      if (next !== look) { look = next; for (const s of skins) s.o.material = s.looks[look]; for (const s of shells) s.visible = look > 0; }
+      if (look) for (const l of looks.values()) l[look].opacity = l[0].opacity * (1 - x * 0.9);
+      outline.set(x);
       inside.set(x, dt, mode);
     };
   }

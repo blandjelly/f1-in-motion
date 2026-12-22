@@ -26,7 +26,14 @@ npm run test:gpu -- 2560x1440 name=after only=2,6
 
 `gpu.cjs` runs Chromium on the computer's graphics card without vsync, saves a picture of every chapter as
 `tests/out/<name>-<number>-<id>.jpg` and prints the frame rate. All arguments are optional; `src` tests the source without a
-build. Any console error, or a car model that did not load, is listed on the last line.
+build, `ultra` runs the ultra graphics mode. Any console error, or a car model that did not load, is listed on the last line.
+
+```powershell
+npm run test:graphics
+```
+
+`graphics.cjs` checks the mode switch: classic by default, the button, the stored choice, and the way back to classic when
+WebGPU, the graphics card or the car model is missing or the graphics card stops. It exits with 1 if a check fails.
 
 `screenshots.cjs` uses a software renderer (SwiftShader) instead, for computers without a graphics card: it is slow and the
 simulation runs in slow motion, which says nothing about real performance.
@@ -35,16 +42,17 @@ simulation runs in slow motion, which says nothing about real performance.
 
 | File | What it checks |
 |---|---|
-| `tests/layout.cjs` | panels fit on screen and stay clear of the HUD (from 1200×610 to 3840×2160) |
+| `tests/layout.cjs` | panels and the top bar fit on screen and stay clear of the HUD (from 1200×610 to 3840×2160) |
 | `tests/interactions.cjs` | keyboard and mouse: autopilot, reaction test, links, the no-3D message |
 | `tests/model.cjs` | lap times, top speed, g-forces, where the chapter cuts land |
 | `tests/autopilot.cjs` | a full real-time autopilot run with a log |
 | `tests/gpu.cjs` | screenshots and frame rate of every chapter on the graphics card |
+| `tests/graphics.cjs` | the graphics mode switch and its fallbacks, on the graphics card |
 | `tests/screenshots.cjs` | 3D screenshots of every chapter with the software renderer |
 | `tests/all.cjs` | runs `layout`, `interactions` and `model` in parallel for `npm test` |
 | `tests/_page.cjs` | shared helpers: local server, page address (`F1_PAGE`), launching the 2D, 3D and GPU browser |
 
-Apart from the exit codes of `layout` and `gpu`, the tests do not compare against expected values: they print results that
+Apart from the exit codes of `layout`, `gpu` and `graphics`, the tests do not compare against expected values: they print results that
 have to be read. Lap times vary by fractions of a second between runs because sector grip is randomised.
 
 ## Console handles (F12)
