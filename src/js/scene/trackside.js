@@ -23,7 +23,7 @@ export function buildTrackside(scene, TR, M, rnd, { strip, add }, kit) {
     }
   }
   scene.add(kit.points({ positions: crowdPos, colors: crowdCol, size: 0.5 }).object);
-  const flashN = 60, flashPos = new Float32Array(flashN * 3), flashes = kit.points({ positions: flashPos, size: 0.7, color: new THREE.Color(6, 6, 6) });
+  const flashN = 60, flashPos = new Float32Array(flashN * 3).fill(-50), flashes = kit.points({ positions: flashPos, size: 0.7, color: new THREE.Color(6, 6, 6) });
   scene.add(flashes.object);
   add(strip(-33, -24, 0.004, 0.004, i0, i1, 16), M.pitlane, true);
   add(strip(-24.45, -24.2, 0.01, 0.01, i0, i1, 4), M.white);

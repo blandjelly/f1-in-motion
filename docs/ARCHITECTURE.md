@@ -11,6 +11,7 @@ scene are separate entry points that talk to each other only through the global 
 - [Chapters](#chapters)
 - [Page logic (`src/js`)](#page-logic-srcjs)
 - [3D scene (`src/js/scene`)](#3d-scene-srcjsscene)
+- [Ultra mode (`src/js/ultra`)](#ultra-mode-srcjsultra)
 - [Styles and scaling](#styles-and-scaling)
 - [Build (`tools/build.mjs`)](#build-toolsbuildmjs)
 - [Rules for further work](#rules-for-further-work)
@@ -32,7 +33,8 @@ index.html
    `F1`, builds the scene and sets `F1.render(dt, t)`. The loop in `main.js` calls it every frame once it exists.
 3. The scene waits for the car model. In classic, if `assets/f1_car_lite.glb` cannot load (`file://`, blocked download) or
    takes over 10 s, the scene uses the car built in code and logs a warning. Ultra reports the progress of its 11.5 MB
-   download through `F1.loading()`, which also restarts the 20 s limit below.
+   download through `F1.loading()`, which also restarts the 20 s limit below, and both modes keep reporting while the shaders
+   compile (for up to a minute).
 4. When the scene is ready: `F1.ready3d = true`, class `body.ready` (the canvas fades in) and `F1.onReady()`.
 5. If Three.js fails to load (no network, older browser), only the scene fails. After 20 s, or on a build
    error, `F1.no3d()` goes back from ultra to classic, or in classic adds class `body.no3d` and changes the loading message; the telemetry keeps running.
@@ -48,10 +50,10 @@ index.html
 | `F1.view` (`p`, `ps`, `n`, `sides`) | `ui/scroll.js` | scene (camera, effect weights) |
 | `F1.lights`, `F1.lightsOut` | `ui/start-lights.js` | scene (start gantry), autopilot |
 | `F1.uiS` | `ui/scroll.js` (`uiScale()`) | launch chart, scene (`fitEras()`) |
-| `F1.reduce` | `core.js` | scene (no camera shake) |
+| `F1.reduce` | `core.js` | scene (no camera shake), ultra (no motion blur) |
 | `F1.pit` | `scene/pit.js` | `ui/hud.js` (Pit stop panel) |
 | `F1.render`, `F1.ready3d` | `scene/world.js` | `main.js` |
-| `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`) | `scene/world.js` | console, tests |
+| `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`, `output`, `perf`) | `scene/world.js` | console, tests |
 | `F1.shot` (`p`, `t`, `fov`, in car axes) | console, tests | `scene/camera.js`: replaces the chapter's camera |
 | `F1.no3d`, `F1.loading`, `F1.onReady` | `main.js`, `ui/start-lights.js` | scene |
 | `F1.simStep`, `F1.warp`, `F1.restart`, `F1.longStraight`, `F1.bigStops`, `F1.hardCorner`, `F1.launchData` | `sim/` and `ui/` modules | tests, console |
@@ -65,10 +67,11 @@ index.html
 | entry point | `scene/index.js` | `ultra/index.js` |
 | car model | `f1_car_lite.glb` | `f1_car.glb` |
 | shaders | `scene/kit.js` (GLSL) | `ultra/kit.js` (TSL) |
+| lights | `scene/lights.js`: one key light that follows the car | `ultra/night.js`: every floodlight and LED board |
 | output | `scene/post.js` (`EffectComposer`) | `ultra/post.js` (`RenderPipeline`) |
 
-Both entry points call `startScene()` in `scene/world.js` and hand it their renderer, shader kit, car model and
-post-processing; the circuit, the cars, the pit stop, the effects, the camera and the frame update are the same code. The
+Both entry points call `startScene()` in `scene/world.js` and hand it their renderer, shader kit, lights, car model and
+post-processing (the interfaces are described at the top of `world.js`); the circuit, the cars, the pit stop, the effects, the camera and the frame update are the same code. The
 shared modules import `three` and `three/addons/`, and the import map decides which version that is. A page can hold only one version, so
 `gfx.js` fixes the mode before any 3D module loads, and the button in the top bar reloads the page.
 
@@ -99,7 +102,7 @@ The chapter number (its order in `<main>`, from 0) is used in several places:
 - `scene/camera.js`, `pose(k, …)`: `case 0` … `case 8`, with the default orbiting camera for Finish;
 - `scene/world.js`, effect weights: `w(1)` Launch (streaks), `w(2)` Straight (streaks, sparks, shake), `w(4)` Corners
   (airflow), `w(5)` Power (x-ray), `w(7)` Eras (racing-line trail, overhead view), `w(8)` Reflexes (cockpit
-  camera); the lights follow the pit box in Pit stop (`ps` between 5.5 and 6.5);
+  camera); the lights and reflections follow the pit box in Pit stop (`ps` between 5.5 and 6.5);
 - `ui/hud.js`: the "Next braking zone / corner" predictions only run in chapters 2–4.
 
 **When adding or reordering a chapter, update these numbers too.**
@@ -174,24 +177,63 @@ several modules write on an object, such as `ui` in `state.js`.
 | `stage.js` | classic renderer and environment lighting; shared: scene with fog, camera, `targetPR()` – a budget of ~5 million pixels for the 3D buffer |
 | `textures.js` | textures drawn on `<canvas>` (asphalt, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). The only image files are inside the car model |
 | `materials.js` | shared materials `M` for the circuit and its surroundings |
-| `sky.js` | lights (hemisphere, key light with shadows, fill), sky (shader), ground |
+| `sky.js` | sky (shader), ground |
+| `lights.js` | the classic lights: hemisphere, key light with shadows, fill |
+| `merge.js` | joins still meshes with the same material into one, which saves draw calls |
 | `ribbons.js` | `strip()` – ribbons swept along the centre line; `add()` adds a mesh to the scene |
-| `circuit.js` | asphalt, run-off, kerbs, barriers with LED boards, floodlight masts, start gantry, braking boards |
+| `circuit.js` | asphalt, run-off, kerbs, barriers with LED boards, floodlight masts, start gantry, braking boards. Returns where the masts and walls stand |
 | `trackside.js` | grandstand with crowd and camera flashes, pit lane and garages, distant city |
 | `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it (main car, pit car). Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature, moving flaps, rain light |
 | `car.js` | the fallback car built in code from lofted sections (`loft`) and NACA-profile wings (`foil`). The comment at its top describes the interface both cars share |
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
 | `effects.js` | airflow lines (Corners), speed streaks, sparks from the floor, racing-line light trail and beacon (Eras) |
-| `pit.js` | pit box with a second car and the pit crew, an 8.2 s looping stop; state in `F1.pit`. Places the crew by the car's `wheelPos` and `ends` |
+| `pit.js` | pit box with a second car and the pit crew, an 8.2 s looping stop; state in `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `camera.js` | `pose(k)` – the shot for chapter `k`; smooth blends between chapters; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel |
 | `post.js` | classic post-processing: 4x multisampling and bloom (`UnrealBloomPass`) |
 | `index.js` | entry point of the classic mode, loads the light car model |
-| `world.js` | assembly, `resize()`, `perfWatch()` (if the page stays below 40 fps for ~4 s, first asks the output to give up an effect with `degrade()`, then lowers the 3D resolution), `F1.render` |
+| `world.js` | assembly, `resize()`, `perfWatch()` (if the page stays below the mode's limit for ~4 s, first asks the output to give up an effect with `degrade()`, then lowers the 3D resolution; the limit is 40 fps in classic and 54 in ultra, less on a screen under 60 Hz), `F1.render` |
 
 **Randomness is deterministic.** Textures, crowd, city and streaks share one `rnd` generator (seed 11). The build
 order in `world.js` decides which numbers each element gets, so changing it (or adding a new `rnd()` call in the
 middle) changes the textures and where objects are placed. Build new random elements at the end, or give them their
 own `makeRnd(…)`.
+
+## Ultra mode (`src/js/ultra`)
+
+The same scene as in classic, with physically based lighting and a picture built in several passes.
+
+| Module | Contents |
+|---|---|
+| `index.js` | entry point: hands `world.js` the modules below and loads the full car model |
+| `stage.js` | WebGPU renderer, exposure, `minFps` |
+| `kit.js` | the shaders of `scene/kit.js` written in TSL; people and dust are small lit bodies instead of glowing points |
+| `surfaces.js` | shine of the asphalt, kerbs and pit lane, brightness of the LED boards and lamps, the dark ground under the cars |
+| `night.js` | the lights: 69 masts, pit lane, grandstand, the 64 nearest LED panels, rain light, start lights |
+| `lighting.js` | clustered lighting that also works when the camera's picture is shifted aside (`setViewOffset`); Three.js 0.188 ignores the shift |
+| `reflections.js` | the surroundings as seen from the car, in a cube texture: what paint and ground reflect |
+| `stand-ins.js` | one simple mesh for each moving part of a car, for the shadows and the pre-pass |
+| `post.js` | the passes and the colours |
+
+**Lights.** All lamps are always in the scene; the clustered lighting works out which of them reach a part of the screen. Three
+spot lights with shadow maps take over from the lamps that light the car the most, gradually, so that shadows swing
+past without a jump. Everything that depends on brightness (`MAST_LIGHT`, `PIT`, `STAND`, `LED_POWER`) is at the top of
+`night.js`; exposure is in `stage.js`.
+
+**A frame**, in order (`post.js`):
+
+1. the shadow maps, and 30 times a second the reflections around the car;
+2. the pre-pass: depth, normals, roughness and motion of all solid surfaces;
+3. screen-space reflections at half size, smoothed over time and space. Where a ray finds nothing, the cube texture is used;
+4. the picture itself, lit by all lamps and the reflections;
+5. haze around the lamps, temporal antialiasing, motion blur, bloom, tone mapping, colour grading and grain.
+
+**Layers.** The main camera sees layer 0 and `REAL`; the shadow cameras and the pre-pass see layer 0 and `STAND_IN`. A new
+moving object needs to be on layer 0 or to have both. An object that moves in its shader (not by its matrix) has no
+correct motion in the pre-pass, so it smears: use an `InstancedMesh`.
+
+**Speed.** Most of a frame goes to the processor, about 20 µs for each draw call, so joining meshes helps more than simpler
+shaders. When the page is slow, `degrade()` first saves on the reflections and then on the motion blur, without building new shaders; after
+that `perfWatch()` lowers the resolution.
 
 ## Styles and scaling
 

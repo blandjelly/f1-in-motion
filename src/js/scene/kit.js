@@ -6,13 +6,17 @@
                                                      attribute sv: distance along the lap
      xray()         { material, set(alpha) }         glowing outlines of the bodywork
      points({ positions, colors?, size, color?, opacity?, additive? })
-                    { object, material, touch() }    square points of `size` metres; call touch() after changing the arrays */
+                    { object, material, touch() }    square points of `size` metres; call touch() after changing the arrays
+     speedLines     strength of the white streaks beside the fast car
+     surfaces(M, T) the materials of the circuit (see materials.js), with any the mode wants to replace */
 import * as THREE from 'three';
 
 const PROJECT = 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);';
 const glowing = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 
 export const kit = {
+  speedLines: 1,
+  surfaces: M => M,
   sky: () => new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); ${PROJECT} }`,

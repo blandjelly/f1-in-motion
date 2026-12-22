@@ -19,16 +19,27 @@ const STEER_MAX = 0.35, ARM_STEP = 0.0875, ARM_KEYS = 4;
 const FLAP_OPEN = { rear: -0.42, front: -0.17 };
 
 /* tune(material) adapts the file's materials to the graphics mode; onProgress gets the download's ProgressEvents */
+/* the loader gives every material its own copy of a picture they share, and WebGPU stores each copy on the graphics card: the
+   occlusion map alone would take 3 GB. Copies with the same settings become one texture again */
+function shareTextures(material, textures) {
+  for (const slot in material) {
+    const t = material[slot]; if (!t || !t.isTexture) continue;
+    const key = [t.source.uuid, t.channel, t.colorSpace, t.flipY, t.wrapS, t.wrapT, t.minFilter, t.magFilter, t.offset.toArray(), t.repeat.toArray(), t.rotation].join();
+    if (!textures.has(key)) textures.set(key, t);
+    material[slot] = textures.get(key);
+  }
+}
+
 export async function loadCarModel(url, tune = () => {}, onProgress) {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url, onProgress);
   const model = gltf.scene;
   model.updateMatrixWorld(true);
   for (const tag of TAGS) splitRim(model, tag);
-  const seen = new Set();
-  model.traverse(o => { if (o.isMesh && !seen.has(o.material)) { seen.add(o.material); tune(o.material); } });
+  const seen = new Set(), textures = new Map();
+  model.traverse(o => { if (o.isMesh && !seen.has(o.material)) { seen.add(o.material); shareTextures(o.material, textures); tune(o.material); } });
   return { model, tyreMaps: tyreMaps(model) };
 }
-const materialOf = (o, name) => { let r = null; o.traverse(m => { if (m.isMesh && m.material.name === name) r = m; }); return r; };
+const materialOf = (o, name, except) => { let r = null; o.traverse(m => { if (m.isMesh && m.material.name === name && m.name !== except) r = m; }); return r; };
 
 /* the spokes become their own mesh, so they can give way to a blurred disc at speed; barrel and hub stay */
 function splitRim(model, tag) {
@@ -93,6 +104,7 @@ export function makeModelCar(asset, opt = {}) {
   const root = new THREE.Group(), body = new THREE.Group(), model = asset.model.clone(true), get = n => model.getObjectByName(n);
   /* own copies of the materials that change while driving; the rest are shared between the cars */
   const own = new Map();
+  body.name = 'Body';
   const ownMat = (m, key = m) => { if (!own.has(key)) own.set(key, m.clone()); return own.get(key); };
   const bodyMeshes = [];
 
@@ -111,9 +123,12 @@ export function makeModelCar(asset, opt = {}) {
     const text = materialOf(spin, 'M_Decal'); text.material = textM;
     const blurM = new THREE.MeshStandardMaterial({ color: 0x1d2026, metalness: 0.8, roughness: 0.42, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     const blur = new THREE.Mesh(blurRing(WHEEL_W[tag[0]], side), blurM); blur.name = 'SpokesBlur'; spin.add(blur);
+    /* the round parts look the same at any angle: they stay still, so motion blur does not take their spin for movement */
+    const still = new THREE.Group(); still.name = `Wheel_${tag}_Still`; spin.add(still);
+    for (const name of ['M_Tyre', 'M_Tyre_Band', 'M_Rim', 'M_Rim_Lip']) { const o = materialOf(spin, name, 'Spokes'); if (o) still.attach(o); }
     let spokes = null; spin.traverse(o => { if (o.name === 'Spokes') spokes = o; });
     wheelAxes.add(steer);
-    return { steer, spin, hub, spokes, blur, discM, side, r: WHEEL_R[tag[0]], x0: spin.position.x, front: tag[0] === 'F' };
+    return { steer, spin, still, hub, spokes, blur, discM, side, r: WHEEL_R[tag[0]], x0: spin.position.x, front: tag[0] === 'F' };
   });
 
   /* everything that is left pitches and rolls with the body */
@@ -158,7 +173,7 @@ export function makeModelCar(asset, opt = {}) {
     steer = clamp(steer, -STEER_MAX, STEER_MAX);
     const blurK = clamp((v - 6) / 12, 0, 1);
     wheels.forEach((w, k) => {
-      w.spin.rotation.x = (w.spin.rotation.x + v / w.r * dt) % (Math.PI * 2); w.hub.rotation.x = w.spin.rotation.x;
+      w.spin.rotation.x = (w.spin.rotation.x + v / w.r * dt) % (Math.PI * 2); w.still.rotation.x = -w.spin.rotation.x; if (blurK < 1) w.hub.rotation.x = w.spin.rotation.x;
       if (w.front) w.steer.rotation.y = steer;
       w.blur.visible = blurK > 0; w.blur.material.opacity = blurK; w.spokes.visible = blurK < 0.98;
       if (temps) w.discM.emissiveIntensity = sstep(400, 640, temps[k]) * 7;   /* the model's discs peak at about 590 °C */
