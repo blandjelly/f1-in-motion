@@ -15,7 +15,8 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 - `npm run dev`: serves `src/` at http://localhost:8080
 - `npm test`: build + `layout`, `interactions`, `model` tests, run in parallel (~1 min)
 - `npm run test:gpu`: screenshots and fps of every chapter on the real graphics card (~30 s), from `dist/` or, with `-- src`, from `src/`
-- `npm run build`: `dist/index.html` (all CSS and JS inside) + `dist/assets/` (the car model)
+- `npm run test:gpu -- ultra`: the same in the ultra graphics mode; `npm run test:graphics`: the mode switch and its fallbacks
+- `npm run build`: `dist/index.html` (CSS and classic JS inside) + `dist/ultra.js` + `dist/assets/` (the car models)
 - `npm run car:lite`: rebuilds `src/assets/f1_car_lite.glb` from `f1_car.glb`
 
 ## Rules
@@ -25,9 +26,12 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 - `src/js/ui/*` import each other in a cycle: top-level code may use only `core`, `state`, `sim/`; the rest only inside functions.
 - The 3D scene (`src/js/scene/`) imports nothing from the page logic, it only reads `window.F1`. The page must work without 3D.
 - Values written by several modules live in `state.js`, not in an exported `let`.
+- Two graphics modes, chosen in `src/js/gfx.js`: classic (`scene/index.js`, Three.js 0.170, WebGL) and ultra (`ultra/index.js`, Three.js 0.188, WebGPU). They share `scene/world.js` and the modules it builds, so that code imports only `three` and `three/addons/` and must work with both versions: check both modes after changing it.
+- Shaders live only in the two kits, `scene/kit.js` (GLSL) and `ultra/kit.js` (TSL), with the same interface: change them together. No `ShaderMaterial` or `THREE.Points` elsewhere.
+- Do not toggle `transparent` or `depthWrite` on a material in use: it rebuilds the shader and freezes the picture. Switch between prepared materials instead (see the x-ray view in `scene/car-model.js`).
 - Both cars (`scene/car-model.js` from the GLB, `scene/car.js` as the fallback) share one interface, described at the top of `car.js`: change them together.
-- The build order in `scene/index.js` fixes the seeded `rnd()` sequence: add new random elements at the end.
-- The chapter number (order of `<section>` in `<main>`) ties together `pose()` in `scene/camera.js` and the `w(k)` weights in `scene/index.js`.
+- The build order in `scene/world.js` fixes the seeded `rnd()` sequence: add new random elements at the end.
+- The chapter number (order of `<section>` in `<main>`) ties together `pose()` in `scene/camera.js` and the `w(k)` weights in `scene/world.js`.
 - CSS dimensions always as `calc(Npx*var(--s))`.
 - Changing `PH` in `sim/physics.js` → `npm run test:model` and fix the numbers in the chapter texts.
 - Changing the page content → update `<meta name="claude:search">` in `src/index.html`.
@@ -46,6 +50,6 @@ The commit author is set locally to the GitHub noreply address.
 ## Roadmap
 
 1. Done: the car from the Blender model (light version) in the classic mode.
-2. "Ultra" graphics mode on WebGPU: a mode switch, Three.js r188 next to r170, the full car model (`src/assets/f1_car.glb`).
+2. Done: the ultra graphics mode on WebGPU with the full car model, still with the classic lighting.
 3. Night lighting and post-processing for ultra: floodlights as real lights, reflections, temporal antialiasing, motion blur.
 4. Later: better materials and objects around the circuit, publishing.

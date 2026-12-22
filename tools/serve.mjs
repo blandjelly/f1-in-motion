@@ -23,7 +23,7 @@ export function serve(folder, port = 0) {
     if (rel === '/favicon.ico') { res.writeHead(204).end(); return; }
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }
-      res.writeHead(200, { 'content-type': TEXT[ext] ? TEXT[ext] + '; charset=utf-8' : BINARY[ext] || 'application/octet-stream', 'cache-control': 'no-store' });
+      res.writeHead(200, { 'content-type': TEXT[ext] ? TEXT[ext] + '; charset=utf-8' : BINARY[ext] || 'application/octet-stream', 'content-length': data.length, 'cache-control': 'no-store' });
       res.end(data);
     });
   });

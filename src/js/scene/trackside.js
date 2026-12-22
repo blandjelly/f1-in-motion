@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { V3, W3 } from './util.js';
 
 /* ---------- around the track: grandstand and crowd, pit buildings, distant city ---------- */
-export function buildTrackside(scene, TR, M, rnd, { strip, add }) {
+export function buildTrackside(scene, TR, M, rnd, { strip, add }, kit) {
   const { C, N, nrm } = TR;
   /* grandstand, crowd and the pit complex along the main straight */
   const i0 = N - Math.round(160 / TR.stepC), i1 = N + Math.round(430 / TR.stepC);
@@ -22,13 +22,9 @@ export function buildTrackside(scene, TR, M, rnd, { strip, add }) {
       crowdCol.set(c.map(x => x * (0.35 + rnd() * 0.4)), k * 3);
     }
   }
-  const crowdG = new THREE.BufferGeometry();
-  crowdG.setAttribute('position', new THREE.BufferAttribute(crowdPos, 3));
-  crowdG.setAttribute('color', new THREE.BufferAttribute(crowdCol, 3));
-  scene.add(new THREE.Points(crowdG, new THREE.PointsMaterial({ size: 0.5, vertexColors: true })));
-  const flashN = 60, flashG = new THREE.BufferGeometry(), flashPos = new Float32Array(flashN * 3);
-  flashG.setAttribute('position', new THREE.BufferAttribute(flashPos, 3));
-  scene.add(new THREE.Points(flashG, new THREE.PointsMaterial({ size: 0.7, color: new THREE.Color(6, 6, 6), toneMapped: false })));
+  scene.add(kit.points({ positions: crowdPos, colors: crowdCol, size: 0.5 }).object);
+  const flashN = 60, flashPos = new Float32Array(flashN * 3), flashes = kit.points({ positions: flashPos, size: 0.7, color: new THREE.Color(6, 6, 6) });
+  scene.add(flashes.object);
   add(strip(-33, -24, 0.004, 0.004, i0, i1, 16), M.pitlane, true);
   add(strip(-24.45, -24.2, 0.01, 0.01, i0, i1, 4), M.white);
   add(strip(-37, -37, 0, 7.5, i0, i1, 12), M.garage);
@@ -56,7 +52,7 @@ export function buildTrackside(scene, TR, M, rnd, { strip, add }) {
   }
   function updateFlashes(dt) {
     flashT += dt;
-    if (flashT > 0.05) { flashT = 0; for (let k = 0; k < 6; k++) { const j = Math.floor(Math.random() * flashN), c = Math.floor(Math.random() * crowdN); flashPos.set([crowdPos[c * 3], crowdPos[c * 3 + 1] + 0.1, crowdPos[c * 3 + 2]], j * 3); } for (let k = 0; k < 6; k++) flashPos[Math.floor(Math.random() * flashN) * 3 + 1] = -50; flashG.attributes.position.needsUpdate = true; }
+    if (flashT > 0.05) { flashT = 0; for (let k = 0; k < 6; k++) { const j = Math.floor(Math.random() * flashN), c = Math.floor(Math.random() * crowdN); flashPos.set([crowdPos[c * 3], crowdPos[c * 3 + 1] + 0.1, crowdPos[c * 3 + 2]], j * 3); } for (let k = 0; k < 6; k++) flashPos[Math.floor(Math.random() * flashN) * 3 + 1] = -50; flashes.touch(); }
   }
   return { updateCity, updateFlashes };
 }

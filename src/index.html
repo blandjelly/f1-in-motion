@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Formula 1 in motion</title>
-<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops and seven decades of history. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game.">
+<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops and seven decades of history. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game and an optional ultra graphics mode on WebGPU.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap">
@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="css/hud.css">
 <link rel="stylesheet" href="css/overlays.css">
 <link rel="stylesheet" href="css/responsive.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script src="js/gfx.js"></script>
 </head>
 <body>
 <div class="backdrop" aria-hidden="true"></div>
@@ -27,6 +27,7 @@
   <nav class="rail" id="rail" aria-label="Chapters of the lap"></nav>
   <div class="ctl">
     <span class="next" id="next" aria-live="polite"></span>
+    <button class="ghost" id="gfx" type="button" aria-pressed="false">Ultra off</button>
     <button class="ghost" id="snd" type="button" aria-pressed="false" title="Synthesised engine sound that follows the live revs">Sound off</button>
     <button class="go" id="auto" type="button" data-auto aria-pressed="false" title="Let the page scroll itself, chapter by chapter (key A)">
       <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>
@@ -229,8 +230,9 @@
 <div class="load" id="load" role="status">Loading the 3D circuit…</div>
 <div class="toast" id="toast" role="status"></div>
 
-<!-- page logic first, then the 3D scene: if Three.js cannot load, only the scene fails and the page runs in 2D -->
+<!-- page logic first; js/gfx.js then starts one of the two 3D scenes. If Three.js cannot load, only the scene fails and the page runs in 2D -->
 <script type="module" src="js/main.js"></script>
-<script type="module" src="js/scene/index.js"></script>
+<script type="gfx/classic" src="js/scene/index.js"></script>
+<script type="gfx/ultra" src="js/ultra/index.js"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 # Development
 
 The source is split into modules (HTML, 6 CSS files, ES modules). The build step joins them back into one page,
-`dist/index.html`, with the car model next to it in `dist/assets/`. The original single-file version is kept in the tag
+`dist/index.html`, with the ultra scene in `dist/ultra.js` and the car models in `dist/assets/`. The original single-file version is kept in the tag
 [`v0-single-file`](https://github.com/blandjelly/f1-in-motion/tree/v0-single-file).
 
 Related documents: [ARCHITECTURE.md](ARCHITECTURE.md) (modules, data flow, rules),
@@ -25,34 +25,44 @@ Open http://localhost:8080. Edit files in `src/` and reload the browser (no buil
 npm run build
 ```
 
-Creates `dist/index.html` with all the CSS and JavaScript inside, and `dist/assets/` with the car model. Put both on a web
-server. `index.html` also opens with a double click, but a browser does not load the model from `file://`, so the page
-then shows the simpler car built in code.
+Creates `dist/index.html` with the CSS and the JavaScript of the classic mode inside, `dist/ultra.js` and `dist/assets/` with
+the car models. Put the whole `dist/` folder on a web server; the ultra mode also needs https (or localhost), because
+browsers offer WebGPU only there. `index.html` also opens with a double click, but a browser does not load the models from
+`file://`, so the page then shows the simpler car built in code and has no ultra mode.
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | serves `src/` at http://localhost:8080 (ES modules do not load from `file://`) |
-| `npm run build` | builds `dist/index.html` (esbuild) and copies the car model into `dist/assets/` |
+| `npm run build` | builds `dist/index.html` and `dist/ultra.js` (esbuild) and copies the car models into `dist/assets/` |
 | `npm run preview` | serves `dist/` at http://localhost:8080 to preview the build |
 | `npm test` | builds and runs the `layout`, `interactions` and `model` tests in parallel (about 1 min) |
-| `npm run test:gpu` | screenshots and frame rate of every chapter on the real graphics card (~30 s) |
+| `npm run test:gpu` | screenshots and frame rate of every chapter on the real graphics card (~30 s); `-- ultra` for the ultra mode |
+| `npm run test:graphics` | the graphics mode switch and its fallbacks (~30 s) |
 | `npm run test:autopilot` | a full real-time autopilot run (~2.5 min) |
 | `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
 | `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
 
-An internet connection is needed: Three.js 0.170 loads from `cdn.jsdelivr.net` (through the `importmap` in `<head>`),
+An internet connection is needed: Three.js (0.170 for classic, 0.188 for ultra) loads from `cdn.jsdelivr.net` (through the
+import map that `js/gfx.js` inserts),
 and the Barlow and Barlow Condensed fonts from Google Fonts. Offline, the page falls back to 2D: the telemetry works,
 the 3D scene does not.
 
 `npm install` may warn about esbuild's install scripts ("install-scripts"). This can be ignored: esbuild works
 without them.
 
+## Graphics modes
+
+The page starts in **classic**. The **Ultra off/on** button in the top bar stores the choice in the browser and reloads the
+page; `?gfx=ultra` or `?gfx=classic` in the address overrides the stored choice, which is handy during development. If
+ultra cannot run (no WebGPU, no suitable graphics card, a failed download, a lost device), the page goes back to classic and
+says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
+
 ## Repository layout
 
 ```
 ├─ src/                       page source (edit this)
 │  ├─ index.html              all the HTML: top bar, 10 chapters, HUD; links to the CSS and the two scripts
-│  ├─ assets/                 f1_car.glb (full car model), f1_car_lite.glb (light one, used by the page)
+│  ├─ assets/                 f1_car.glb (full car model, ultra), f1_car_lite.glb (light one, classic)
 │  ├─ css/                    styles, in cascade order
 │  │  ├─ base.css             colour variables (:root), scale --s, backdrop, stage
 │  │  ├─ topbar.css           top bar, chapter menu, buttons (.ghost, .go)
@@ -62,13 +72,15 @@ without them.
 │  │  └─ responsive.css       @media breakpoints for narrow and short windows, reduced motion
 │  └─ js/
 │     ├─ main.js              page logic entry: 2D fallback and frame loop
+│     ├─ gfx.js               graphics mode: picks it, inserts the import map, starts its scene
 │     ├─ core.js              window.F1, $, $$, clamp, lerp, reduce
 │     ├─ state.js             shared flags (ui.lapsDirty)
 │     ├─ sim/                 model: circuit, physics, event prediction
 │     ├─ ui/                  HUD, scrolling, autopilot, lights, game, sound, chart, eras
-│     └─ scene/               3D scene (separate entry: scene/index.js)
+│     ├─ scene/               3D scene shared by both modes (world.js) and the classic entry (index.js)
+│     └─ ultra/               what the ultra mode does differently (entry: index.js)
 ├─ tools/
-│  ├─ build.mjs               src/ → dist/index.html + dist/assets/
+│  ├─ build.mjs               src/ → dist/index.html, dist/ultra.js, dist/assets/
 │  ├─ car-lite.mjs            f1_car.glb → f1_car_lite.glb
 │  └─ serve.mjs               small static file server with no dependencies
 ├─ tests/                     Playwright tests (serve and open dist/)
@@ -89,13 +101,14 @@ without them.
 | change a chapter's camera shot | `pose()` → the matching `case` in `src/js/scene/camera.js` |
 | change the interface colours | variables in `:root` in `src/css/base.css` |
 | change the circuit and surroundings colours | materials `M` in `src/js/scene/materials.js` |
-| change the car's look | the Blender model, then [Car model](#car-model); its reflections in `tune` in `src/js/scene/index.js` |
+| change the car's look | the Blender model, then [Car model](#car-model); its reflections in `tune` in `src/js/scene/index.js` (classic) and `src/js/ultra/index.js` |
+| change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |
 | add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |
 | add a chapter | a new `<section>` in `src/index.html` + a `case` in `pose()` (+ `data-event` if needed) |
 
 When adding or reordering a chapter, mind the order: chapter `k` in `<main>` has camera `case k` in `pose()`, and the
-3D effects in `scene/index.js` are tied to chapter numbers (`w(1)`, `w(2)`…). Details in
+3D effects in `scene/world.js` are tied to chapter numbers (`w(1)`, `w(2)`…). Details in
 [ARCHITECTURE.md](ARCHITECTURE.md#chapters).
 
 **When adding a new dimension in CSS, write it as `calc(Npx*var(--s))`**, or it will not scale on large monitors
@@ -104,7 +117,8 @@ When adding or reordering a chapter, mind the order: chapter `k` in `<main>` has
 ## Car model
 
 The car is modelled in Blender outside this repository; only its export `src/assets/f1_car.glb` is kept here (about 400,000
-triangles, 11.5 MB). The page loads the light version `f1_car_lite.glb` (about 86,000 triangles, 1.9 MB). After replacing the
+triangles, 11.5 MB). The ultra mode loads it as it is. The classic mode
+loads the light version `f1_car_lite.glb` (about 86,000 triangles, 1.9 MB). After replacing the
 export, run:
 
 ```powershell
@@ -119,7 +133,7 @@ slightly off the paint so that they do not flicker, and shrinks the textures. Th
 
 Published version: https://claude.ai/artifact/GzZzfvutsFaM58Lerg1Dgb
 
-The published version is older than the car model. A future publish has to include `dist/assets/` next to `dist/index.html`;
-whether the artifact frame can load the model has not been checked yet. The page follows the artifact rules: libraries only from an allowed CDN, a
+The published version is older than the car model. A future publish has to include the whole `dist/` folder;
+whether the artifact frame can load the model and use WebGPU has not been checked yet. The page follows the artifact rules: libraries only from an allowed CDN, a
 `claude:search` meta tag in `<head>`, links open in a new tab, `localStorage` wrapped in `try/catch`. If you change the
 page's content, also update the description in `<meta name="claude:search">` in `src/index.html`.

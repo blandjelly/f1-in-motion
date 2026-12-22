@@ -9,7 +9,7 @@ const autoBtns = $$('[data-auto]'), nextEl = $('#next'), toastEl = $('#toast');
 const AP = { on: false, mode: 'idle', i: 0, t0: 0, from: 0, to: 0, dur: 1, dwell: 1, onEnd: null, done: false };
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
 let toastT = 0;
-function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), 2200); }
+function toast(msg, ms = 2200) { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); }
 function apUI() {
   autoBtns.forEach(b => {
     b.setAttribute('aria-pressed', AP.on ? 'true' : 'false');
