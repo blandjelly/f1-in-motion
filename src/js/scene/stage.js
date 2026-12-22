@@ -30,5 +30,5 @@ export function createStage() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.3;
-  return { renderer, scene, camera, aniso, quality, targetPR, shadowSize: 2048 };
+  return { renderer, scene, camera, aniso, quality, targetPR, minFps: 40 };
 }

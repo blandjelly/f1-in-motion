@@ -55,7 +55,7 @@ export function buildEffects(scene, carRoot, TR, T, rnd, air, kit) {
   function update(dt, t, car, w, Fw) {
     const { wLaunch, wStr, wCor, wEra, wOnb } = w;
     /* speed streaks */
-    const sOp = (wStr * 0.32 + wOnb * 0.22 + wLaunch * 0.15) * clamp((car.v - 25) / 50, 0, 1);
+    const sOp = (wStr * 0.32 + wOnb * 0.22 + wLaunch * 0.15) * kit.speedLines * clamp((car.v - 25) / 50, 0, 1);
     streakM.opacity = sOp; streaks.visible = sOp > 0.01;
     if (streaks.visible) {
       const len = car.v * 0.035;

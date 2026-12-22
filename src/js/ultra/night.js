@@ -1,0 +1,116 @@
+/* ---------- lights of the ultra mode: the lamps of a night race ----------
+   Every floodlight on a mast, the lamps over the pit lane and the stand, and the LED boards near the car are real lights.
+   There are about two hundred, so the renderer sorts them into screen clusters (lighting.js) and they cast no
+   shadow. The few lamps that light the car most are the exception: each hands its light over to one of SHADOWS spot
+   lights with a shadow map, which looks the same apart from the shadow. The handover is gradual, so the shadows swing
+   around the car as it passes the masts, without a jump. */
+import * as THREE from 'three/webgpu';
+import { V3, W3, clamp, sstep } from '../scene/util.js';
+import { STAND_IN, addStandIns } from './stand-ins.js';
+import { placeCar } from './surfaces.js';
+
+const SHADOWS = 3;
+const MAST = { color: new THREE.Color(1, 0.93, 0.82), angle: 1.25, penumbra: 0.5, reach: 120 };
+const MAST_LIGHT = 2.6;   /* on the track's centre line beside a mast */
+const PIT = { color: new THREE.Color(0.93, 0.96, 1), power: 130, angle: 1.2, penumbra: 0.8, reach: 26 };
+const STAND = { color: new THREE.Color(1, 0.95, 0.88), power: 170, angle: 1.15, penumbra: 0.9, reach: 45 };
+/* the four panels of the LED boards, see ledT in textures.js; one light per 6 m panel, LED_N on each side of the track */
+const PANELS = [[1, 0.09, 0.05], [0.16, 0.16, 0.17], [0.75, 0.5, 0.48], [0.1, 0.3, 1]].map(c => new THREE.Color(...c));
+const LED_N = 32, LED_STEP = 3, LED_POWER = 34;
+
+export function createNight({ scene, TR, M, circuit, car, pit }, reflections) {
+  const pitAt = pit.at, MOVERS = ['Body', 'SteeringRack', 'SteeringWheel', 'RearWing_Flap_Pivot', 'FrontWing_Flaps_Pivot', ...['FL', 'FR', 'RL', 'RR'].flatMap(w => ['Wheel_' + w, `Wheel_${w}_Spin`, `Wheel_${w}_Still`])];
+  addStandIns(car.root, MOVERS, 'car'); addStandIns(pit.car.root, MOVERS, 'car');
+  for (const g of pit.crew) addStandIns(g);
+  const { C, N, nrm } = TR, group = new THREE.Group(); scene.add(group);
+  const at = (i, o, h) => { const j = ((i % N) + N) % N; return W3(C[j][0] + nrm[j][0] * o, C[j][1] + nrm[j][1] * o, h); };
+  scene.add(new THREE.HemisphereLight(0x6d7fb5, 0x1a1612, 0.12));   /* the glow of the city in the sky */
+
+  const spot = (kind, p, aim) => {
+    const l = new THREE.SpotLight(kind.color, kind.power, kind.reach, kind.angle, kind.penumbra);
+    l.position.copy(p); l.target.position.copy(aim); group.add(l, l.target);
+    return l;
+  };
+  const lamps = [];
+  const addLamp = (kind, p, aim) => lamps.push({ ...kind, p, dir: aim.clone().sub(p).normalize(), aim, light: spot(kind, p, aim), slot: null, share: 0 });
+  /* the masts stand at different distances from the track: each gets the power that puts the same light on its middle */
+  circuit.masts.forEach((m, k) => {
+    const p = m.p.clone().setY(17.6), d = p.distanceTo(at(k * 28, 0, 0));
+    addLamp({ ...MAST, power: MAST_LIGHT * d ** 3 / p.y }, p, m.aim);
+  });
+  for (let i = pitAt - 226; i <= pitAt + 60; i += 6) addLamp(PIT, at(i, -36, 6.6), at(i, -28.5, 0));
+  for (let i = pitAt - 224; i <= pitAt + 60; i += 12) spot(STAND, at(i, 20, 15), at(i, 32, 5));
+
+  const slots = Array.from({ length: SHADOWS }, () => {
+    const l = new THREE.SpotLight(0xffffff, 0), s = l.shadow;
+    l.castShadow = true; s.mapSize.set(2048, 2048); s.bias = -0.0006; s.normalBias = 0.015; s.radius = 3;
+    s.camera.layers.enable(STAND_IN);
+    /* the shadow map covers only the car, not the lamp's whole cone; outside it nothing is in shadow */
+    s.updateMatrices = () => {
+      const c = s.camera, d = c.position.setFromMatrixPosition(l.matrixWorld).distanceTo(subject);
+      c.fov = 2 * Math.atan(radius / d) * 180 / Math.PI; c.aspect = 1; c.near = Math.max(0.5, d - 12); c.far = d + 16;
+      c.lookAt(subject); c.updateProjectionMatrix(); c.updateMatrixWorld();
+      s._updateMatrix(c, s.matrix, s._frustum);
+    };
+    group.add(l, l.target);
+    return { light: l, lamp: null };
+  });
+  const subject = new V3(0, 0.4, 0); let radius = 4.6;
+
+  /* light of a lamp on the ground at p, the same formula as in the shader */
+  const v = new V3();
+  function reaching(l, p) {
+    const d = v.copy(p).sub(l.p).length(), c = v.divideScalar(d).dot(l.dir), edge = Math.cos(l.angle);
+    return l.power / (d * d) * clamp(1 - (d / l.reach) ** 4, 0, 1) ** 2 * sstep(edge, Math.cos(l.angle * (1 - l.penumbra)), c) * -v.y;
+  }
+  function shareShadows(focus) {
+    for (const l of lamps) l.e = Math.abs(l.p.x - focus.x) + Math.abs(l.p.z - focus.z) < 200 ? reaching(l, focus) : 0;
+    const best = lamps.filter(l => l.e > 0).sort((a, b) => b.e - a.e).slice(0, SHADOWS + 1), least = best[SHADOWS] ? best[SHADOWS].e : 0;
+    for (const l of lamps) l.share = 0;
+    for (const l of best.slice(0, SHADOWS)) l.share = sstep(least, least * 1.4 + 1e-6, l.e);
+    for (const s of slots) if (s.lamp && !s.lamp.share) { s.lamp.slot = null; s.lamp.light.intensity = s.lamp.power; s.lamp = null; }
+    for (const l of best) if (l.share && !l.slot) { const s = slots.find(q => !q.lamp); s.lamp = l; l.slot = s; }
+    for (const { light, lamp } of slots) {
+      light.shadow.autoUpdate = !!lamp;
+      if (!lamp) { light.intensity = 0; continue; }
+      light.position.copy(lamp.p); light.target.position.copy(lamp.aim); light.color.copy(lamp.color);
+      light.angle = lamp.angle; light.penumbra = lamp.penumbra; light.distance = lamp.reach;
+      light.intensity = lamp.power * lamp.share; lamp.light.intensity = lamp.power * (1 - lamp.share);
+    }
+  }
+
+  /* LED boards: light k serves the panels k, k + LED_N, ... of the lap, whichever is nearest to the car */
+  const leds = [circuit.wallL, circuit.wallR].map((wall, side) => Array.from({ length: LED_N }, () => {
+    const l = new THREE.SpotLight(0xffffff, 0, 16, 1.5, 1); group.add(l, l.target); return { l, wall, inward: side ? 1 : -1, panel: -1 };
+  }));
+  function placeLeds(index) {
+    const here = index / LED_STEP;
+    for (const row of leds) row.forEach((q, k) => {
+      const panel = k + Math.round((here - k) / LED_N) * LED_N, i = Math.floor((panel + 0.5) * LED_STEP), j = ((i % N) + N) % N;
+      if (panel !== q.panel) {
+        const o = q.wall(j); q.panel = panel;
+        q.l.position.copy(at(j, o + q.inward * 0.05, 1.22)); q.l.target.position.copy(at(j, o + q.inward * 2, 1.0));
+        q.l.color.copy(PANELS[((panel % 4) + 4) % 4]);
+      }
+      q.l.intensity = LED_POWER * sstep(LED_N / 2, LED_N / 2 - 4, Math.abs(panel - here));
+    });
+  }
+
+  /* small red lights: the car's rain light and the start lights over the grid */
+  const rear = new THREE.SpotLight(0xff1a0a, 0, 9, 1.35, 1), start = new THREE.PointLight(0xff2a12, 0, 40); group.add(rear, rear.target, start);
+  start.position.copy(at(-1, 0, 5.8));
+
+  reflections.build(scene, M);
+  return {
+    lamps,
+    update({ dt, focus, index, inPit, carRoot, pitRoot, blink, startLights, wEra }) {
+      subject.copy(focus).setY(0.4); radius = inPit ? 6.2 : 4.6;
+      shareShadows(focus);
+      placeLeds(index);
+      rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = blink ? 7 : 0;
+      start.intensity = startLights * 14;
+      placeCar(0, carRoot); placeCar(1, pitRoot);
+      if (wEra < 1) reflections.update(dt, focus);
+    }
+  };
+}

@@ -15,6 +15,7 @@ export function createOutput(renderer, scene, camera) {
   let smooth = true;
   return {
     render: () => composer.render(),
+    finished() {},   /* WebGL waits by itself */
     compile() {
       renderer.setRenderTarget(composer.renderTarget1);   /* the shaders depend on the target */
       const done = renderer.compileAsync(scene, camera);

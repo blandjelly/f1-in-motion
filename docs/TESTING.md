@@ -65,5 +65,8 @@ have to be read. Lap times vary by fractions of a second between runs because se
 | `F1.restart()` | restart from the start lights |
 | `F1.view` | scroll position |
 | `F1.shot = { p: [5, 1.2, 3], t: [0, 0.4, 0], fov: 35 }` | camera at `p` looking at `t`, in metres from the car (nose +x, up +y); `null` returns to the chapter's shot |
-| `F1.stage` | renderer, scene, camera, the car (`car`), the pit box with its own car (`pit.car`) |
+| `F1.stage` | renderer, scene, camera, the car (`car`), the pit box with its own car (`pit.car`), the post-processing (`output`) |
+| `F1.stage.output.degrade()` | the next step of saving quality; `false` when there is none left |
+| `F1.stage.perf.min = 0` | stops the automatic lowering of quality |
+| `F1.stage.output.parts` | ultra only: reflections and passes, e.g. `parts.rays.intensity.value = 0` turns off the screen-space reflections |
 | `F1.longStraight`, `F1.bigStops`, `F1.hardCorner` | targets of the chapter cuts |

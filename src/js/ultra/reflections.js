@@ -1,0 +1,59 @@
+/* ---------- what the car and the ground reflect ----------
+   A cube map of the surroundings, taken where the car is and filtered for every roughness. It shows a simple copy of the
+   scene (same geometry, plain unlit materials, no cars). Taking and filtering it is about ninety small render passes, so it
+   happens 30 times a second; the lamps' own highlights, which move fastest, are computed in every frame anyway. */
+import * as THREE from 'three/webgpu';
+import { cos, texture, uniform, uv, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { kit } from './kit.js';
+
+const SIZE = 256;
+
+export function createReflections(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer), scene = new THREE.Scene(), at = new THREE.Vector3(0, 1, 0);
+  scene.background = new THREE.Color(0x05070d);
+  let target = null, sky = null, wait = 0, every = 1 / 30;
+  const take = () => { target = pmrem.fromScene(scene, 0, 0.3, 8000, { size: SIZE, position: at, renderTarget: target }); };
+  take();
+  return {
+    texture: target.texture,
+    /* copies the surroundings from the real scene */
+    build(world, M) {
+      const plain = (node, side) => { const m = new THREE.MeshBasicNodeMaterial({ side: side || THREE.FrontSide, fog: true }); m.colorNode = node; return m; };
+      const flat = (r, g, b, side) => plain(uniform(new THREE.Color(r, g, b)), side), both = THREE.DoubleSide;
+      /* the masts stand every 56 m; a texture repeat of the ground ribbons is `len` metres long */
+      const pools = len => cos(uv().y.mul(len * Math.PI * 2 / 56)).mul(0.3).add(1);
+      const looks = new Map([
+        [M.asphalt, plain(vec3(0.05, 0.05, 0.055).mul(pools(16)))], [M.runoff, plain(vec3(0.045, 0.047, 0.052).mul(pools(30)))],
+        [M.kerb, plain(texture(M.kerb.userData.map).rgb.mul(0.3))], [M.pitlane, flat(0.07, 0.072, 0.08)],
+        [M.wall, flat(0.09, 0.09, 0.1, both)], [M.led, M.led], [M.lamp, flat(130, 120, 104)],
+        [M.stand, flat(0.05, 0.05, 0.06, both)], [M.roof, flat(0.02, 0.02, 0.025, both)], [M.grass, flat(0.012, 0.017, 0.012)],
+        [M.garage, plain(texture(M.garage.emissiveMap).rgb.mul(1.1), both)], [M.city, plain(texture(M.city.emissiveMap).rgb.mul(1.25))]
+      ]);
+      const parts = new Map();   /* one mesh per material */
+      scene.fog = world.fog;
+      world.updateMatrixWorld();
+      world.traverse(o => {
+        const look = o.isMesh && looks.get(o.material);
+        if (!look) return;
+        if (o.isInstancedMesh) { const copy = new THREE.InstancedMesh(o.geometry, look, o.count); copy.instanceMatrix = o.instanceMatrix; copy.frustumCulled = false; scene.add(copy); return; }
+        const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+        for (const name in g.attributes) if (name !== 'position' && name !== 'uv') g.deleteAttribute(name);
+        if (!parts.has(look)) parts.set(look, []);
+        parts.get(look).push(g);
+      });
+      for (const [look, list] of parts) { const all = new THREE.Mesh(mergeGeometries(list), look); all.frustumCulled = false; scene.add(all); }
+      sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 32, 16), kit.sky()); sky.renderOrder = -1; scene.add(sky);
+      take();   /* builds the shaders, or the first moving frame would stop for them */
+    },
+    update(dt, focus) {
+      wait += dt;
+      if (wait < every * 0.9) return;
+      wait = 0;
+      at.copy(focus).setY(0.9); sky.position.copy(at);
+      take();
+    },
+    /* a weaker card takes the map less often */
+    set rate(hz) { every = 1 / hz; }
+  };
+}

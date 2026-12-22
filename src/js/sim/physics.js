@@ -73,6 +73,7 @@ function simStep(dt) {
     car.rpm += (target - car.rpm) * Math.min(1, dt * 6);
     return;
   }
+  if (!(dt > 0)) return;   /* two frames can carry the same time stamp, and the acceleration is a change divided by time */
   const n = Math.max(1, Math.ceil(dt / 0.005)), h = dt / n;
   let aSum = 0;
   for (let k = 0; k < n; k++) {

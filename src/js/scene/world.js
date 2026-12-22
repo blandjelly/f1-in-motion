@@ -1,18 +1,24 @@
 /* Builds the 3D scene for either graphics mode and installs F1.render(dt, t), which the page's frame loop calls every
    frame. It reads the simulation through window.F1 (track, car, view). What differs between the modes is passed in by
    the entry points, js/scene/index.js (classic) and js/ultra/index.js:
-     createStage()    { renderer, scene, camera, aniso, quality, targetPR, shadowSize }, or a promise of it
+     createStage()    { renderer, scene, camera, aniso, quality, targetPR, minFps }, or a promise of it. Below minFps the
+                      watchdog in this file lowers the quality
      kit              materials with shaders of their own, see kit.js
+     createLights({ scene, TR, M, circuit, car, pit })
+                      { update({ dt, focus, index, ... }) }: the lights and everything that depends on them. circuit is the
+                      result of buildCircuit(), pit of buildPit(); update() is called every frame before output.render(),
+                      its arguments are listed at the call
      loadCar(scene)   promise of the prepared car model, or of null for the car built in code
      createOutput(renderer, scene, camera)
-                      { render(), resize(pixelRatio), degrade(), compile() }: post-processing. compile() is a promise of
-                      the shaders of all visible objects, also outside the picture. degrade() gives up one quality
-                      feature and returns true, or false when only the resolution is left to lower                       */
+                      { render(dt), resize(pixelRatio), degrade(), compile(), finished() }: post-processing. compile()
+                      is a promise of the shaders of all visible objects, also outside the picture; finished() a promise
+                      that the graphics card has drawn what it was given. degrade() gives up one quality feature and
+                      returns true, or false when only the resolution is left to lower                                   */
 import * as THREE from 'three';
 import { V3, clamp, lerp, makeRnd } from './util.js';
 import { makeTextures } from './textures.js';
 import { makeMaterials } from './materials.js';
-import { addLightsAndSky } from './sky.js';
+import { addSky } from './sky.js';
 import { makeRibbons } from './ribbons.js';
 import { buildCircuit } from './circuit.js';
 import { buildTrackside } from './trackside.js';
@@ -23,21 +29,31 @@ import { buildPit } from './pit.js';
 import { createCameraRig } from './camera.js';
 
 const F1 = window.F1;
-export async function startScene({ createStage, kit, loadCar, createOutput }) {
+/* the screen's refresh rate, measured while the scene loads: the shortest quarter of the times between frames. Returns a
+   function that ends the measurement. In a hidden tab there is nothing to measure, so it assumes a slow screen */
+function measureRefresh() {
+  const gaps = []; let last = 0, on = true;
+  const tick = now => { if (last) gaps.push(now - last); last = now; if (on && gaps.length < 1000) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  return () => { on = false; gaps.sort((a, b) => a - b); return gaps.length > 20 ? 1000 / Math.max(1, gaps[gaps.length >> 2]) : 50; };
+}
+
+export async function startScene({ createStage, kit, createLights, loadCar, createOutput }) {
+  const refresh = measureRefresh();
   const TR = F1.track, car = F1.car, view = F1.view;
   /* one seeded sequence for the whole scene: keep the build order below, or the look changes */
   const rnd = makeRnd(11);
   try { await document.fonts.ready; } catch (e) { /* fonts optional */ }
 
-  const { renderer, scene, camera, aniso, quality, targetPR, shadowSize } = await createStage();
+  const { renderer, scene, camera, aniso, quality, targetPR, minFps } = await createStage();
   const asset = await loadCar(scene);
-  const preparing = () => F1.loading('Preparing the 3D circuit…');   /* slow, but not stuck: restarts the page's 20 s limit */
+  const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
   const T = makeTextures(aniso, rnd);
-  const M = makeMaterials(T);
-  const { key, fill, sky } = addLightsAndSky(scene, M, kit, shadowSize);
+  const M = kit.surfaces(makeMaterials(T), T);
+  const { sky } = addSky(scene, M, kit);
   const ribbons = makeRibbons(scene, TR);
-  const { gantryLamps, lampOn, lampOff } = buildCircuit(scene, TR, M, T, ribbons);
+  const circuit = buildCircuit(scene, TR, M, T, ribbons), { gantryLamps, lampOn, lampOff } = circuit;
   const trackside = buildTrackside(scene, TR, M, rnd, ribbons, kit);
 
   const carRoot = new THREE.Group(); scene.add(carRoot);
@@ -47,22 +63,25 @@ export async function startScene({ createStage, kit, loadCar, createOutput }) {
   const pit = buildPit(scene, TR, newCar, F1);
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig;
+  const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit });
   const output = createOutput(renderer, scene, camera);
 
   function resize() { const pr = targetPR(); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); output.resize(pr); camera.aspect = innerWidth / innerHeight; rig.fitEras(); }
   addEventListener('resize', resize);
 
-  /* ---------- frame-rate watchdog: if the page runs below 40 fps for ~4 s, first gives up costly effects, then lowers the 3D resolution ---------- */
-  const perf = { t0: performance.now() + 4000, last: 0, n: 0, slow: 0, cuts: 0 };
+  /* ---------- frame-rate watchdog: if the page runs below minFps for ~4 s, first gives up costly effects, then lowers the 3D resolution ---------- */
+  const perf = { t0: 0, last: 0, n: 0, slow: 0, cuts: 0, long: false, min: minFps };
+  const watchAgain = wait => Object.assign(perf, { t0: performance.now() + wait, n: 0, slow: 0 });
+  document.addEventListener('visibilitychange', () => watchAgain(1000));
   function perfWatch() {
-    const now = performance.now();
-    if (now - perf.last > 400) { perf.t0 = Math.max(perf.t0, now); perf.n = 0; }   /* a pause (hidden tab, cut) restarts the window */
-    perf.last = now;
+    const now = performance.now(), long = now - perf.last > 400, pause = long && !perf.long;
+    perf.last = now; perf.long = long;
+    if (pause) { perf.t0 = Math.max(perf.t0, now); perf.n = 0; return; }   /* one long frame is a pause, several in a row are a slow page */
     if (now < perf.t0) return;
     perf.n++;
     if (now - perf.t0 < 2000) return;
     const fps = perf.n * 1000 / (now - perf.t0);
-    perf.slow = fps < 40 ? perf.slow + 1 : 0;
+    perf.slow = fps < perf.min ? perf.slow + 1 : 0;
     perf.t0 = now; perf.n = 0;
     if (perf.slow < 2) return;
     perf.slow = 0;
@@ -72,7 +91,6 @@ export async function startScene({ createStage, kit, loadCar, createOutput }) {
 
   /* ---------- per-frame update ---------- */
   let pitchS = 0, rollS = 0, warmX = null;
-  const tmpV = new V3();
   const render = (dt, t) => {
     perfWatch();
     const tr = TR.at(car.s);
@@ -94,32 +112,34 @@ export async function startScene({ createStage, kit, loadCar, createOutput }) {
     if (mainCar.setXray) mainCar.setXray(warmX ?? wPow, dt, car.ers);
     scene.fog.density = lerp(0.0011, 0.00028, wEra);
     trackside.updateCity(wEra);
-    pit.update(t, dt);
+    pit.update(t, dt, camera);
     trackside.updateFlashes(dt);
 
     /* camera */
     carRoot.updateMatrixWorld();
     const shake = F1.reduce ? 0 : (wStr * 0.7 + wOnb * 0.6 + wLaunch * 0.2) * (car.v / 90) ** 2;
     rig.update(ps, n, view.sides, t, shake);
-    /* lights follow the car (the pit box in the Pit stop chapter); a flicker as it passes each floodlight */
-    const focus = ps > 5.5 && ps < 6.5 ? pit.BOX : P;
-    key.position.copy(focus).add(tmpV.set(26, 60, 18)); key.target.position.copy(focus);
-    fill.position.copy(focus).add(tmpV.set(-30, 25, -20)); fill.target.position.copy(focus);
-    const ph = ((tr.i % 28) / 28) * Math.PI * 2;
-    key.intensity = 2.4 + 0.5 * Math.max(0, Math.cos(ph)) ** 6;
+    /* the lights serve the car, in the Pit stop chapter the pit box; index is the centre-line point next to it */
+    const inPit = ps > 5.5 && ps < 6.5;
+    lights.update({ dt, focus: inPit ? pit.BOX : P, index: inPit ? pit.at : tr.i, inPit, carRoot, pitRoot: pit.car.root, wEra, blink, startLights: F1.lights });
     sky.position.copy(camera.position);
-    output.render();
+    output.render(dt);
   };
   resize();
   /* build all shaders now, the x-ray looks included, so that no chapter stutters the first time: first in the background,
      then with a real frame of each look, which also covers the shadows */
   const LOOKS = [0.2, 1, 0], setXray = x => { if (mainCar.setXray) mainCar.setXray(x, 0, 'Deploy'); };
-  for (const x of LOOKS) { setXray(x); await output.compile(); preparing(); }
-  for (warmX of LOOKS) render(0, 0);
+  /* on a slow computer the first step alone can take longer than the page's limit, so the scene reports for up to a minute */
+  const alive = setInterval(preparing, 5000), enough = setTimeout(() => clearInterval(alive), 60000);
+  try { for (const x of LOOKS) { setXray(x); await output.compile(); preparing(); } }
+  finally { clearInterval(alive); clearTimeout(enough); }
+  /* the passes of the ultra mode run once per frame of the browser, so each look needs its own (a hidden tab has none) */
+  for (warmX of LOOKS) { await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 250); }); render(0, 0); await output.finished(); }
   warmX = null;
-  Object.assign(perf, { t0: performance.now() + 4000, n: 0, slow: 0 });   /* loading does not count as a slow page */
+  /* loading does not count as a slow page, and a 50 Hz screen can never show more than 50 fps */
+  watchAgain(4000); perf.min = Math.min(minFps, refresh() * 0.88);
   F1.render = render;
-  F1.stage = { renderer, scene, camera, car: mainCar, pit };   /* for the console and the tests */
+  F1.stage = { renderer, scene, camera, car: mainCar, pit, output, perf };   /* for the console and the tests */
   F1.ready3d = true;
   document.body.classList.add('ready');
   if (F1.onReady) F1.onReady();

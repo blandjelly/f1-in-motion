@@ -3,6 +3,7 @@
 import { startScene } from './world.js';
 import { createStage } from './stage.js';
 import { kit } from './kit.js';
+import { createLights } from './lights.js';
 import { createOutput } from './post.js';
 import { loadCarModel } from './car-model.js';
 
@@ -17,4 +18,4 @@ function loadCar(scene) {
   return Promise.race([loadCarModel('assets/f1_car_lite.glb', tune), tooSlow]).catch(e => { console.warn('Car model not loaded, using the built-in one:', e.message); return null; });
 }
 
-startScene({ createStage, kit, loadCar, createOutput }).catch(err => { console.error(err); window.F1.no3d(); });
+startScene({ createStage, kit, createLights, loadCar, createOutput }).catch(err => { console.error(err); window.F1.no3d(); });

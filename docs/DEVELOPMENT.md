@@ -102,6 +102,8 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 | change the interface colours | variables in `:root` in `src/css/base.css` |
 | change the circuit and surroundings colours | materials `M` in `src/js/scene/materials.js` |
 | change the car's look | the Blender model, then [Car model](#car-model); its reflections in `tune` in `src/js/scene/index.js` (classic) and `src/js/ultra/index.js` |
+| change the night light in ultra | the values at the top of `src/js/ultra/night.js`; exposure in `src/js/ultra/stage.js`; colours in `src/js/ultra/post.js` |
+| change how the ground shines in ultra | `src/js/ultra/surfaces.js` |
 | change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |
 | add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |

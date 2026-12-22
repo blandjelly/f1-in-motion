@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { V3, W3, sstep } from './util.js';
+import { mergeByMaterial } from './merge.js';
 
 /* ---------- pit box with a looping 8.2 s stop; publishes its state on F1.pit for the HUD ---------- */
 export function buildPit(scene, TR, newCar, F1) {
@@ -32,6 +33,7 @@ export function buildPit(scene, TR, newCar, F1) {
       if (kneel) put(gunG, gunM, 0.42, ty - 0.12, 0);
       g.position.set(x, 0, z);
       g.rotation.y = Math.atan2(-(tz - z), tx - x);
+      mergeByMaterial(g);
       pitRoot.add(g);
       crew.push({ g, x, z, role });
     };
@@ -53,7 +55,8 @@ export function buildPit(scene, TR, newCar, F1) {
   const TYRES = ['Soft', 'Hard', 'Medium'];
   let pitLoop = -1;
   F1.pit = { stat: 0, tyre: 'Medium', phase: -1, v: 0 };
-  function pitUpdate(t, dt) {
+  function pitUpdate(t, dt, camera) {
+    pitRoot.visible = camera.position.distanceTo(BOX) < 350;   /* about three hundred meshes nobody can make out from further away */
     const T = 8.2, tau = t % T, loop = Math.floor(t / T);
     if (loop !== pitLoop) { pitLoop = loop; pitCar.setCompound(TYRES[(loop + 2) % 3]); }
     const newTyre = TYRES[loop % 3];
@@ -78,5 +81,5 @@ export function buildPit(scene, TR, newCar, F1) {
     pitLamp.material = phase === 3 ? pitGreen : pitRed;
     Object.assign(F1.pit, { stat, tyre: newTyre, phase, v });
   }
-  return { BOX, BOXF, BOXL, car: pitCar, update: pitUpdate };
+  return { at: iBox, BOX, BOXF, BOXL, crew: crew.map(c => c.g), car: pitCar, update: pitUpdate };
 }
