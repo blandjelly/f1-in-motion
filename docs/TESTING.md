@@ -1,6 +1,6 @@
 # Testing
 
-The tests open the built `dist/index.html` in Chromium (Playwright). The first time, download the browser:
+The tests serve the built `dist/` folder on a local port and open it in Chromium (Playwright). The first time, download the browser:
 
 ```powershell
 npx playwright install chromium
@@ -10,7 +10,7 @@ npx playwright install chromium
 npm test
 ```
 
-`npm test` builds the page and runs `layout`, `interactions` and `model`. Single scripts can also be run directly,
+`npm test` builds the page and runs `layout`, `interactions` and `model` at the same time. Single scripts can also be run directly,
 e.g. `node tests/screenshots.cjs 2560x1440 1.5` (4K at 150%). To test the `src/` version, run `npm run dev` and set
 the `F1_PAGE` variable:
 
@@ -18,8 +18,20 @@ the `F1_PAGE` variable:
 $env:F1_PAGE = "http://localhost:8080/"; node tests/interactions.cjs
 ```
 
-The 3D tests use a software renderer (SwiftShader), so they are slow and the simulation runs in slow motion. This is
-normal and says nothing about the page's performance on a real graphics card.
+## 3D on the real graphics card
+
+```powershell
+npm run test:gpu -- 2560x1440 name=after only=2,6
+```
+
+`gpu.cjs` runs Chromium on the computer's graphics card without vsync, saves a picture of every chapter as
+`tests/out/<name>-<number>-<id>.jpg` and prints the frame rate. All arguments are optional; `src` tests the source without a
+build. Any console error, or a car model that did not load, is listed on the last line.
+
+`screenshots.cjs` uses a software renderer (SwiftShader) instead, for computers without a graphics card: it is slow and the
+simulation runs in slow motion, which says nothing about real performance.
+
+## Files
 
 | File | What it checks |
 |---|---|
@@ -27,10 +39,12 @@ normal and says nothing about the page's performance on a real graphics card.
 | `tests/interactions.cjs` | keyboard and mouse: autopilot, reaction test, links, the no-3D message |
 | `tests/model.cjs` | lap times, top speed, g-forces, where the chapter cuts land |
 | `tests/autopilot.cjs` | a full real-time autopilot run with a log |
-| `tests/screenshots.cjs` | 3D screenshots of every chapter into `tests/out/` |
-| `tests/_page.cjs` | shared helpers: page address (`F1_PAGE`), launching the 2D/3D browser |
+| `tests/gpu.cjs` | screenshots and frame rate of every chapter on the graphics card |
+| `tests/screenshots.cjs` | 3D screenshots of every chapter with the software renderer |
+| `tests/all.cjs` | runs `layout`, `interactions` and `model` in parallel for `npm test` |
+| `tests/_page.cjs` | shared helpers: local server, page address (`F1_PAGE`), launching the 2D, 3D and GPU browser |
 
-Apart from the exit code of `layout`, the tests do not compare against expected values: they print results that
+Apart from the exit codes of `layout` and `gpu`, the tests do not compare against expected values: they print results that
 have to be read. Lap times vary by fractions of a second between runs because sector grip is randomised.
 
 ## Console handles (F12)
@@ -42,4 +56,6 @@ have to be read. Lap times vary by fractions of a second between runs because se
 | `F1.warp('brake')` | cut to the next big braking zone |
 | `F1.restart()` | restart from the start lights |
 | `F1.view` | scroll position |
+| `F1.shot = { p: [5, 1.2, 3], t: [0, 0.4, 0], fov: 35 }` | camera at `p` looking at `t`, in metres from the car (nose +x, up +y); `null` returns to the chapter's shot |
+| `F1.stage` | renderer, scene, camera, the car (`car`), the pit box with its own car (`pit.car`) |
 | `F1.longStraight`, `F1.bigStops`, `F1.hardCorner` | targets of the chapter cuts |

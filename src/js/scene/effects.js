@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { V3, clamp } from './util.js';
 
 /* ---------- effects: airflow, speed streaks, sparks, light trail, beacon ---------- */
-export function buildEffects(scene, carRoot, TR, T, rnd) {
+export function buildEffects(scene, carRoot, TR, T, rnd, air) {
   const { N, R, nrm, cum, L } = TR;
   const { glowT } = T;
   const flowMat = new THREE.ShaderMaterial({
@@ -13,13 +13,13 @@ export function buildEffects(scene, carRoot, TR, T, rnd) {
   const flowGroup = new THREE.Group(); carRoot.add(flowGroup);
   {
     const lines = [];
-    for (const z of [0, 0.22, -0.22]) lines.push([[4.5, 0.34], [2.8, 0.36], [1.9, 0.58 - Math.abs(z) * 0.2], [0.6, 0.78 - Math.abs(z) * 0.3], [-0.2, z ? 0.86 : 1.08], [-0.9, z ? 0.8 : 1.0], [-2.1, 1.05], [-2.7, 1.3], [-4.6, 1.75]].map(p => [p[0], p[1], z]));
+    for (const z of [0, 0.22, -0.22]) lines.push([[4.5, 0.34], [2.8, 0.36], [1.9, 0.58 - Math.abs(z) * 0.2], [0.6, 0.78 - Math.abs(z) * 0.3], [-0.2, z ? air.top - 0.22 : air.top], [-0.9, z ? air.top - 0.28 : air.top - 0.08], [-2.1, 1.05], [-2.7, 1.3], [-4.6, 1.75]].map(p => [p[0], p[1], z]));
     for (const sg of [1, -1]) {
       lines.push([[4.5, 0.24, 0.62], [1.2, 0.34, 0.66], [0.45, 0.6, 0.62], [-0.5, 0.58, 0.58], [-1.5, 0.38, 0.45], [-2.4, 0.45, 0.4], [-4.6, 0.7, 0.42]].map(p => [p[0], p[1], p[2] * sg]));
       lines.push([[4.5, 0.12, 0.4], [1.4, 0.05, 0.42], [-1.0, 0.04, 0.45], [-1.95, 0.14, 0.4], [-3.6, 0.55, 0.38], [-4.6, 0.8, 0.36]].map(p => [p[0], p[1], p[2] * sg]));
       lines.push([[4.5, 0.45, 1.0], [1.8, 0.5, 1.02], [0, 0.42, 1.0], [-2.0, 0.5, 0.95], [-4.6, 0.55, 0.92]].map(p => [p[0], p[1], p[2] * sg]));
       const vt = [], vt2 = [];
-      for (let k = 0; k <= 60; k++) { const t = k / 60, a = t * Math.PI * 9; vt.push([2.8 - t * 7.4, 0.2 + Math.sin(a) * 0.1 * t + t * 0.08, sg * (0.95 + Math.cos(a) * 0.1 * t + t * 0.08)]); vt2.push([-2.6 - t * 3.6, 1.06 + Math.sin(a) * 0.12 * t + t * 0.18, sg * (0.82 + Math.cos(a) * 0.12 * t)]); }
+      for (let k = 0; k <= 60; k++) { const t = k / 60, a = t * Math.PI * 9; vt.push([2.8 - t * 7.4, 0.2 + Math.sin(a) * 0.1 * t + t * 0.08, sg * (0.95 + Math.cos(a) * 0.1 * t + t * 0.08)]); vt2.push([air.tip[0] - t * 3.6, air.tip[1] + Math.sin(a) * 0.12 * t + t * 0.18, sg * (air.tip[2] + Math.cos(a) * 0.12 * t)]); }
       lines.push(vt, vt2);
     }
     for (const ln of lines) {
@@ -39,10 +39,11 @@ export function buildEffects(scene, carRoot, TR, T, rnd) {
   const sparks = new THREE.Points(spG, new THREE.PointsMaterial({ size: 0.07, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   sparks.frustumCulled = false; scene.add(sparks);
   let spNext = 0, spAcc = 0;
+  /* max(vD, 0): with multisampling vD can be extrapolated below zero at triangle edges, and exp() would blow up */
   const trailMat = new THREE.ShaderMaterial({
     uniforms: { uS: { value: 0 }, uL: { value: L }, uA: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute float sv; uniform float uS; uniform float uL; varying float vD; void main(){ vD = mod(uS - sv + uL, uL); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float uA; varying float vD; void main(){ float a = exp(-vD / 900.0) * uA; vec3 c = mix(vec3(3.0, 0.25, 0.12), vec3(4.0, 3.4, 3.0), exp(-vD / 50.0)); gl_FragColor = vec4(c, a); }'
+    fragmentShader: 'uniform float uA; varying float vD; void main(){ float d = max(vD, 0.0); float a = exp(-d / 900.0) * uA; vec3 c = mix(vec3(3.0, 0.25, 0.12), vec3(4.0, 3.4, 3.0), exp(-d / 50.0)); gl_FragColor = vec4(c, a); }'
   });
   {
     const pos = new Float32Array((N + 1) * 6), sv = new Float32Array((N + 1) * 2), idx = [];

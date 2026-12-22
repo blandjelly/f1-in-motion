@@ -28,8 +28,10 @@ index.html
    `requestAnimationFrame` loop.
 2. `scene/index.js` reads the circuit (`F1.track`), the car state (`F1.car`) and the scroll position (`F1.view`) from
    `F1`, builds the scene and sets `F1.render(dt, t)`. The loop in `main.js` calls it every frame once it exists.
-3. When the scene is ready: `F1.ready3d = true`, class `body.ready` (the canvas fades in) and `F1.onReady()`.
-4. If Three.js fails to load (no network, older browser), only `scene/index.js` fails. After 20 s, or on a build
+3. `scene/index.js` waits for the car model `assets/f1_car_lite.glb`. If it cannot load (`file://`, blocked download) or takes
+   over 10 s, the scene uses the car built in code and logs a warning.
+4. When the scene is ready: `F1.ready3d = true`, class `body.ready` (the canvas fades in) and `F1.onReady()`.
+5. If Three.js fails to load (no network, older browser), only `scene/index.js` fails. After 20 s, or on a build
    error, `F1.no3d()` adds class `body.no3d` and changes the loading message; the telemetry keeps running.
 
 `F1` fields:
@@ -45,6 +47,8 @@ index.html
 | `F1.reduce` | `core.js` | scene (no camera shake) |
 | `F1.pit` | `scene/pit.js` | `ui/hud.js` (Pit stop panel) |
 | `F1.render`, `F1.ready3d` | `scene/index.js` | `main.js` |
+| `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`) | `scene/index.js` | console, tests |
+| `F1.shot` (`p`, `t`, `fov`, in car axes) | console, tests | `scene/camera.js`: replaces the chapter's camera |
 | `F1.no3d`, `F1.onReady` | `main.js`, `ui/start-lights.js` | scene |
 | `F1.simStep`, `F1.warp`, `F1.restart`, `F1.longStraight`, `F1.bigStops`, `F1.hardCorner`, `F1.launchData` | `sim/` and `ui/` modules | tests, console |
 
@@ -138,18 +142,21 @@ several modules write on an object, such as `ui` in `state.js`.
 |---|---|
 | `util.js` | `V3`, `clamp`, `lerp`, `sstep`, `W3(x, y, h)` (circuit coordinates → Three.js world), `makeRnd(seed)`, `bbox` |
 | `stage.js` | renderer, scene with fog, camera, environment lighting; `targetPR()` – a budget of ~5 million pixels for the 3D buffer |
-| `textures.js` | textures drawn on `<canvas>` (asphalt, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). The page uses no image files |
+| `textures.js` | textures drawn on `<canvas>` (asphalt, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). The only image files are inside the car model |
 | `materials.js` | shared materials `M` for the circuit and its surroundings |
 | `sky.js` | lights (hemisphere, key light with shadows, fill), sky (shader), ground |
 | `ribbons.js` | `strip()` – ribbons swept along the centre line; `add()` adds a mesh to the scene |
 | `circuit.js` | asphalt, run-off, kerbs, barriers with LED boards, floodlight masts, start gantry, braking boards |
 | `trackside.js` | grandstand with crowd and camera flashes, pit lane and garages, distant city |
-| `car.js` | car built from lofted sections (`loft`), NACA-profile wings (`foil`), wheels with compound colours, brake discs glowing with temperature, moving flaps (Straight/Corner Mode), x-ray view of the power unit (`setXray`) |
+| `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it (main car, pit car). Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature, moving flaps, rain light |
+| `car.js` | the fallback car built in code from lofted sections (`loft`) and NACA-profile wings (`foil`). The comment at its top describes the interface both cars share |
+| `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
+| `xray.js` | outline material for the bodywork in the x-ray view |
 | `effects.js` | airflow lines (Corners), speed streaks, sparks from the floor, racing-line light trail and beacon (Eras) |
-| `pit.js` | pit box with a second car and the pit crew, an 8.2 s looping stop; state in `F1.pit` |
+| `pit.js` | pit box with a second car and the pit crew, an 8.2 s looping stop; state in `F1.pit`. Places the crew by the car's `wheelPos` and `ends` |
 | `camera.js` | `pose(k)` – the shot for chapter `k`; smooth blends between chapters; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel |
-| `post.js` | post-processing: bloom (`UnrealBloomPass`) |
-| `index.js` | assembly, `resize()`, `perfWatch()` (lowers the 3D resolution if the page stays below 40 fps for ~4 s), `F1.render` |
+| `post.js` | post-processing: 4x multisampling and bloom (`UnrealBloomPass`) |
+| `index.js` | assembly, `resize()`, `perfWatch()` (if the page stays below 40 fps for ~4 s, first drops the antialiasing, then lowers the 3D resolution), `F1.render` |
 
 **Randomness is deterministic.** Textures, crowd, city and streaks share one `rnd` generator (seed 11). The build
 order in `index.js` decides which numbers each element gets, so changing it (or adding a new `rnd()` call in the
@@ -173,14 +180,15 @@ own `makeRnd(…)`.
 
 ## Build (`tools/build.mjs`)
 
-`npm run build` creates `dist/index.html`:
+`npm run build` creates `dist/index.html` and `dist/assets/`:
 
 1. every local `<link rel="stylesheet" href="css/…">` becomes one `<style>` (in the same order);
 2. `js/main.js` and its imports are bundled (esbuild) into one classic `<script>` (IIFE), as in the original version;
 3. `js/scene/index.js` is bundled into one `<script type="module">`; Three.js stays external and still loads from
-   the CDN through the `importmap`.
+   the CDN through the `importmap`;
+4. the files in the `ASSETS` list are copied from `src/assets/` to `dist/assets/`.
 
-The output is not minified, so the published artifact stays readable. A new CSS file only needs a link in
+The output is not minified, so the built page stays readable. A new CSS file only needs a link in
 `src/index.html`; a new JS module only needs to be imported – the build finds it.
 
 ## Rules for further work

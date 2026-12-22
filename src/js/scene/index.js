@@ -12,6 +12,8 @@ import { makeRibbons } from './ribbons.js';
 import { buildCircuit } from './circuit.js';
 import { buildTrackside } from './trackside.js';
 import { makeCar } from './car.js';
+import { loadCarModel, makeModelCar } from './car-model.js';
+import { makeXrayMaterial } from './xray.js';
 import { buildEffects } from './effects.js';
 import { buildPit } from './pit.js';
 import { createCameraRig } from './camera.js';
@@ -27,6 +29,14 @@ async function build() {
   try { await document.fonts.ready; } catch (e) { /* fonts optional */ }
 
   const { renderer, scene, camera, aniso, quality, targetPR } = createStage();
+  /* the light GLB car; without it (file://, blocked or stalled download) the car built in code takes its place */
+  const tune = m => {
+    m.envMap = scene.environment; m.envMapIntensity = /Carbon/.test(m.name) ? 0.4 : 0.75;   /* dark paint needs more to reflect than the circuit does */
+    if (/Carbon/.test(m.name)) { m.metalness *= 0.3; m.specularIntensity = 0.6; m.clearcoat *= 0.5; }   /* or flat wings flash white under the key light */
+    if (m.clearcoat) m.clearcoatRoughness = Math.max(m.clearcoatRoughness, 0.2);   /* a perfect mirror turns the key light into single burnt-out pixels */
+  };
+  const tooSlow = new Promise((_, no) => setTimeout(() => no(new Error('no answer in 10 s')), 10000));   /* before the page's own 20 s limit for 3D */
+  const asset = await Promise.race([loadCarModel('assets/f1_car_lite.glb', tune), tooSlow]).catch(e => { console.warn('Car model not loaded, using the built-in one:', e.message); return null; });
   const T = makeTextures(aniso, rnd);
   const M = makeMaterials(T);
   const { key, fill, sky } = addLightsAndSky(scene, M);
@@ -35,9 +45,10 @@ async function build() {
   const trackside = buildTrackside(scene, TR, M, rnd, ribbons);
 
   const carRoot = new THREE.Group(); scene.add(carRoot);
-  const mainCar = makeCar(T, { xray: true }); carRoot.add(mainCar.root);
-  const fx = buildEffects(scene, carRoot, TR, T, rnd);
-  const pit = buildPit(scene, TR, T, F1);
+  const newCar = opt => (asset ? makeModelCar(asset, opt) : makeCar(T, opt));
+  const mainCar = newCar({ xray: makeXrayMaterial() }); carRoot.add(mainCar.root);
+  const fx = buildEffects(scene, carRoot, TR, T, rnd, mainCar.air);
+  const pit = buildPit(scene, TR, newCar, F1);
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig;
   const composer = createComposer(renderer, scene, camera);
@@ -45,7 +56,7 @@ async function build() {
   function resize() { const pr = targetPR(); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; rig.fitEras(); }
   addEventListener('resize', resize);
 
-  /* ---------- frame-rate watchdog: lowers the 3D resolution if the page runs below 40 fps for ~4 s ---------- */
+  /* ---------- frame-rate watchdog: if the page runs below 40 fps for ~4 s, first drops antialiasing, then lowers the 3D resolution ---------- */
   const perf = { t0: performance.now() + 4000, last: 0, n: 0, slow: 0, steps: 0 };
   function perfWatch() {
     const now = performance.now();
@@ -57,7 +68,7 @@ async function build() {
     const fps = perf.n * 1000 / (now - perf.t0);
     perf.slow = fps < 40 ? perf.slow + 1 : 0;
     perf.t0 = now; perf.n = 0;
-    if (perf.slow >= 2 && perf.steps < 3) { perf.slow = 0; perf.steps++; quality.prCut *= 0.82; resize(); }
+    if (perf.slow >= 2 && perf.steps < 4) { perf.slow = 0; if (perf.steps++) quality.prCut *= 0.82; else composer.dropAntialias(); resize(); }
   }
 
   /* ---------- per-frame update ---------- */
@@ -74,7 +85,7 @@ async function build() {
     const steer = clamp(Math.atan(3.4 * tr.k) * 1.4, -0.4, 0.4);
     mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen, car.temps);
     const blink = car.light && Math.floor(t * 8) % 2 === 0;
-    mainCar.rain.material = blink ? mainCar.rainOn : mainCar.rainOff;
+    mainCar.setRain(blink);
     gantryLamps.forEach((col, c) => col.forEach(m => { m.material = F1.lights > c ? lampOn : lampOff; }));
 
     /* chapter weights: 1 while the chapter is on screen, fading to 0 between chapters */
@@ -101,6 +112,7 @@ async function build() {
     composer.render();
   };
   resize();
+  F1.stage = { renderer, scene, camera, car: mainCar, pit };   /* for the console and the tests */
   F1.ready3d = true;
   document.body.classList.add('ready');
   if (F1.onReady) F1.onReady();

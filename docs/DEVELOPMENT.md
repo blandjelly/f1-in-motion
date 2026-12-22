@@ -1,7 +1,7 @@
 # Development
 
-The source is split into modules (HTML, 6 CSS files, ES modules). The build step joins them back into one file,
-`dist/index.html`. The original single-file version is kept in the tag
+The source is split into modules (HTML, 6 CSS files, ES modules). The build step joins them back into one page,
+`dist/index.html`, with the car model next to it in `dist/assets/`. The original single-file version is kept in the tag
 [`v0-single-file`](https://github.com/blandjelly/f1-in-motion/tree/v0-single-file).
 
 Related documents: [ARCHITECTURE.md](ARCHITECTURE.md) (modules, data flow, rules),
@@ -9,7 +9,7 @@ Related documents: [ARCHITECTURE.md](ARCHITECTURE.md) (modules, data flow, rules
 
 ## Quick start
 
-Requires Node.js 18+.
+Requires Node.js 20.9+.
 
 ```powershell
 npm install
@@ -25,16 +25,20 @@ Open http://localhost:8080. Edit files in `src/` and reload the browser (no buil
 npm run build
 ```
 
-Creates `dist/index.html`: one self-contained file that opens with a double click and can be published as an artifact.
+Creates `dist/index.html` with all the CSS and JavaScript inside, and `dist/assets/` with the car model. Put both on a web
+server. `index.html` also opens with a double click, but a browser does not load the model from `file://`, so the page
+then shows the simpler car built in code.
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | serves `src/` at http://localhost:8080 (ES modules do not load from `file://`) |
-| `npm run build` | builds `dist/index.html` (esbuild) |
+| `npm run build` | builds `dist/index.html` (esbuild) and copies the car model into `dist/assets/` |
 | `npm run preview` | serves `dist/` at http://localhost:8080 to preview the build |
-| `npm test` | builds and runs the `layout`, `interactions` and `model` tests (about 1 min) |
+| `npm test` | builds and runs the `layout`, `interactions` and `model` tests in parallel (about 1 min) |
+| `npm run test:gpu` | screenshots and frame rate of every chapter on the real graphics card (~30 s) |
 | `npm run test:autopilot` | a full real-time autopilot run (~2.5 min) |
-| `npm run screenshots -- 1920x1080` | 3D screenshots of every chapter into `tests/out/` |
+| `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
+| `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
 
 An internet connection is needed: Three.js 0.170 loads from `cdn.jsdelivr.net` (through the `importmap` in `<head>`),
 and the Barlow and Barlow Condensed fonts from Google Fonts. Offline, the page falls back to 2D: the telemetry works,
@@ -48,6 +52,7 @@ without them.
 ```
 ├─ src/                       page source (edit this)
 │  ├─ index.html              all the HTML: top bar, 10 chapters, HUD; links to the CSS and the two scripts
+│  ├─ assets/                 f1_car.glb (full car model), f1_car_lite.glb (light one, used by the page)
 │  ├─ css/                    styles, in cascade order
 │  │  ├─ base.css             colour variables (:root), scale --s, backdrop, stage
 │  │  ├─ topbar.css           top bar, chapter menu, buttons (.ghost, .go)
@@ -63,9 +68,10 @@ without them.
 │     ├─ ui/                  HUD, scrolling, autopilot, lights, game, sound, chart, eras
 │     └─ scene/               3D scene (separate entry: scene/index.js)
 ├─ tools/
-│  ├─ build.mjs               src/ → dist/index.html
+│  ├─ build.mjs               src/ → dist/index.html + dist/assets/
+│  ├─ car-lite.mjs            f1_car.glb → f1_car_lite.glb
 │  └─ serve.mjs               small static file server with no dependencies
-├─ tests/                     Playwright tests (open dist/index.html)
+├─ tests/                     Playwright tests (serve and open dist/)
 ├─ docs/                      technical documentation
 ├─ CLAUDE.md                  guidance for Claude Code sessions
 └─ dist/                      build output (not committed)
@@ -83,7 +89,9 @@ without them.
 | change a chapter's camera shot | `pose()` → the matching `case` in `src/js/scene/camera.js` |
 | change the interface colours | variables in `:root` in `src/css/base.css` |
 | change the circuit and surroundings colours | materials `M` in `src/js/scene/materials.js` |
-| change the car's look | `makeCar()` in `src/js/scene/car.js` |
+| change the car's look | the Blender model, then [Car model](#car-model); its reflections in `tune` in `src/js/scene/index.js` |
+| change the fallback car | `makeCar()` in `src/js/scene/car.js` |
+| add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |
 | add a chapter | a new `<section>` in `src/index.html` + a `case` in `pose()` (+ `data-event` if needed) |
 
 When adding or reordering a chapter, mind the order: chapter `k` in `<main>` has camera `case k` in `pose()`, and the
@@ -93,11 +101,25 @@ When adding or reordering a chapter, mind the order: chapter `k` in `<main>` has
 **When adding a new dimension in CSS, write it as `calc(Npx*var(--s))`**, or it will not scale on large monitors
 (see [Styles and scaling](ARCHITECTURE.md#styles-and-scaling)).
 
+## Car model
+
+The car is modelled in Blender outside this repository; only its export `src/assets/f1_car.glb` is kept here (about 400,000
+triangles, 11.5 MB). The page loads the light version `f1_car_lite.glb` (about 86,000 triangles, 1.9 MB). After replacing the
+export, run:
+
+```powershell
+npm run car:lite
+```
+
+`tools/car-lite.mjs` simplifies every material with its own maximum error in millimetres (the `MM` table), lifts the decals
+slightly off the paint so that they do not flicker, and shrinks the textures. The node names (`Wheel_FL_Spin`, `SteeringWheel`,
+`RearWing_Flap_Pivot`…) are what `src/js/scene/car-model.js` animates, so a new export has to keep them.
+
 ## Publishing as a Claude artifact
 
 Published version: https://claude.ai/artifact/GzZzfvutsFaM58Lerg1Dgb
 
-The artifact is the built file `dist/index.html`. After changes, run `npm run build` and ask Claude to republish
-`dist/index.html` to the same artifact. The page follows the artifact rules: libraries only from an allowed CDN, a
+The published version is older than the car model. A future publish has to include `dist/assets/` next to `dist/index.html`;
+whether the artifact frame can load the model has not been checked yet. The page follows the artifact rules: libraries only from an allowed CDN, a
 `claude:search` meta tag in `<head>`, links open in a new tab, `localStorage` wrapped in `try/catch`. If you change the
 page's content, also update the description in `<meta name="claude:search">` in `src/index.html`.

@@ -47,7 +47,7 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
       case 5: rel(o.p, 0.4, -6.4, 2.7); rel(o.t, -0.5, 0, 0.4); o.fov = 38; break;
       case 6: o.p.copy(BOX).addScaledVector(BOXL, 7.2).addScaledVector(BOXF, -5.6).setY(6.4); o.t.copy(BOX).addScaledVector(BOXL, -1.9).addScaledVector(BOXF, 0.5).setY(0.8); o.fov = 46; break;
       case 7: o.p.copy(ERA.p); o.t.copy(OVER.t); o.fov = 45; o.sh = ERA.sh; o.sv = ERA.sv; break;
-      case 8: mainCar.body.updateMatrixWorld(); o.p.set(-0.36, 1.2, 0); mainCar.body.localToWorld(o.p); o.t.set(14, 0.62, 0); mainCar.body.localToWorld(o.t); o.fov = 72; break;
+      case 8: mainCar.body.updateMatrixWorld(); o.p.set(...mainCar.onboard.p); mainCar.body.localToWorld(o.p); o.t.set(...mainCar.onboard.t); mainCar.body.localToWorld(o.t); o.fov = 72; break;
       default: { const a = t * 0.16; o.p.copy(P).addScaledVector(Fw, Math.cos(a) * 12).addScaledVector(Lw, Math.sin(a) * 12).addScaledVector(Up, 4.2); rel(o.t, 0, 0, 0.5); o.fov = 38; }
     }
   }
@@ -60,6 +60,9 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
     pose(i, PA, t);
     let offX = sides[i] * PA.sh, offY = PA.sv;
     if (f > 0.0001 && i + 1 < n) { pose(i + 1, PB, t); PA.p.lerp(PB.p, f); PA.t.lerp(PB.t, f); PA.fov = lerp(PA.fov, PB.fov, f); offX = lerp(offX, sides[i + 1] * PB.sh, f); offY = lerp(offY, PB.sv, f); }
+    /* test shots: F1.shot = { p: [x, y, z], t: [x, y, z], fov } in car axes (nose +x) replaces the chapter's camera */
+    const shot = F1.shot;
+    if (shot) { rel(PA.p, shot.p[0], -shot.p[2], shot.p[1]); rel(PA.t, shot.t[0], -shot.t[2], shot.t[1]); PA.fov = shot.fov || 35; offX = offY = 0; }
     camera.position.copy(PA.p);
     camera.position.y += (Math.sin(t * 37) * 0.012 + Math.sin(t * 23.7) * 0.009) * shake;
     camera.position.addScaledVector(Lw, Math.sin(t * 29.3) * 0.008 * shake);
