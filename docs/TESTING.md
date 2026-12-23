@@ -26,15 +26,24 @@ npm run test:gpu -- 2560x1440 name=after only=2,6
 
 `gpu.cjs` runs Chromium on the computer's graphics card without vsync, saves a picture of every chapter as
 `tests/out/<name>-<number>-<id>.jpg` and prints the frame rate. All arguments are optional; `src` tests the source without a
-build, `ultra` runs the ultra graphics mode, `cpu=4` slows the processor down four times, closer to a laptop's. Next to the frame rate it prints the draw calls and triangles of
+build, `ultra` runs the ultra graphics mode, `cpu=4` slows the processor down four times, closer to a laptop's, `env=mockup` shows the surroundings under construction. The car drives on while the pictures are taken, so to compare two versions
+keep it in one place with `at=1700` (metres of the lap, a list like `only`), and run the versions in turns: the frame rate drifts. Next to the frame rate it prints the draw calls and triangles of
 one frame, all passes together. Any console error, or a car model that did not load, is listed on the last line.
+
+```powershell
+npm run test:motion -- 2 ultra env=mockup s=1700 v=85 crop=0,300,1920,260
+```
+
+`motion.cjs` stops the page's clock and steps it at 60 frames per second, so it sees what a fast screen would show. It saves consecutive frames
+as one picture and prints how restless each part of it is. Compare two versions with the same arguments; things that pass by raise the numbers too, so look at
+the picture as well. All arguments are described at the top of the file.
 
 ```powershell
 npm run test:graphics
 ```
 
 `graphics.cjs` checks the mode switch: classic by default, the button, the stored choice, and the way back to classic when
-WebGPU, the graphics card or the car model is missing or the graphics card stops. It also checks that each mode loads its own pit lane files, and what happens when one is missing or never arrives. It exits with 1 if a check fails.
+WebGPU, the graphics card or the car model is missing or the graphics card stops. It also checks that each mode loads its own files of the pit lane and, with `?env=mockup`, of the surroundings, and what happens when one is missing or never arrives. It exits with 1 if a check fails.
 
 `screenshots.cjs` uses a software renderer (SwiftShader) instead, for computers without a graphics card: it is slow and the
 simulation runs in slow motion, which says nothing about real performance.
@@ -49,6 +58,7 @@ simulation runs in slow motion, which says nothing about real performance.
 | `tests/autopilot.cjs` | a full real-time autopilot run with a log |
 | `tests/pit.cjs` | the pit stop: once per visit, 2.1 s, speed limit, dashboard, back to the track, what cancels it |
 | `tests/gpu.cjs` | screenshots and frame rate of every chapter on the graphics card |
+| `tests/motion.cjs` | flicker and smearing in motion, frame by frame, on the graphics card |
 | `tests/graphics.cjs` | the graphics mode switch and its fallbacks, on the graphics card |
 | `tests/sound.cjs` | the car sound: button, loudness in every chapter, revs equal to the dashboard, chapter cuts. `3d` and `ultra` use the scene's camera, `file` opens `dist/index.html` from disk |
 | `tests/screenshots.cjs` | 3D screenshots of every chapter with the software renderer |
@@ -69,7 +79,7 @@ have to be read. Lap times vary by fractions of a second between runs because se
 | `F1.restart()` | restart from the start lights |
 | `F1.view` | scroll position |
 | `F1.shot = { p: [5, 1.2, 3], t: [0, 0.4, 0], fov: 35 }` | camera at `p` looking at `t`, in metres from the car (nose +x, up +y); `null` returns to the chapter's shot |
-| `F1.stage` | renderer, scene, camera, the car (`car`), the pit box (`pit`), the camera's shots (`rig`), the post-processing (`output`) |
+| `F1.stage` | renderer, scene, camera, the car (`car`), the pit box (`pit`), the surroundings (`env`, with `parts` to switch off), the camera's shots (`rig`), the post-processing (`output`) |
 | `F1.stage.output.degrade()` | the next step of saving quality; `false` when there is none left |
 | `F1.sound.set({ voice: 'deep', volume: 0.5 })` | tunes the car sound live; voices `raw`, `sharp`, `deep`, `classic`, all options in `DEFAULTS` in `src/js/audio/f1-audio.js` |
 | `F1.stage.perf.min = 0` | stops the automatic lowering of quality |

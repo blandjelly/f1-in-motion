@@ -35,7 +35,7 @@ async function open(browser, { width = 1440, height = 900, dpr = 1, three = true
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => {
-    if (m.type() !== 'error' && !/^(Car model|Pit lane models) not loaded/.test(m.text())) return;   // the page falls back to the built-in car, but a test must know
+    if (m.type() !== 'error' && !/^(Car model|Pit lane models|Models of the surroundings) not loaded/.test(m.text())) return;   // the page falls back to the built-in car, but a test must know
     if (!three && m.text().includes('net::ERR_FAILED')) return;   // the Three.js download this test blocked on purpose
     errors.push('console: ' + m.text().slice(0, 200));
   });

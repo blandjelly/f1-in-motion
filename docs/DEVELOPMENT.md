@@ -42,7 +42,8 @@ browsers offer WebGPU only there. `index.html` also opens with a double click, b
 | `npm run test:autopilot` | a full real-time autopilot run (~2.5 min) |
 | `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
 | `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
-| `npm run pit:pack` | puts the pit lane models on the page (see [Pit lane models](#pit-lane-models)) |
+| `npm run pit:pack` | puts the pit lane models and those of the surroundings on the page (see [Pit lane models](#pit-lane-models)); `-- --env` only the surroundings |
+| `npm run test:motion -- 2 ultra` | looks for flicker in a chapter, frame by frame (~15 s) |
 
 An internet connection is needed: Three.js (0.170 for classic, 0.188 for ultra) loads from `cdn.jsdelivr.net` (through the
 import map that `js/gfx.js` inserts),
@@ -59,13 +60,18 @@ page; `?gfx=ultra` or `?gfx=classic` in the address overrides the stored choice,
 ultra cannot run (no WebGPU, no suitable graphics card, a failed download, a lost device), the page goes back to classic and
 says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 
+## Surroundings under construction
+
+`?env=mockup` in the address shows the new stands, trackside and city from Blender, grey boxes for now; it goes together with `gfx=ultra`.
+Without it nothing changes and nothing more is downloaded. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#surroundings-envmockup).
+
 ## Repository layout
 
 ```
 ├─ src/                       page source (edit this)
 │  ├─ index.html              all the HTML: top bar, 10 chapters, HUD; links to the CSS and the two scripts
 │  ├─ assets/                 f1_car.glb (full car model, ultra), f1_car_lite.glb (light one, classic);
-│  │                          pit_lane.glb, pit_crew.glb and their _lite versions in the same way
+│  │                          pit_lane.glb, pit_crew.glb, environment.glb and their _lite versions in the same way
 │  ├─ css/                    styles, in cascade order
 │  │  ├─ base.css             colour variables (:root), scale --s, backdrop, stage
 │  │  ├─ topbar.css           top bar, chapter menu, buttons (.ghost, .go)
@@ -103,7 +109,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 | change how long autopilot stays on a chapter | the section's `data-dwell` attribute in `src/index.html` |
 | change the car's performance | the `PH` object in `src/js/sim/physics.js`; then `npm run test:model` and fix the numbers in the texts |
 | change the circuit's shape | the `SEGS` array in `src/js/sim/track.js` |
-| change a chapter's camera shot | `pose()` → the matching `case` in `src/js/scene/camera.js` |
+| change a chapter's camera shot | `SHOTS` in `src/js/scene/shots.js`; how the camera moves: `pose()` in `src/js/scene/camera.js` |
 | change the interface colours | variables in `:root` in `src/css/base.css` |
 | change the circuit and surroundings colours | materials `M` in `src/js/scene/materials.js` |
 | change the car's look | the Blender model, then [Car model](#car-model); its reflections in `tune` in `src/js/scene/index.js` (classic) and `src/js/ultra/index.js` |
@@ -112,6 +118,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 | change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |
 | change the car's sound | voices and levels at the top of `src/js/audio/f1-audio.js`; the synthesis in `src/js/audio/engine.worklet.js` |
 | move something in the pit lane | `src/js/scene/pit-layout.js` |
+| move something around the track (`?env=mockup`) | `src/js/scene/env-layout.js` |
 | change the pit stop: speed, how long it takes | `LANE` in `src/js/sim/physics.js`; the way the car takes in `src/js/sim/pit-lane.js`; the camera in `pitShot()` in `src/js/scene/camera.js` |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |
 | add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |

@@ -21,7 +21,7 @@ const STAND = { color: new THREE.Color(1, 0.95, 0.88), power: 170, angle: 1.15, 
 const PANELS = [[1, 0.09, 0.05], [0.16, 0.16, 0.17], [0.75, 0.5, 0.48], [0.1, 0.3, 1]].map(c => new THREE.Color(...c));
 const LED_N = 32, LED_STEP = 3, LED_POWER = 34;
 
-export function createNight({ scene, TR, M, circuit, car, pit }, reflections) {
+export function createNight({ scene, TR, M, circuit, car, pit, env }, reflections) {
   const pitAt = pit.at, MOVERS = ['Body', 'SteeringRack', 'SteeringWheel', 'RearWing_Flap_Pivot', 'FrontWing_Flaps_Pivot', ...['FL', 'FR', 'RL', 'RR'].flatMap(w => ['Wheel_' + w, `Wheel_${w}_Spin`, `Wheel_${w}_Still`])];
   addStandIns(car.root, MOVERS, 'car');
   for (const g of pit.crew) addStandIns(g);
@@ -49,7 +49,7 @@ export function createNight({ scene, TR, M, circuit, car, pit }, reflections) {
     spot(FACADE, here(0, 6.2, 5.2), here(0, 3.2, 8.5));
     spot(UPSTAIRS, here(0, 8.6, 3), here(0, 6, 8.9));
   }
-  for (let i = pitAt - 224; i <= pitAt + 60; i += 12) spot(STAND, at(i, 20, 15), at(i, 32, 5));
+  for (let i = pitAt - 224; i <= pitAt + 60; i += 12) spot(STAND, env ? at(i, 24, 17) : at(i, 20, 15), env ? at(i, 34, 6) : at(i, 32, 5));   /* the roofed stand of environment.js is higher */
 
   const slots = Array.from({ length: SHADOWS }, () => {
     const l = new THREE.SpotLight(0xffffff, 0), s = l.shadow;
@@ -110,7 +110,7 @@ export function createNight({ scene, TR, M, circuit, car, pit }, reflections) {
   const rear = new THREE.SpotLight(0xff1a0a, 0, 9, 1.35, 1), start = new THREE.PointLight(0xff2a12, 0, 40); group.add(rear, rear.target, start);
   start.position.copy(at(-1, 0, 5.8));
 
-  reflections.build(scene, M, pit.site && pit.site.mirror);
+  reflections.build(scene, M, [pit.site && pit.site.mirror, env && env.mirror].filter(Boolean));
   return {
     lamps,
     update({ dt, focus, index, inPit, carRoot, blink, startLights, wEra }) {

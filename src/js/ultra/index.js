@@ -3,6 +3,7 @@
 import { startScene } from '../scene/world.js';
 import { loadCarModel } from '../scene/car-model.js';
 import { loadPitLane } from '../scene/pit-lane.js';
+import { loadEnvironment } from '../scene/environment.js';
 import { createStage } from './stage.js';
 import { kit } from './kit.js';
 import { createNight } from './night.js';
@@ -15,6 +16,7 @@ function loadCar(scene) {
   return loadCarModel('assets/f1_car.glb', tune, progress);
 }
 const loadLane = () => loadPitLane({ lane: 'assets/pit_lane.glb', crew: 'assets/pit_crew.glb', signal: 6, progress });
+const loadEnv = () => loadEnvironment({ file: 'assets/environment.glb', look: { glow: 0.5, windows: 1.6, boards: 3.2, screens: 2, show: 1.2, fence: 0.2 }, progress });
 
 /* all files together. Every report restarts the 20 s limit in main.js; some servers do not send the total size */
 const files = new Map();
@@ -32,5 +34,6 @@ startScene({
   createLights: ctx => (night = createNight(ctx, stage.reflections)),
   loadCar,
   loadLane,
+  loadEnv,
   createOutput: (renderer, scene, camera) => createOutput(renderer, scene, camera, night, stage.reflections)
 }).catch(err => { console.error(err); F1.no3d(); });

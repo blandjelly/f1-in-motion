@@ -68,6 +68,7 @@ index.html
 | Three.js | 0.170, WebGL | 0.188, `WebGPURenderer` |
 | entry point | `scene/index.js` | `ultra/index.js` |
 | car model | `f1_car_lite.glb` | `f1_car.glb` |
+| surroundings, only with `?env=mockup` | `environment_lite.glb` | `environment.glb` |
 | pit lane and crew | `pit_lane_lite.glb`, `pit_crew_lite.glb` | `pit_lane.glb`, `pit_crew.glb` |
 | shaders | `scene/kit.js` (GLSL) | `ultra/kit.js` (TSL) |
 | lights | `scene/lights.js`: one key light that follows the car | `ultra/night.js`: every floodlight and LED board |
@@ -220,8 +221,12 @@ several modules write on an object, such as `ui` in `state.js`.
 | `lights.js` | the classic lights: hemisphere, key light with shadows, fill |
 | `merge.js` | joins still meshes with the same material into one, which saves draw calls |
 | `ribbons.js` | `strip()` – ribbons swept along the centre line; `add()` adds a mesh to the scene |
+| `edges.js` | where the kerbs, run-off and walls are along the lap; no imports, so the Blender tools use it too |
 | `circuit.js` | asphalt, run-off, kerbs, barriers with LED boards, floodlight masts, start gantry, braking boards. Returns where the masts and walls stand |
 | `trackside.js` | grandstand with crowd and camera flashes, pit lane and garages, distant city |
+| `environment.js` | under construction, only with `?env=mockup`: the surroundings from Blender models instead of the masts, gantry, boards, stand and city of the two modules above, which stay when the file does not load. See [Surroundings](#surroundings-envmockup) |
+| `env-layout.js` | where every model of the surroundings stands, the rows of seats, the city; plain data and pure functions, no imports, read by the Blender tools too |
+| `shots.js` | the cameras of the chapters that look at the car on the track, used by `camera.js` and by the Blender check renders |
 | `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it. Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature, moving flaps, rain light |
 | `car.js` | the fallback car built in code from lofted sections (`loft`) and NACA-profile wings (`foil`). The comment at its top describes the interface both cars share |
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
@@ -240,6 +245,22 @@ several modules write on an object, such as `ui` in `state.js`.
 order in `world.js` decides which numbers each element gets, so changing it (or adding a new `rnd()` call in the
 middle) changes the textures and where objects are placed. Build new random elements at the end, or give them their
 own `makeRnd(…)`.
+
+### Surroundings (`?env=mockup`)
+
+`environment.js` loads one file per mode, `environment_lite.glb` or `environment.glb`, with one node per model, and places the copies from
+`env-layout.js`. So far the models are grey boxes at the right scale. What the wave 0 tests settled:
+
+- **Draw calls are the limit in both modes**, not triangles: at half the resolution the page is not faster. Single things are joined by
+  material, the city is two meshes, rows along the track come in long pieces. Merging leaves empty groups behind and three.js visits every
+  object in every frame, so `joined()` drops them and the matrices of still things are frozen.
+- **The crowd** (about 15,000 people): all the people of a stand module are baked into one mesh with their colours in the vertices, in
+  `PEOPLE.variants` variants. Two draws per piece of a stand, whatever the number of figures in `fans`.
+- **Near and far:** pieces of `STAND.group` modules switch between the detailed and the simple look `STAND.near` metres from the camera. Both
+  stay in place and only `visible` changes: moving copies would leave wrong motion behind them in ultra.
+- **The fence mesh** is a see-through picture whose smaller versions average to an even veil, so it does not flicker in the distance.
+- **Windows** are 4.8 m apart; smaller ones flicker in Straight. For the same reason their texture has no anisotropic filtering.
+- Ultra gets a simple copy of the large things for its reflections (`mirror`).
 
 ## Ultra mode (`src/js/ultra`)
 

@@ -16,6 +16,7 @@
     "test:autopilot": "node tests/autopilot.cjs",
     "test:sound": "node tests/sound.cjs",
     "test:gpu": "node tests/gpu.cjs",
+    "test:motion": "node tests/motion.cjs",
     "test:graphics": "node tests/graphics.cjs",
     "screenshots": "node tests/screenshots.cjs"
   },

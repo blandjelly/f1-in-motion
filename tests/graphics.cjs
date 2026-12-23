@@ -70,6 +70,18 @@ const ready = (p, mode) => p.waitForFunction(m => window.F1 && F1.ready3d && F1.
       const { page: p } = await open(browser(opened, q => q.route('**/pit_lane.glb', r => r.abort())), { folder, query: '?gfx=ultra' }), s = await site(p);
       check('without its file: the built-in pit lane, still in ultra', s.mode === 'ultra' && !s.site, s);
     },
+    async surroundings(opened) {   // the surroundings from Blender: only when asked for, and never a reason to fail
+      const env = p => p.evaluate(() => ({ mode: F1.gfx.mode, env: !!F1.stage.env, people: F1.stage.env ? F1.stage.env.people : 0, files: performance.getEntriesByType('resource').map(r => r.name.split('/').pop()).filter(n => /^environment/.test(n) && n.endsWith('.glb')).join() }));
+      for (const [mode, file] of [['classic', 'environment_lite.glb'], ['ultra', 'environment.glb']]) {
+        const { page: p, errors } = await open(browser(opened), { folder, query: `?env=mockup&gfx=${mode}` }), s = await env(p);
+        check(`${mode}: the surroundings from their own file`, s.mode === mode && s.env && s.people > 10000 && s.files === file && !errors.length, { ...s, errors });
+        await p.close();
+      }
+      const { page: p } = await open(browser(opened), { folder }), s = await env(p);
+      check('without ?env=mockup: the built-in ones, nothing downloaded', !s.env && !s.files, s); await p.close();
+      const { page: q } = await open(browser(opened, x => x.route('**/environment.glb', r => r.abort())), { folder, query: '?env=mockup&gfx=ultra' }), u = await env(q);
+      check('without their file: the built-in ones, still in ultra', u.mode === 'ultra' && !u.env, u);
+    },
     async stuckPitLane(opened) {   // a file that never arrives must not keep the page from starting
       const t = Date.now(), { page: p } = await open(browser(opened, q => q.route('**/pit_lane_lite.glb', () => {})), { folder }), took = (Date.now() - t) / 1000;
       const s = await p.evaluate(() => ({ mode: F1.gfx.mode, site: !!F1.stage.pit.site, car: !!F1.stage.car.setXray }));

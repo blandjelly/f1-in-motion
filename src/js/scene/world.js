@@ -4,9 +4,10 @@
      createStage()    { renderer, scene, camera, aniso, quality, targetPR, minFps }, or a promise of it. Below minFps the
                       watchdog in this file lowers the quality
      kit              materials with shaders of their own, see kit.js
-     createLights({ scene, TR, M, circuit, car, pit })
+     loadEnv()        promise of the models around the track (loadEnvironment() in environment.js), or of null for those built in code
+     createLights({ scene, TR, M, circuit, car, pit, env })
                       { update({ dt, focus, index, ... }) }: the lights and everything that depends on them. circuit is the
-                      result of buildCircuit(), pit of buildPit(); update() is called every frame before output.render(),
+                      result of buildCircuit(), pit of buildPit(), env of buildEnvironment() or null; update() is called every frame before output.render(),
                       its arguments are listed at the call
      loadCar(scene)   promise of the prepared car model, or of null for the car built in code
      loadLane()       promise of the pit lane's models (loadPitLane() in pit-lane.js), or of null for the one built in code
@@ -27,6 +28,7 @@ import { makeCar } from './car.js';
 import { makeModelCar } from './car-model.js';
 import { buildEffects } from './effects.js';
 import { buildPit } from './pit.js';
+import { buildEnvironment } from './environment.js';
 import { createCameraRig } from './camera.js';
 
 const F1 = window.F1;
@@ -39,7 +41,7 @@ function measureRefresh() {
   return () => { on = false; gaps.sort((a, b) => a - b); return gaps.length > 20 ? 1000 / Math.max(1, gaps[gaps.length >> 2]) : 50; };
 }
 
-export async function startScene({ createStage, kit, createLights, loadCar, loadLane, createOutput }) {
+export async function startScene({ createStage, kit, createLights, loadCar, loadLane, loadEnv, createOutput }) {
   const refresh = measureRefresh();
   const TR = F1.track, car = F1.car, view = F1.view;
   /* one seeded sequence for the whole scene: keep the build order below, or the look changes */
@@ -47,7 +49,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   try { await document.fonts.ready; } catch (e) { /* fonts optional */ }
 
   const { renderer, scene, camera, aniso, quality, targetPR, minFps } = await createStage();
-  const [asset, lane] = await Promise.all([loadCar(scene), loadLane()]);
+  const [asset, lane, around] = await Promise.all([loadCar(scene), loadLane(), loadEnv()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
   const T = makeTextures(aniso, rnd);
@@ -61,9 +63,10 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const mainCar = asset ? makeModelCar(asset, { xray: kit }) : makeCar(T, { xray: kit }); carRoot.add(mainCar.root);
   const fx = buildEffects(scene, carRoot, TR, T, rnd, mainCar.air, kit);
   const pit = buildPit(scene, TR, mainCar, F1, lane && { ...lane, ribbons, trackside, M });
+  const env = around && buildEnvironment(scene, TR, around, { circuit, trackside, ribbons, M, T, aniso, F1 });
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig;
-  const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit });
+  const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env });
   const output = createOutput(renderer, scene, camera);
 
   function resize() { const pr = targetPR(); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); output.resize(pr); camera.aspect = innerWidth / innerHeight; rig.fitEras(); }
@@ -123,6 +126,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     /* the lights serve the car; around the pit stop they widen to the whole box (inPit: 0..1). index is the centre-line point next to it */
     const inPit = F1.pit.on ? sstep(-34, -12, F1.pit.d) * (1 - sstep(8, 26, F1.pit.d)) : 0;
     lights.update({ dt, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights });
+    if (env) env.update(dt, camera, wEra);
     sky.position.copy(camera.position);
     output.render(dt);
   };
@@ -140,7 +144,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   /* loading does not count as a slow page, and a 50 Hz screen can never show more than 50 fps */
   watchAgain(4000); perf.min = Math.min(minFps, refresh() * 0.88);
   F1.render = render;
-  F1.stage = { renderer, scene, camera, car: mainCar, pit, rig, output, perf };   /* for the console and the tests */
+  F1.stage = { renderer, scene, camera, car: mainCar, pit, env, rig, output, perf };   /* for the console and the tests */
   F1.ready3d = true;
   document.body.classList.add('ready');
   if (F1.onReady) F1.onReady();

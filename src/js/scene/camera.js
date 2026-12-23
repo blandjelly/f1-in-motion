@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { V3, W3, clamp, lerp, sstep } from './util.js';
 import { CAMERA as PIT } from './pit-layout.js';
+import { SHIFT, SHOTS } from './shots.js';
 
 /* ---------- camera rig: one pose per chapter, blended while scrolling ---------- */
 export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
@@ -29,6 +30,7 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
   }
   const P = new V3(), Fw = new V3(), Lw = new V3(), Up = new V3(0, 1, 0);
   const rel = (o, f, l, u) => o.copy(P).addScaledVector(Fw, f).addScaledVector(Lw, l).addScaledVector(Up, u);
+  const still = (o, { p, t, fov }) => { rel(o.p, ...p); rel(o.t, ...t); o.fov = fov; };
   const heroSave = new V3();
   let heroOk = false;
   /* Pit stop, told by the car: the camera waits at the box and pans with the car coming down the lane, rises over the crew for
@@ -58,20 +60,20 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
     a.t.lerp(b.t, (D - A) / (B - A)); a.p.copy(a.t).addScaledVector(da, D);
   }
   function pose(k, o, t) {
-    o.sh = 0.17; o.sv = 0;
+    o.sh = SHIFT; o.sv = 0;
     switch (k) {
       case 0: {
-        const sw = Math.sin(t * 0.25) * 0.6;
+        const { p, t: aim, fov } = SHOTS.start, sw = Math.sin(t * 0.25) * 0.6;
         const short = innerHeight <= 720, m = short ? 1.14 : 1, shG = short ? 0.19 : 0.17;
-        if (car.mode === 'grid') { rel(o.p, 5.9 * m, (-3.7 + sw) * m, 1.1 * m); o.sh = shG; rel(o.t, 0.2, 0.25, 0.42); o.fov = 40; heroSave.copy(o.p); heroOk = true; }
-        else { const k2 = sstep(0.8, 3.8, car.t); rel(o.p, -7.4, 1.2, 2.0); if (heroOk) o.p.lerpVectors(heroSave, o.p, k2); rel(o.t, lerp(0.2, 5, k2), 0, lerp(0.42, 0.6, k2)); o.fov = lerp(40, 50, k2); o.sh = lerp(shG, 0.17, k2); }
+        if (car.mode === 'grid') { rel(o.p, p[0] * m, (p[1] + sw) * m, p[2] * m); o.sh = shG; rel(o.t, ...aim); o.fov = fov; heroSave.copy(o.p); heroOk = true; }
+        else { const k2 = sstep(0.8, 3.8, car.t); rel(o.p, -7.4, 1.2, 2.0); if (heroOk) o.p.lerpVectors(heroSave, o.p, k2); rel(o.t, lerp(aim[0], 5, k2), 0, lerp(aim[2], 0.6, k2)); o.fov = lerp(fov, 50, k2); o.sh = lerp(shG, 0.17, k2); }
         break;
       }
-      case 1: rel(o.p, 0.2, -8.8, 1.1); rel(o.t, 0.05, 0, 0.45); o.fov = 40; break;
-      case 2: rel(o.p, -5.6, 0, 1.18); rel(o.t, 8, 0, 0.8); o.fov = 62; break;
-      case 3: rel(o.p, 6.4, 2.6, 0.55); rel(o.t, -0.2, 0, 0.35); o.fov = 38; break;
-      case 4: rel(o.p, -8.2, 0, 5.4); rel(o.t, 5, 0, 0.2); o.fov = 50; o.sv = 0.1; break;
-      case 5: rel(o.p, 0.4, -6.4, 2.7); rel(o.t, -0.5, 0, 0.4); o.fov = 38; break;
+      case 1: still(o, SHOTS.launch); break;
+      case 2: still(o, SHOTS.straight); break;
+      case 3: still(o, SHOTS.braking); break;
+      case 4: still(o, SHOTS.corners); o.sv = 0.1; break;
+      case 5: still(o, SHOTS.power); break;
       case 6: pitShot(o); break;
       case 7: o.p.copy(ERA.p); o.t.copy(OVER.t); o.fov = 45; o.sh = ERA.sh; o.sv = ERA.sv; break;
       case 8: mainCar.body.updateMatrixWorld(); o.p.set(...mainCar.onboard.p); mainCar.body.localToWorld(o.p); o.t.set(...mainCar.onboard.t); mainCar.body.localToWorld(o.t); o.fov = 72; break;

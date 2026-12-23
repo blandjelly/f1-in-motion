@@ -1,10 +1,12 @@
 // Every chapter on the real graphics card: a screenshot into tests/out/ and the frame rate without vsync.
 // Next to it: draw calls and thousands of triangles per frame, all passes together.
-// Usage: node tests/gpu.cjs [WxH] [src] [ultra] [name=label] [only=2,5] [cpu=4]
+// Usage: node tests/gpu.cjs [WxH] [src] [ultra] [name=label] [only=2,5] [cpu=4] [env=mockup] [at=1700]
 //   src      test src/ instead of dist/ (no build needed)
 //   ultra    the ultra graphics mode instead of the classic one
 //   name     prefix of the pictures, to keep a "before" next to an "after"
 //   only     chapter numbers, from 0
+//   env      ?env= in the address: "mockup" for the surroundings under construction
+//   at       keep the car at this place of the lap (metres), so that two versions are measured on the same picture; a list like `only`
 //   cpu      a processor this many times slower, closer to a laptop's
 const path = require('path');
 const { launchGpu, open, sizes, OUT } = require('./_page.cjs');
@@ -23,7 +25,7 @@ function countDraws() {
 (async () => {
   const [[W, H]] = sizes([[1920, 1080]]);
   const b = await launchGpu();
-  const { page: p, errors } = await open(b, { width: W, height: H, folder: process.argv.includes('src') ? 'src' : 'dist', query: '?' + new URLSearchParams({ ...(ultra && { gfx: 'ultra' }) }), init: countDraws });
+  const { page: p, errors } = await open(b, { width: W, height: H, folder: process.argv.includes('src') ? 'src' : 'dist', query: '?' + new URLSearchParams({ ...(ultra && { gfx: 'ultra' }), ...(arg('env') && { env: arg('env') }) }), init: countDraws });
   console.log(await p.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'), e = c.getExtension('WEBGL_debug_renderer_info'); return c.getParameter(e.UNMASKED_RENDERER_WEBGL); }));
   const mode = await p.evaluate(() => F1.gfx.mode);
   console.log('mode:', mode);
@@ -39,6 +41,8 @@ function countDraws() {
       await p.evaluate(() => { F1.pit.hold = true; });
       await p.waitForFunction(() => F1.pit.on && F1.pit.stat > 1.3, null, { timeout: 30000 });
     }
+    const at = arg('at') && arg('at').split(',')[only.indexOf(i)];
+    await p.evaluate(at => { clearInterval(window.__at); if (at) window.__at = setInterval(() => { F1.car.mode = 'race'; F1.car.s = +at; }, 2); }, at);
     await p.waitForTimeout(1500);
     const { fps, calls, tris } = await p.evaluate(() => new Promise(r => { const n = __draws; let c = 0; n.calls = n.tris = 0; const t = performance.now(), f = () => { c++; const d = performance.now() - t; if (d > 1000) r({ fps: c * 1000 / d, calls: n.calls / c, tris: n.tris / c }); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
     const file = path.join(OUT, `${arg('name') || (ultra ? 'ultra' : 'gpu')}-${i}-${ids[i]}.jpg`);

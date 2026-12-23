@@ -22,12 +22,12 @@ export async function loadPitLane({ lane, crew: figures, signal, progress }) {
 }
 
 const matrixOf = s => new THREE.Matrix4().makeRotationY(s.yaw || 0).setPosition(s.x || 0, s.y || 0, s.z || 0);
-/* the meshes of a model as InstancedMesh, `count` copies; move(k, matrix) places a copy. material(name) may replace the model's own */
+/* the meshes of a model as InstancedMesh, `count` copies; move(k, matrix) places a copy. material(name, own) may replace the model's own */
 export function copies(model, count, material) {
   const parts = [], m = new THREE.Matrix4(), group = new THREE.Group();
   model.traverse(o => {
     if (!o.isMesh) return;
-    const i = new THREE.InstancedMesh(o.geometry, material ? material(o.material.name) : o.material, count);
+    const i = new THREE.InstancedMesh(o.geometry, material ? material(o.material.name, o.material) : o.material, count);
     i.castShadow = i.receiveShadow = true; group.add(i); parts.push({ i, own: o.matrixWorld });
   });
   return {
