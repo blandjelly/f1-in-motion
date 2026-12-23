@@ -6,6 +6,9 @@ export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), lerp = (a, b, t) 
 export const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /* track coordinates (x, y in metres, h height) to Three.js world space: y up, track y becomes -z */
 export const W3 = (x, y, h = 0) => new V3(x, h, -y);
+/* for signs and screens that lie just in front of a board: from far away the depth buffer cannot tell the two apart and they flicker, so
+   the material is drawn a few of its steps closer to the camera */
+export const onTop = m => { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -4; return m; };
 /* seeded random numbers, so textures, crowd, city and streaks look the same on every load.
    The scene modules share one sequence: building them in a different order changes the look. */
 export function makeRnd(seed) {

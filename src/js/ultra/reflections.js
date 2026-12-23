@@ -6,6 +6,7 @@ import * as THREE from 'three/webgpu';
 import { cos, texture, uniform, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kit } from './kit.js';
+import { onTop } from '../scene/util.js';
 
 const SIZE = 256;
 
@@ -43,7 +44,8 @@ export function createReflections(renderer) {
         parts.get(look).push(g);
       });
       /* what comes from Blender: its colours and what glows, without lamps. `models` are simple copies made for this. What is unlit already stays as it is */
-      const simple = new Map(), simpler = m => { if (m.isMeshBasicMaterial) return m; if (!simple.has(m)) simple.set(m, plain((m.map ? texture(m.map).rgb : uniform(m.color)).mul(0.22).add(m.emissiveMap ? texture(m.emissiveMap).rgb.mul(m.emissiveIntensity) : 0))); return simple.get(m); };
+      const still = (m, s) => (m.polygonOffset ? onTop(s) : s);   /* signs stay in front of their boards here too */
+      const simple = new Map(), simpler = m => { if (m.isMeshBasicMaterial) return m; if (!simple.has(m)) simple.set(m, still(m, plain((m.map ? texture(m.map).rgb : uniform(m.color)).mul(0.22).add(m.emissiveMap ? texture(m.emissiveMap).rgb.mul(m.emissiveIntensity) : 0)))); return simple.get(m); };
       for (const group of models) {
         group.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = simpler(o.material); } });
         scene.add(group);

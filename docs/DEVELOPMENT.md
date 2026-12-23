@@ -44,6 +44,7 @@ browsers offer WebGPU only there. `index.html` also opens with a double click, b
 | `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
 | `npm run pit:pack` | puts the pit lane models and those of the surroundings on the page (see [Pit lane models](#pit-lane-models)); `-- --env` only the surroundings |
 | `npm run test:motion -- 2 ultra` | looks for flicker in a chapter, frame by frame (~15 s) |
+| `npm run test:depth -- src env=mockup` | finds signs and boards that lie too close together and flicker from far away (~20 s) |
 
 An internet connection is needed: Three.js (0.170 for classic, 0.188 for ultra) loads from `cdn.jsdelivr.net` (through the
 import map that `js/gfx.js` inserts),
