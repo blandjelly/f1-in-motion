@@ -17,21 +17,23 @@ const open = () => underCar.reduce((o, c) => {
 
 export function surfaces(M, T) {
   /* ground(): colour, and roughness between the polished and the coarse streaks, which run along the track. `size` is the
-     width of the ribbon and the length of one texture repeat, in metres */
+     width of the ribbon and the length of one texture repeat, in metres. The streaks are about a hundred metres long: a short
+     polished patch catches the lamps and is gone within a frame or two at racing speed, which the eye sees as flicker. For the
+     same reason `polished` and `coarse` stay close to each other */
   const ground = (color, size, polished, coarse) => {
     const m = new THREE.MeshStandardNodeMaterial(), lit = open(), at = uv().mul(size);
-    const streaks = mx_noise_float(at.mul(vec2(0.9, 0.05))).mul(0.6).add(mx_noise_float(positionWorld.xz.mul(1.3)).mul(0.4)), k = smoothstep(-0.45, 0.45, streaks);
+    const k = smoothstep(-0.45, 0.45, mx_noise_float(at.mul(vec2(0.9, 0.01))).mul(0.6));
     m.colorNode = vec4(color.mul(mix(0.82, 1.12, k)).mul(lit), 1);   /* rubber makes the polished streaks darker */
     m.aoNode = lit;
     m.roughnessNode = mix(polished, coarse, k);
     return m;
   };
   const plain = hex => uniform(new THREE.Color(hex));
-  M.asphalt = ground(texture(T.asphaltT).rgb.mul(1.4).add(0.008), vec2(14, 16), 0.3, 0.62);
-  M.runoff = ground(plain(0x3a3d43), vec2(13, 30), 0.55, 0.8);
-  M.kerb = ground(texture(T.kerbT).rgb.mul(0.7), vec2(1.6, 4), 0.35, 0.55); M.kerb.userData.map = T.kerbT;
-  M.pitlane = ground(plain(0x4a4e56), vec2(9, 16), 0.32, 0.55);
-  M.white = ground(plain(0xa8a8a4), vec2(1, 4), 0.4, 0.6);
+  M.asphalt = ground(texture(T.asphaltT).rgb.mul(1.4).add(0.008), vec2(14, 16), 0.44, 0.62);
+  M.runoff = ground(plain(0x3a3d43), vec2(13, 30), 0.66, 0.8);
+  M.kerb = ground(texture(T.kerbT).rgb.mul(0.7), vec2(1.6, 4), 0.44, 0.55); M.kerb.userData.map = T.kerbT;
+  M.pitlane = ground(plain(0x4a4e56), vec2(9, 16), 0.42, 0.55);
+  M.white = ground(plain(0xa8a8a4), vec2(1, 4), 0.49, 0.6);
 
   /* the boards' picture runs along the wall: one repeat of the texture is 24 m, four panels */
   M.led = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });

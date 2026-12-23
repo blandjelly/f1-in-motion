@@ -231,6 +231,9 @@ past without a jump. Everything that depends on brightness (`MAST_LIGHT`, `PIT`,
 moving object needs to be on layer 0 or to have both. An object that moves in its shader (not by its matrix) has no
 correct motion in the pre-pass, so it smears: use an `InstancedMesh`.
 
+**Ground.** The shine of the ground may change only slowly along the track (`ground()` in `surfaces.js`). A patch a few metres
+long with low roughness catches the lamps and passes the onboard camera in a frame or two, which looks like flicker.
+
 **Speed.** Most of a frame goes to the processor, about 20 µs for each draw call, so joining meshes helps more than simpler
 shaders. When the page is slow, `degrade()` first saves on the reflections and then on the motion blur, without building new shaders; after
 that `perfWatch()` lowers the resolution.
