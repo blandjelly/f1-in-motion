@@ -3,20 +3,21 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadCrew } from './crew.js';
 import { mergeByMaterial } from './merge.js';
+import { download } from './util.js';
 import { BUILDING, FIRST, MODULE, SLOTS, ZONES } from './pit-layout.js';
 
 /* ---------- the pit lane from Blender models ----------
-   Under construction: only with ?pit=mockup in the address, everyone else gets the pit lane built in code (pit.js and
-   trackside.js), which also stays as the fallback when a file does not load.
-   pit_lane.glb has one node per model, named as in SLOTS of pit-layout.js; the code decides where the copies stand. The models'
+   When a file does not load, or the page runs from file://, the pit lane built in code (pit.js and trackside.js) stays.
+   Two sets of files with the same names inside: pit_lane.glb and pit_crew.glb for ultra, the ..._lite.glb ones for classic.
+   The pit lane has one node per model, named as in SLOTS of pit-layout.js; the code decides where the copies stand. The models'
    materials: M_Pit_Palette holds all plain colours in a tiny texture, so most of the pit lane is one draw call. */
-export async function loadPitLane() {
-  if (window.F1.gfx.pit !== 'mockup') return null;
+/* lane, crew: addresses of the files; signal: how bright the light over the box is; progress(event) hears of the downloads */
+export async function loadPitLane({ lane, crew: figures, signal, progress }) {
   try {
-    const [gltf, crew] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('assets/pit_lane.glb'), loadCrew('assets/pit_crew.glb')]);
+    const [gltf, crew] = await Promise.all([download(p => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(lane, p), { progress }), download(p => loadCrew(figures, p), { progress })]);
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse(o => { if (o.isMesh) for (const t of [o.material.map, o.material.normalMap, o.material.roughnessMap]) if (t && !/palette/.test(t.name)) t.anisotropy = 8; });
-    return { models: new Map(gltf.scene.children.map(n => [n.name, n])), crew };
+    return { models: new Map(gltf.scene.children.map(n => [n.name, n])), crew, signal };
   } catch (e) { console.warn('Pit lane models not loaded, using the built-in one:', e.message); return null; }
 }
 
@@ -67,6 +68,7 @@ export function buildPitLane(scene, root, lane, { strip, add }, trackside, M) {
   const mirror = place(models.get('garage_far'), all).group; mirror.applyMatrix4(root.matrixWorld);
   /* the signal over the box: red while the car is worked on, green to go */
   let signal = null; still.traverse(o => { if (o.isMesh && o.material.name === 'M_Pit_Light_Red') signal = o.material; });
+  if (signal) signal.emissiveIntensity = lane.signal;
   const RED = new THREE.Color(1, 0.02, 0.01), GREEN = new THREE.Color(0.02, 1, 0.12);
   return { mirror, modules: all, setSignal: go => signal && signal.emissive.copy(go ? GREEN : RED) };
 }

@@ -21,7 +21,6 @@
   const gfx = {
     mode: known(url.searchParams.get('gfx')) || known(get('localStorage', KEY)) || 'classic',
     supported: !!navigator.gpu && location.protocol !== 'file:',   /* file:// cannot load the model and the ultra script */
-    pit: url.searchParams.get('pit'),                                 /* ?pit=mockup: the pit lane under construction, see scene/pit-lane.js */
     note: get('sessionStorage', NOTE) || '',                          /* a message for the visitor, shown by ui/graphics.js */
     /* stores the choice and reloads the page in that mode */
     choose(mode, note = '') {

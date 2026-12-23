@@ -18,9 +18,9 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - `npm run test:gpu`: screenshots and fps of every chapter on the real graphics card (~30 s), from `dist/` or, with `-- src`, from `src/`
 - `npm run test:gpu -- ultra`: the same in the ultra graphics mode; `npm run test:graphics`: the mode switch and its fallbacks
 - `npm run test:sound`: the car sound (`-- 3d`, `-- ultra`, `-- file` for the other ways to run the page)
-- `npm run build`: `dist/index.html` (CSS and classic JS inside) + `dist/ultra.js` + `dist/assets/` (the car models)
+- `npm run build`: `dist/index.html` (CSS and classic JS inside) + `dist/ultra.js` + `dist/assets/` (the models)
 - `npm run car:lite`: rebuilds `src/assets/f1_car_lite.glb` from `f1_car.glb`
-- `npm run pit:pack`: puts the pit lane models from `../track model/` into `src/assets/`; `?pit=mockup` in the address (`pit=mockup` for `test:gpu`) shows them
+- `npm run pit:pack`: puts the pit lane models from `../track model/` into `src/assets/`: the full ones for ultra, the light ones (`..._lite.glb`) for classic
 
 ## Rules
 
@@ -36,7 +36,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - Both cars (`scene/car-model.js` from the GLB, `scene/car.js` as the fallback) share one interface, described at the top of `car.js`: change them together.
 - There is one car: in Pit stop `sim/physics.js` drives it through the pit lane once per visit (`F1.pit`), and the scene only follows. Take its place from `F1.where()`, not from `F1.track.at(car.s)`.
 - Ultra draws the cars as `REAL` and as `STAND_IN` layers (`ultra/stand-ins.js`): a new moving part must be in `MOVERS` in `ultra/night.js`, or its shadow stays still.
-- The new pit lane (`scene/pit-lane.js`, `crew.js`) shows only with `?pit=mockup` until it is finished; without it, or when a file fails, `pit.js` and `trackside.js` build the old one. Keep both working. Positions live only in `scene/pit-layout.js`, which Blender reads too: plain data, no imports.
+- The pit lane comes from models (`scene/pit-lane.js`, `crew.js`, `hoses.js`); when a file fails, `pit.js` and `trackside.js` build a simpler one in code. Keep both working. Every model has a full and a light version with the same nodes, places and clips: change them together. Positions live only in `scene/pit-layout.js`, which Blender reads too: plain data, no imports.
 - The crew's clips fit the times in `scene/pit.js` and the places in `CREW` exactly: change them only together with `../track model/lib/crew.py`.
 - Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`. Skinned meshes are fine; they stay on layer 0.
 - The build order in `scene/world.js` fixes the seeded `rnd()` sequence: add new random elements at the end.
@@ -61,5 +61,5 @@ The commit author is set locally to the GitHub noreply address.
 1. Done: the car from the Blender model (light version) in the classic mode.
 2. Done: the ultra graphics mode on WebGPU with the full car model.
 3. Done: night lighting and post-processing for ultra (floodlights as real lights, reflections, temporal antialiasing, motion blur).
-4. In progress: the pit lane from Blender models. All models and the crew's animations are in; left: a lighter crew for classic, tuning, and making it the default.
+4. Done: the pit lane from Blender models with an animated crew, and light versions of all of it for classic.
 5. Later: better materials and objects around the circuit, publishing.

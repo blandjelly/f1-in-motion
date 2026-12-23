@@ -64,7 +64,8 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 ```
 ├─ src/                       page source (edit this)
 │  ├─ index.html              all the HTML: top bar, 10 chapters, HUD; links to the CSS and the two scripts
-│  ├─ assets/                 f1_car.glb (full car model, ultra), f1_car_lite.glb (light one, classic), pit_lane.glb, pit_crew.glb
+│  ├─ assets/                 f1_car.glb (full car model, ultra), f1_car_lite.glb (light one, classic);
+│  │                          pit_lane.glb, pit_crew.glb and their _lite versions in the same way
 │  ├─ css/                    styles, in cascade order
 │  │  ├─ base.css             colour variables (:root), scale --s, backdrop, stage
 │  │  ├─ topbar.css           top bar, chapter menu, buttons (.ghost, .go)
@@ -85,7 +86,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 ├─ tools/
 │  ├─ build.mjs               src/ → dist/index.html, dist/ultra.js, dist/assets/
 │  ├─ car-lite.mjs            f1_car.glb → f1_car_lite.glb
-│  ├─ pit-pack.mjs            pit lane models from Blender → pit_lane.glb, pit_crew.glb
+│  ├─ pit-pack.mjs            pit lane models from Blender → pit_lane.glb, pit_crew.glb and the _lite ones
 │  └─ serve.mjs               small static file server with no dependencies
 ├─ tests/                     Playwright tests (serve and open dist/)
 ├─ docs/                      technical documentation
@@ -140,19 +141,24 @@ slightly off the paint so that they do not flicker, and shrinks the textures. Th
 
 ## Pit lane models
 
-Under construction. `?pit=mockup` in the address shows the new pit lane; everyone else sees the old one, built in code. The models
-come from Blender scripts outside this repository (`../track model/`): one GLB file per model there, joined into
-`src/assets/pit_lane.glb` by
+The models come from Blender scripts outside this repository (`../track model/`): one GLB file per model there, each with a light
+version for the classic mode. When a file does not load, the page builds a simpler pit lane in code (`pit.js`, `trackside.js`). To
+put new exports on the page, run
 
 ```powershell
 npm run pit:pack
 ```
 
-Each model is a node of that file, named as in `SLOTS` in `src/js/scene/pit-layout.js`. All plain colours share the material
+| | Ultra | Classic |
+|---|---|---|
+| garages, gantry, tyres, tools, helmet | `pit_lane.glb` | `pit_lane_lite.glb`: the light versions, textures up to 512 pixels (the signs keep theirs) |
+| the mechanic with the clips | `pit_crew.glb`, 10,786 triangles | `pit_crew_lite.glb`, made by `../track model/lib/crew_lite.py` |
+
+Both sets have the same node names, places and clips, so the same code uses them. Each model is a node, named as in `SLOTS` in `src/js/scene/pit-layout.js`. All plain colours share the material
 `M_Pit_Palette`, a texture of a few pixels that must not be resized or blurred; shading in corners is in the vertex colours. The
 same command adds `car_wheel`, the wheel the mechanics carry, taken from `f1_car_lite.glb`: run it again after `npm run car:lite`.
 
-It also packs the mechanic, `pit_crew.glb`: a Mixamo skeleton with three clips per role, for example `Crew_Gun_Wait` (loop),
+The mechanic has a Mixamo skeleton with three clips per role, for example `Crew_Gun_Wait` (loop),
 `Crew_Gun_Change` (once, from 1.5 s before the car stands to 3.5 s after) and `Crew_Gun_After` (loop). The bone `Prop` is the place
 of the wheel or wheel gun in the hands. The clips are made for the times and distances at the top of `src/js/scene/pit.js` and for
 `CREW` in `pit-layout.js`: change them together with `../track model/lib/crew.py`, or hands and feet will slide.

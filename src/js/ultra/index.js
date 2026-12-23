@@ -2,6 +2,7 @@
    js/scene/index.js. If anything fails here, F1.no3d() stores the classic mode and reloads the page. */
 import { startScene } from '../scene/world.js';
 import { loadCarModel } from '../scene/car-model.js';
+import { loadPitLane } from '../scene/pit-lane.js';
 import { createStage } from './stage.js';
 import { kit } from './kit.js';
 import { createNight } from './night.js';
@@ -11,8 +12,16 @@ const F1 = window.F1;
 
 function loadCar(scene) {
   const tune = m => { m.envMap = scene.environment; m.envMapIntensity = 1; };
-  /* every report counts as progress for the 20 s limit in main.js; some servers do not send the total size */
-  return loadCarModel('assets/f1_car.glb', tune, e => F1.loading('Loading ultra graphics… ' + (e.total ? Math.floor(e.loaded / e.total * 100) + '%' : (e.loaded / 1e6).toFixed(1) + ' MB')));
+  return loadCarModel('assets/f1_car.glb', tune, progress);
+}
+const loadLane = () => loadPitLane({ lane: 'assets/pit_lane.glb', crew: 'assets/pit_crew.glb', signal: 6, progress });
+
+/* all files together. Every report restarts the 20 s limit in main.js; some servers do not send the total size */
+const files = new Map();
+function progress(e) {
+  files.set(e.target, e);
+  const sum = k => [...files.values()].reduce((s, f) => s + f[k], 0), known = [...files.values()].every(f => f.total);
+  F1.loading('Loading ultra graphics… ' + (known ? Math.floor(sum('loaded') / sum('total') * 100) + '%' : (sum('loaded') / 1e6).toFixed(1) + ' MB'));
 }
 
 /* the parts of this mode that need each other: the reflections serve the lights and the picture, the lights the picture */
@@ -22,5 +31,6 @@ startScene({
   kit,
   createLights: ctx => (night = createNight(ctx, stage.reflections)),
   loadCar,
+  loadLane,
   createOutput: (renderer, scene, camera) => createOutput(renderer, scene, camera, night, stage.reflections)
 }).catch(err => { console.error(err); F1.no3d(); });

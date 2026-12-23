@@ -16,14 +16,14 @@ const LEAD = 1.5, CHANGE = 5;                                        /* _Change 
 const side = p => (Math.sign(p.x * p.z) * (p.role === 'on' ? -1 : 1) > 0 ? 'L' : 'R');
 const clipName = p => ({ gun: 'Crew_Gun', hold: 'Crew_Hold', jack: p.x > 0 ? 'Crew_JackF' : 'Crew_JackR' })[p.role] || `Crew_${p.role === 'off' ? 'Off' : 'On'}_${side(p)}`;
 
-export async function loadCrew(url) {
-  const { scene: model, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+export async function loadCrew(url, onProgress) {
+  const { scene: model, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url, onProgress);
   model.traverse(o => {
     if (!o.isSkinnedMesh) return;
     o.castShadow = o.receiveShadow = true;
     const m = o.material;
     for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 8;
-    m.normalScale.set(1, -1);
+    if (m.normalMap) m.normalScale.set(1, -1);
   });
   return { model, clips: new Map(animations.map(c => [c.name, c])) };
 }

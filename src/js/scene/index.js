@@ -6,6 +6,10 @@ import { kit } from './kit.js';
 import { createLights } from './lights.js';
 import { createOutput } from './post.js';
 import { loadCarModel } from './car-model.js';
+import { loadPitLane } from './pit-lane.js';
+import { download } from './util.js';
+
+const progress = () => window.F1.loading('Loading the 3D models…');   /* restarts the page's 20 s limit */
 
 /* the light GLB car; without it (file://, blocked or stalled download) the car built in code takes its place */
 function loadCar(scene) {
@@ -14,8 +18,10 @@ function loadCar(scene) {
     if (/Carbon/.test(m.name)) { m.metalness *= 0.3; m.specularIntensity = 0.6; m.clearcoat *= 0.5; }   /* or flat wings flash white under the key light */
     if (m.clearcoat) m.clearcoatRoughness = Math.max(m.clearcoatRoughness, 0.2);   /* a perfect mirror turns the key light into single burnt-out pixels */
   };
-  const tooSlow = new Promise((_, no) => setTimeout(() => no(new Error('no answer in 10 s')), 10000));   /* before the page's own 20 s limit for 3D */
-  return Promise.race([loadCarModel('assets/f1_car_lite.glb', tune), tooSlow]).catch(e => { console.warn('Car model not loaded, using the built-in one:', e.message); return null; });
+  return download(p => loadCarModel('assets/f1_car_lite.glb', tune, p), { progress }).catch(e => { console.warn('Car model not loaded, using the built-in one:', e.message); return null; });
 }
 
-startScene({ createStage, kit, createLights, loadCar, createOutput }).catch(err => { console.error(err); window.F1.no3d(); });
+/* the light pit lane. The tone mapping turns a brighter red into cream */
+const loadLane = () => loadPitLane({ lane: 'assets/pit_lane_lite.glb', crew: 'assets/pit_crew_lite.glb', signal: 0.85, progress });
+
+startScene({ createStage, kit, createLights, loadCar, loadLane, createOutput }).catch(err => { console.error(err); window.F1.no3d(); });

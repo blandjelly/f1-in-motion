@@ -1,11 +1,11 @@
 // Every chapter on the real graphics card: a screenshot into tests/out/ and the frame rate without vsync.
 // Next to it: draw calls and thousands of triangles per frame, all passes together.
-// Usage: node tests/gpu.cjs [WxH] [src] [ultra] [name=label] [only=2,5] [pit=mockup]
+// Usage: node tests/gpu.cjs [WxH] [src] [ultra] [name=label] [only=2,5] [cpu=4]
 //   src      test src/ instead of dist/ (no build needed)
 //   ultra    the ultra graphics mode instead of the classic one
 //   name     prefix of the pictures, to keep a "before" next to an "after"
 //   only     chapter numbers, from 0
-//   pit      ?pit= in the address: "mockup" for the pit lane under construction
+//   cpu      a processor this many times slower, closer to a laptop's
 const path = require('path');
 const { launchGpu, open, sizes, OUT } = require('./_page.cjs');
 const ultra = process.argv.includes('ultra');
@@ -23,13 +23,14 @@ function countDraws() {
 (async () => {
   const [[W, H]] = sizes([[1920, 1080]]);
   const b = await launchGpu();
-  const { page: p, errors } = await open(b, { width: W, height: H, folder: process.argv.includes('src') ? 'src' : 'dist', query: '?' + new URLSearchParams({ ...(ultra && { gfx: 'ultra' }), ...(arg('pit') && { pit: arg('pit') }) }), init: countDraws });
+  const { page: p, errors } = await open(b, { width: W, height: H, folder: process.argv.includes('src') ? 'src' : 'dist', query: '?' + new URLSearchParams({ ...(ultra && { gfx: 'ultra' }) }), init: countDraws });
   console.log(await p.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'), e = c.getExtension('WEBGL_debug_renderer_info'); return c.getParameter(e.UNMASKED_RENDERER_WEBGL); }));
   const mode = await p.evaluate(() => F1.gfx.mode);
   console.log('mode:', mode);
   if (ultra && mode !== 'ultra') errors.push('ultra did not start');
   await p.addStyleTag({ content: 'html{scroll-behavior:auto!important}' });
   const ids = await p.evaluate(() => [...document.querySelectorAll('main .ch')].map(s => s.id));
+  if (arg('cpu')) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +arg('cpu') });
   const only = arg('only') ? arg('only').split(',').map(Number) : ids.map((_, i) => i);
   for (const i of only) {
     await p.evaluate(i => { const s = document.querySelectorAll('main .ch'); s[i].scrollIntoView({ block: i === s.length - 1 ? 'start' : 'center' }); F1.view.ps = i; }, i);

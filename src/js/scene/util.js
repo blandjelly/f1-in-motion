@@ -13,3 +13,10 @@ export function makeRnd(seed) {
 }
 /* bounding box [minX, minY, maxX, maxY] of a list of [x, y] points */
 export const bbox = P => P.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+/* a download that may be slow but not stuck: load(progress) starts it and returns its promise, which fails after `stall`
+   milliseconds without new data, or after `most` in all */
+export const download = (load, { progress = () => {}, stall = 10000, most = 45000 } = {}) => new Promise((ok, no) => {
+  const fail = () => no(new Error('no answer in time')), all = setTimeout(fail, most); let wait = setTimeout(fail, stall);
+  const end = f => v => { clearTimeout(all); clearTimeout(wait); f(v); };
+  load(e => { clearTimeout(wait); wait = setTimeout(fail, stall); progress(e); }).then(end(ok), end(no));
+});
