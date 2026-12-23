@@ -59,5 +59,5 @@ The commit author is set locally to the GitHub noreply address.
 1. Done: the car from the Blender model (light version) in the classic mode.
 2. Done: the ultra graphics mode on WebGPU with the full car model.
 3. Done: night lighting and post-processing for ultra (floodlights as real lights, reflections, temporal antialiasing, motion blur).
-4. In progress: the pit lane from Blender models. Grey boxes and the crew's skeleton are in; next are the real models, then the animations.
+4. In progress: the pit lane from Blender models. The garages, wheels, trolleys, wheel guns, jacks and helmets are real models; the garage equipment, gantry and pit wall are still grey boxes, and the crew stands in fixed poses.
 5. Later: better materials and objects around the circuit, publishing.
