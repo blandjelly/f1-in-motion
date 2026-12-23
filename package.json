@@ -12,6 +12,7 @@
     "test:interactions": "node tests/interactions.cjs",
     "test:model": "node tests/model.cjs",
     "test:autopilot": "node tests/autopilot.cjs",
+    "test:sound": "node tests/sound.cjs",
     "test:gpu": "node tests/gpu.cjs",
     "test:graphics": "node tests/graphics.cjs",
     "screenshots": "node tests/screenshots.cjs"

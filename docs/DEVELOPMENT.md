@@ -38,6 +38,7 @@ browsers offer WebGPU only there. `index.html` also opens with a double click, b
 | `npm test` | builds and runs the `layout`, `interactions` and `model` tests in parallel (about 1 min) |
 | `npm run test:gpu` | screenshots and frame rate of every chapter on the real graphics card (~30 s); `-- ultra` for the ultra mode |
 | `npm run test:graphics` | the graphics mode switch and its fallbacks (~30 s) |
+| `npm run test:sound` | the car sound (~30 s) |
 | `npm run test:autopilot` | a full real-time autopilot run (~2.5 min) |
 | `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
 | `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
@@ -76,6 +77,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 │     ├─ core.js              window.F1, $, $$, clamp, lerp, reduce
 │     ├─ state.js             shared flags (ui.lapsDirty)
 │     ├─ sim/                 model: circuit, physics, event prediction
+│     ├─ audio/               car sound: synthesizer, drivetrain, link to the camera
 │     ├─ ui/                  HUD, scrolling, autopilot, lights, game, sound, chart, eras
 │     ├─ scene/               3D scene shared by both modes (world.js) and the classic entry (index.js)
 │     └─ ultra/               what the ultra mode does differently (entry: index.js)
@@ -105,6 +107,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 | change the night light in ultra | the values at the top of `src/js/ultra/night.js`; exposure in `src/js/ultra/stage.js`; colours in `src/js/ultra/post.js` |
 | change how the ground shines in ultra | `src/js/ultra/surfaces.js` |
 | change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |
+| change the car's sound | voices and levels at the top of `src/js/audio/f1-audio.js`; the synthesis in `src/js/audio/engine.worklet.js` |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |
 | add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |
 | add a chapter | a new `<section>` in `src/index.html` + a `case` in `pose()` (+ `data-event` if needed) |

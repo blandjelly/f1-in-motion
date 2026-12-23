@@ -1,37 +1,49 @@
-import { $ } from '../core.js';
+import { F1, $, clamp } from '../core.js';
+import { at } from '../sim/track.js';
 import { car } from '../sim/physics.js';
+import { F1Audio } from '../audio/f1-audio.js';
 import { toast } from './autopilot.js';
 
-/* ---------- engine sound (synthesised, off by default) ---------- */
-const snd = { ctx: null, on: false };
+/* ---------- car sound (synthesised, off by default) ----------
+   This file is the button and the link to the page; the sound itself is in js/audio/. */
+const tag = $('script[type="audio/worklet"]');
+/* the build puts the synthesizer inline, so it needs an address: a page opened from disk may load it only from data: */
+const address = code => (location.protocol === 'file:' ? 'data:text/javascript;charset=utf-8,' + encodeURIComponent(code) : URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+const audio = F1.sound = new F1Audio({ worklet: tag.src || address(tag.textContent) });
 const sndBtn = $('#snd');
-function sndInit() {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  const master = ctx.createGain(); master.gain.value = 0;
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3;
-  const mk = (type, gain) => { const o = ctx.createOscillator(); o.type = type; const g = ctx.createGain(); g.gain.value = gain; o.connect(g).connect(lp); o.start(); return o; };
-  snd.o1 = mk('sawtooth', 0.5); snd.o2 = mk('square', 0.22); snd.o3 = mk('sawtooth', 0.18);
-  lp.connect(master).connect(ctx.destination);
-  Object.assign(snd, { ctx, master, lp });
-}
+let busy = false;
 sndBtn.addEventListener('click', async () => {
-  try {
-    if (!snd.ctx) sndInit();
-    snd.on = !snd.on;
-    if (snd.on) await snd.ctx.resume();
-    else setTimeout(() => { if (!snd.on && snd.ctx.state === 'running') snd.ctx.suspend(); }, 500);
-  } catch (e) { snd.on = false; toast('Sound is not available in this browser'); }
-  sndBtn.setAttribute('aria-pressed', snd.on ? 'true' : 'false');
-  sndBtn.textContent = snd.on ? 'Sound on' : 'Sound off';
+  if (busy) return;
+  busy = true;
+  try { if (audio.on) await audio.stop(); else { placed = false; await audio.start(); } }
+  catch (e) { console.warn('Sound not started:', e); toast('Sound is not available in this browser'); }
+  busy = false;
+  sndBtn.setAttribute('aria-pressed', audio.on ? 'true' : 'false');
+  sndBtn.textContent = audio.on ? 'Sound on' : 'Sound off';
 });
-function sndStep() {
-  if (!snd.ctx || snd.ctx.state !== 'running') return;
-  const t = snd.ctx.currentTime, f = car.rpm / 20;
-  snd.o1.frequency.setTargetAtTime(f, t, 0.03);
-  snd.o2.frequency.setTargetAtTime(f / 2, t, 0.03);
-  snd.o3.frequency.setTargetAtTime(f * 1.5 + 3, t, 0.03);
-  snd.lp.frequency.setTargetAtTime(500 + car.thr * 2600 + car.rpm * 0.1, t, 0.05);
-  snd.master.gain.setTargetAtTime(snd.on ? 0.035 + car.thr * 0.05 : 0, t, 0.08);
+
+/* The camera travels with the car, except in Pit stop (chapter 6), where the car races past it. In Eras it hangs over the
+   whole circuit: that counts as travelling too, or the sound would come seconds late. */
+const RIDE = k => (k === 6 && F1.stage ? 0 : 1);
+const EXHAUST = { back: 1.8, up: 0.4 };   /* where the sound comes from, in metres from the middle of the car */
+const pos = { x: 0, y: EXHAUST.up, z: 0 }, fwd = { x: 1, y: 0, z: 0 };
+/* without 3D: a listener just behind the car */
+const chase = { matrixWorld: { elements: new Array(16).fill(0) }, updateMatrixWorld() {
+  const e = this.matrixWorld.elements;
+  e[0] = -fwd.z; e[2] = fwd.x; e[5] = 1; e[8] = -fwd.x; e[10] = -fwd.z;
+  e[12] = pos.x - fwd.x * 4; e[13] = 1.2; e[14] = pos.z - fwd.z * 4; e[15] = 1;
+} };
+let placed = false;
+/* every frame, after the scene has placed its camera */
+function sndStep(dt) {
+  if (!audio.on) return;
+  const tr = at(car.s), x = tr.x - tr.tx * EXHAUST.back, z = -tr.y + tr.ty * EXHAUST.back;
+  /* a chapter cut or a restart moves the car at once: that is no Doppler effect */
+  if (!placed || Math.hypot(x - pos.x, z - pos.z) > car.v * dt + 10) audio.reset(car);
+  placed = true;
+  pos.x = x; pos.z = z; fwd.x = tr.tx; fwd.z = -tr.ty;
+  const { ps, n } = F1.view, p = clamp(ps, 0, n - 1), i = Math.floor(p), k = clamp((p - i - 0.15) / 0.7, 0, 1), f = k * k * (3 - 2 * k);   /* as the camera does */
+  audio.update(dt, { position: pos, forward: fwd, car, camera: F1.stage ? F1.stage.camera : chase, ride: RIDE(i) + (RIDE(i + 1) - RIDE(i)) * f });
 }
 
 export { sndStep };

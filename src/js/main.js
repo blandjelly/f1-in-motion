@@ -37,8 +37,8 @@ function frame(now) {
   updateView(dt, now);
   apStep(now);
   hud(now);
-  sndStep();
   if (F1.render) { try { F1.render(dt, now / 1000); } catch (e) { console.error(e); F1.render = null; } }
+  sndStep(dt);
   requestAnimationFrame(frame);
 }
 startSequence();

@@ -54,6 +54,7 @@ index.html
 | `F1.pit` | `scene/pit.js` | `ui/hud.js` (Pit stop panel) |
 | `F1.render`, `F1.ready3d` | `scene/world.js` | `main.js` |
 | `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`, `output`, `perf`) | `scene/world.js` | console, tests |
+| `F1.sound` | `ui/sound.js` | console, tests |
 | `F1.shot` (`p`, `t`, `fov`, in car axes) | console, tests | `scene/camera.js`: replaces the chapter's camera |
 | `F1.no3d`, `F1.loading`, `F1.onReady` | `main.js`, `ui/start-lights.js` | scene |
 | `F1.simStep`, `F1.warp`, `F1.restart`, `F1.longStraight`, `F1.bigStops`, `F1.hardCorner`, `F1.launchData` | `sim/` and `ui/` modules | tests, console |
@@ -113,7 +114,7 @@ The chapter number (its order in `<main>`, from 0) is used in several places:
 |---|---|
 | `core.js` | `window.F1` and the helpers `$`, `$$`, `clamp`, `lerp`, `reduce` (prefers-reduced-motion) |
 | `state.js` | the `ui` object with flags written by several modules (`ui.lapsDirty`) |
-| `main.js` | entry point; 2D fallback (`F1.no3d`), frame loop: `simStep` → `updateView` → `apStep` → `hud` → `sndStep` → `F1.render` |
+| `main.js` | entry point; 2D fallback (`F1.no3d`), frame loop: `simStep` → `updateView` → `apStep` → `hud` → `F1.render` → `sndStep` |
 
 ### `sim/` – the model
 
@@ -142,7 +143,29 @@ The chapter number (its order in `<main>`, from 0) is used in several places:
   scroll) and `relaunch`. Mouse wheel, arrow keys or a click on the scrollbar take back control; the **A** key toggles
   autopilot. Also `toast()` and keyboard handling.
 - **`reaction-game.js`** – reaction test; the best time is stored in `localStorage` (`f1m-rx-best`).
-- **`sound.js`** – synthesised engine sound with WebAudio, off by default.
+- **`sound.js`** – the Sound button (off by default) and the link between the page and `audio/`: where the car is, which
+  camera listens, whether it travels with the car.
+
+### `audio/` – the car sound
+
+Everything is computed, there are no recordings.
+
+```
+F1.car ─► Drivetrain ─► EngineSynth ─► Propagation ─► HRTF + reverb ─► limiter ─► speakers
+                                            ▲              ▲
+                        distance, Doppler ──┘              └── direction from the camera
+```
+
+- **`drivetrain.js`** – gear and revs of the dashboard, plus what it does not show: the ignition cut and the throttle blip of a gear
+  change, turbo boost, energy recovery.
+- **`engine.worklet.js`** – runs on the audio thread, so a slow frame does not interrupt the sound. `EngineSynth` makes the
+  firing of six cylinders, exhaust, turbo, MGU-K, gearbox, tyres and air; `Propagation` delays it by distance / 343 m/s, which gives the
+  Doppler effect. It is not imported: `index.html` names it in `<script type="audio/worklet">` and the build puts it inline.
+- **`f1-audio.js`** – `F1Audio`: `start()`, `stop()`, `set(options)`, `reset(car)`, `update(dt, state)`; the voices and the levels.
+
+`ride` is 1 while the camera travels with the car (no Doppler) and 0 in Pit stop, where the car races past. In Eras the
+camera is kilometres away, so the sound is played as from 400 m (`rideMax`). When the car jumps (a chapter cut, a restart),
+`sound.js` calls `reset()`. `sndStep` runs after `F1.render`, because it needs the camera of the current frame.
 
 Dependencies (arrow = imports):
 
@@ -154,7 +177,8 @@ sim/lookahead ─► core, sim/track, sim/physics
 ui/* ─► core, state, sim/*   and each other (a cycle):
    hud ─► scroll        scroll ─► autopilot, reaction-game
    autopilot ─► scroll, start-lights, reaction-game
-   start-lights ─► scroll, autopilot      reaction-game ─► autopilot      sound ─► autopilot
+   start-lights ─► scroll, autopilot      reaction-game ─► autopilot      sound ─► autopilot, audio/*
+audio/drivetrain ─► sim/physics
 ```
 
 The `ui/` modules import each other in a cycle because they are intertwined (autopilot drives the start lights,
@@ -259,6 +283,7 @@ that `perfWatch()` lowers the resolution.
 
 1. every local `<link rel="stylesheet" href="css/…">` becomes one `<style>` (in the same order);
 2. `js/gfx.js` goes inline into `<head>`; `js/main.js` and its imports are bundled (esbuild) into one classic `<script>` (IIFE), as in the original version;
+   `js/audio/engine.worklet.js` goes inline into `<script type="audio/worklet">`;
 3. `js/scene/index.js` is bundled into the inline `<script type="gfx/classic">` and `js/ultra/index.js` into `ultra.js`;
    Three.js stays external and still loads from the CDN through the import map;
 4. the files in the `ASSETS` list are copied from `src/assets/` to `dist/assets/`.
