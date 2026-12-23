@@ -162,7 +162,14 @@ export function makeModelCar(asset, opt = {}) {
     air: { top: 1.2, tip: [-2.42, 0.97, 0.59] },
     setCompound(name) { bandM.color.set(COMPOUND[name]); textM.map = asset.tyreMaps[name]; },
     setRain(on) { for (const m of rainMats) m.emissiveIntensity = on ? lightOn : 0.05; },
-    slideWheels(out) { for (const w of wheels) w.spin.position.x = w.x0 + w.side * out; }
+    slideWheels(out, shown = true) { for (const w of wheels) { w.spin.visible = shown; w.spin.position.x = w.x0 + w.side * out; } },
+    spareWheel() {
+      const band = bandM.clone(), text = textM.clone(); text.opacity = 1;
+      return {
+        material: name => (name === 'M_Tyre_Band' ? band : name === 'M_Decal' ? text : materialOf(wheels[0].spin, name, 'Spokes').material),
+        setCompound(name) { band.color.set(COMPOUND[name]); text.map = asset.tyreMaps[name]; }
+      };
+    }
   };
   api.setCompound('Medium'); api.setRain(false);
 

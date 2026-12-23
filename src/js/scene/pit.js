@@ -5,6 +5,16 @@ import { buildPitLane } from './pit-lane.js';
 import { buildCrew } from './crew.js';
 import { CREW, SLOTS } from './pit-layout.js';
 
+/* the stop with the models: the crew's clips (track model/lib/crew.py) are made for exactly these numbers. Times are seconds since the car stands */
+const TAKE = 0.56, GIVE = 0.96;                     /* the old wheel goes over into the hands, the new one onto the car */
+const LEVER = [-11, -11.6].map(a => a * Math.PI / 180);   /* front and rear jack handle, pressed down */
+const RESET = 8;                                    /* the car is long gone: everybody is back in place for the next one */
+/* the jacks with their people, from where they work: the front one is pulled off the nose, then aside; the rear one steps in behind the car */
+const JACKS = [
+  t => [0.35 * sstep(1.8, 2.08, t), 1.5 * sstep(1.9, 2.45, t)],
+  t => [-0.9 * (1 - sstep(-0.4, 0.08, t)), 1.45 * (1 - sstep(-0.62, -0.08, t))]
+];
+
 /* ---------- the pit box and its crew ----------
    The car that stops here is the page's one car: sim/physics.js drives it through the pit lane and says in F1.pit how far the
    stop is; this file moves the crew, the jacks and the wheels to match.
@@ -26,8 +36,9 @@ export function buildPit(scene, TR, car, F1, lane) {
     pitRoot.updateMatrixWorld(true);
     const ground = new THREE.Group(); ground.position.copy(pitRoot.position); ground.rotation.copy(pitRoot.rotation); scene.add(ground); ground.updateMatrixWorld(true);
     site = buildPitLane(scene, ground, lane, lane.ribbons, lane.trackside, lane.M);
-    team = buildCrew(lane, pitRoot, CREW); crew.push(...team.figures);
-    jacks = ['jack_front', 'jack_rear'].map(name => { const s = SLOTS[name][0], g = lane.models.get(name).clone(); g.position.set(s.x, 0, s.z); g.rotation.y = s.yaw; g.traverse(o => { o.castShadow = o.receiveShadow = true; }); pitRoot.add(g); return g; });
+    team = buildCrew(lane, pitRoot, CREW, car.spareWheel, [TAKE, GIVE]);
+    /* the loader numbers equal names: lever, lever_1 */
+    jacks = ['jack_front', 'jack_rear'].map(name => { const s = SLOTS[name][0], g = lane.models.get(name).clone(); g.position.set(s.x, 0, s.z); g.rotation.y = s.yaw; g.traverse(o => { o.castShadow = o.receiveShadow = true; }); pitRoot.add(g); return { g, x: s.x, lever: g.children.find(o => /^lever/.test(o.name)), man: team.figures.find(f => f.role === 'jack' && f.x * s.x > 0) }; });
   } else {
     const suitD = new THREE.MeshStandardMaterial({ color: 0x23262d, roughness: 0.75 }), suitR = new THREE.MeshStandardMaterial({ color: 0xc81d15, roughness: 0.6 });
     const helm = new THREE.MeshStandardMaterial({ color: 0xd4d6db, roughness: 0.35 }), visorM = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.15, metalness: 0.6 }), gunM = new THREE.MeshStandardMaterial({ color: 0xa0a6b0, metalness: 0.75, roughness: 0.3 });
@@ -63,24 +74,35 @@ export function buildPit(scene, TR, car, F1, lane) {
     post.position.set(4.7, 1.25, -2.0); pitRoot.add(post);
     pitLamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.42), pitRed); pitLamp.position.set(4.7, 2.55, -2.0); pitRoot.add(pitLamp);
   }
-  /* the front jack man steps out of the way when the car goes; the rear one waits beside its path and steps in behind it */
+  /* without the models: the front jack man steps out of the way when the car goes; the rear one waits beside its path and steps in behind it */
   const FRONT_ASIDE = 1.7, REAR_ASIDE = 1.9;
   let tyre = null;
   function pitUpdate(dt, camera) {
     const s = F1.pit, u = s.stat, inBox = s.on && s.gone === 0;
     pitRoot.visible = camera.position.distanceTo(BOX) < 350;   /* about three hundred meshes nobody can make out from further away */
-    const now = inBox && u < 0.76 ? s.worn : s.tyre;
+    const now = inBox && u < (TAKE + GIVE) / 2 ? s.worn : s.tyre;
     if (now !== tyre) car.setCompound(tyre = now);
     const lift = inBox ? sstep(0.12, 0.3, u) - sstep(1.75, 1.95, u) : 0, out = inBox ? sstep(0.42, 0.66, u) - sstep(0.86, 1.15, u) : 0;
-    car.slideWheels(out * 0.65);
-    const front = FRONT_ASIDE * (inBox ? sstep(1.75, 2.05, u) : 1 - sstep(4, 6, s.gone)), rear = REAR_ASIDE * (inBox ? 1 - sstep(-1.6, -0.1, s.d) : sstep(3, 5, s.gone));
-    crew.forEach(c => {
-      const wheel = c.role === 'gun' || c.role === 'off' || c.role === 'on';
-      c.g.position.z = c.z + (wheel ? Math.sign(c.z) * out * 0.5 : 0) + (c.role === 'jack' ? (c.x > 0 ? front : rear) : 0);
-    });
-    if (lane) { jacks[0].position.z = front; jacks[1].position.z = rear; site.setSignal(s.phase === 3); if (pitRoot.visible) team.update(dt); }
-    else pitLamp.material = s.phase === 3 ? pitGreen : pitRed;
+    car.slideWheels(out * (lane ? 0.45 : 0.65), !lane || !inBox || u < TAKE || u >= GIVE);
+    if (lane) {
+      /* the clock of the stop; while the car brakes evenly, 2 d / v seconds are left */
+      let t = !s.on && s.gone > 100 ? -Infinity : s.d < 0 ? (s.v > 0 ? 2 * s.d / s.v : 0) : u + s.gone;
+      if (t > RESET) t = -Infinity;
+      jacks.forEach(({ g, x, lever, man }, k) => {
+        const [dx, dz] = JACKS[k](t);
+        g.position.set(x + dx, 0, dz); man.g.position.set(man.x + dx, 0, dz); lever.rotation.x = LEVER[k] * lift;
+      });
+      site.setSignal(s.phase === 3);
+      if (pitRoot.visible) team.update(dt, t, [s.worn, s.tyre]);
+    } else {
+      const front = FRONT_ASIDE * (inBox ? sstep(1.75, 2.05, u) : 1 - sstep(4, 6, s.gone)), rear = REAR_ASIDE * (inBox ? 1 - sstep(-1.6, -0.1, s.d) : sstep(3, 5, s.gone));
+      crew.forEach(c => {
+        const wheel = c.role === 'gun' || c.role === 'off' || c.role === 'on';
+        c.g.position.z = c.z + (wheel ? Math.sign(c.z) * out * 0.5 : 0) + (c.role === 'jack' ? (c.x > 0 ? front : rear) : 0);
+      });
+      pitLamp.material = s.phase === 3 ? pitGreen : pitRed;
+    }
     return lift * 0.05;   /* how high the car stands on its jacks */
   }
-  return { at: iBox, root: pitRoot, BOX, BOXF, BOXL, crew: lane ? [] : crew.map(c => c.g), team, site, update: pitUpdate };   /* crew: rigid figures only, ultra draws them with stand-ins */
+  return { at: iBox, root: pitRoot, BOX, BOXF, BOXL, crew: crew.map(c => c.g), team, site, update: pitUpdate };   /* crew: rigid figures only, ultra draws them with stand-ins */
 }
