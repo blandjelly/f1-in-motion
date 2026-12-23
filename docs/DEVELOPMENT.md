@@ -42,6 +42,7 @@ browsers offer WebGPU only there. `index.html` also opens with a double click, b
 | `npm run test:autopilot` | a full real-time autopilot run (~2.5 min) |
 | `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
 | `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
+| `npm run pit:pack` | puts the pit lane models on the page (see [Pit lane models](#pit-lane-models)) |
 
 An internet connection is needed: Three.js (0.170 for classic, 0.188 for ultra) loads from `cdn.jsdelivr.net` (through the
 import map that `js/gfx.js` inserts),
@@ -63,7 +64,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 ```
 ├─ src/                       page source (edit this)
 │  ├─ index.html              all the HTML: top bar, 10 chapters, HUD; links to the CSS and the two scripts
-│  ├─ assets/                 f1_car.glb (full car model, ultra), f1_car_lite.glb (light one, classic)
+│  ├─ assets/                 f1_car.glb (full car model, ultra), f1_car_lite.glb (light one, classic), pit_lane.glb, pit_crew.glb
 │  ├─ css/                    styles, in cascade order
 │  │  ├─ base.css             colour variables (:root), scale --s, backdrop, stage
 │  │  ├─ topbar.css           top bar, chapter menu, buttons (.ghost, .go)
@@ -84,6 +85,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 ├─ tools/
 │  ├─ build.mjs               src/ → dist/index.html, dist/ultra.js, dist/assets/
 │  ├─ car-lite.mjs            f1_car.glb → f1_car_lite.glb
+│  ├─ pit-pack.mjs            pit lane models from Blender → pit_lane.glb, pit_crew.glb
 │  └─ serve.mjs               small static file server with no dependencies
 ├─ tests/                     Playwright tests (serve and open dist/)
 ├─ docs/                      technical documentation
@@ -108,6 +110,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 | change how the ground shines in ultra | `src/js/ultra/surfaces.js` |
 | change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |
 | change the car's sound | voices and levels at the top of `src/js/audio/f1-audio.js`; the synthesis in `src/js/audio/engine.worklet.js` |
+| move something in the pit lane | `src/js/scene/pit-layout.js` |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |
 | add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |
 | add a chapter | a new `<section>` in `src/index.html` + a `case` in `pose()` (+ `data-event` if needed) |
@@ -133,6 +136,21 @@ npm run car:lite
 `tools/car-lite.mjs` simplifies every material with its own maximum error in millimetres (the `MM` table), lifts the decals
 slightly off the paint so that they do not flicker, and shrinks the textures. The node names (`Wheel_FL_Spin`, `SteeringWheel`,
 `RearWing_Flap_Pivot`…) are what `src/js/scene/car-model.js` animates, so a new export has to keep them.
+
+## Pit lane models
+
+Under construction. `?pit=mockup` in the address shows the new pit lane; everyone else sees the old one, built in code. The models
+come from Blender scripts outside this repository (`../track model/`): one GLB file per model there, joined into
+`src/assets/pit_lane.glb` by
+
+```powershell
+npm run pit:pack
+```
+
+Each model is a node of that file, named as in `SLOTS` in `src/js/scene/pit-layout.js`. All plain colours share the material
+`M_Pit_Palette`, a texture of a few pixels that must not be resized or blurred; shading in corners is in the vertex colours. The
+same command packs the mechanic, `pit_crew.glb`: a Mixamo skeleton with one clip per role (`Crew_Gun`, `Crew_Off`, `Crew_On`,
+`Crew_Jack`, `Crew_Hold`).
 
 ## Publishing as a Claude artifact
 

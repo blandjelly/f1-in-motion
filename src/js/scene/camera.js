@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { V3, W3, clamp, lerp, sstep } from './util.js';
+import { CAMERA as PIT } from './pit-layout.js';
 
 /* ---------- camera rig: one pose per chapter, blended while scrolling ---------- */
 export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
@@ -45,7 +46,7 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
       case 3: rel(o.p, 6.4, 2.6, 0.55); rel(o.t, -0.2, 0, 0.35); o.fov = 38; break;
       case 4: rel(o.p, -8.2, 0, 5.4); rel(o.t, 5, 0, 0.2); o.fov = 50; o.sv = 0.1; break;
       case 5: rel(o.p, 0.4, -6.4, 2.7); rel(o.t, -0.5, 0, 0.4); o.fov = 38; break;
-      case 6: o.p.copy(BOX).addScaledVector(BOXL, 7.2).addScaledVector(BOXF, -5.6).setY(6.4); o.t.copy(BOX).addScaledVector(BOXL, -1.9).addScaledVector(BOXF, 0.5).setY(0.8); o.fov = 46; break;
+      case 6: for (const v of ['p', 't']) o[v].copy(BOX).addScaledVector(BOXF, PIT[v][0]).addScaledVector(BOXL, -PIT[v][2]).setY(PIT[v][1]); o.fov = PIT.fov; o.sh = PIT.shift; break;
       case 7: o.p.copy(ERA.p); o.t.copy(OVER.t); o.fov = 45; o.sh = ERA.sh; o.sv = ERA.sv; break;
       case 8: mainCar.body.updateMatrixWorld(); o.p.set(...mainCar.onboard.p); mainCar.body.localToWorld(o.p); o.t.set(...mainCar.onboard.t); mainCar.body.localToWorld(o.t); o.fov = 72; break;
       default: { const a = t * 0.16; o.p.copy(P).addScaledVector(Fw, Math.cos(a) * 12).addScaledVector(Lw, Math.sin(a) * 12).addScaledVector(Up, 4.2); rel(o.t, 0, 0, 0.5); o.fov = 38; }

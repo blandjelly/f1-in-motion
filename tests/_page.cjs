@@ -28,13 +28,14 @@ function closing(b) { b.on('disconnected', () => { if (server) { server.then(s =
 
 // Open the page. With three:false the Three.js download is blocked, so the page runs its
 // 2D fallback at full speed (useful for real-time tests of the autopilot and the HUD).
-async function open(browser, { width = 1440, height = 900, dpr = 1, three = true, folder, query = '' } = {}) {
+async function open(browser, { width = 1440, height = 900, dpr = 1, three = true, folder, query = '', init } = {}) {
   const url = await pageUrl(folder) + query;
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr });
+  if (init) await page.addInitScript(init);
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => {
-    if (m.type() !== 'error' && !m.text().startsWith('Car model not loaded')) return;   // the page falls back to the built-in car, but a test must know
+    if (m.type() !== 'error' && !/^(Car model|Pit lane models) not loaded/.test(m.text())) return;   // the page falls back to the built-in car, but a test must know
     if (!three && m.text().includes('net::ERR_FAILED')) return;   // the Three.js download this test blocked on purpose
     errors.push('console: ' + m.text().slice(0, 200));
   });

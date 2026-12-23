@@ -17,6 +17,7 @@ export function makeMaterials(T) {
     garage: new THREE.MeshStandardMaterial({ color: 0x15171c, emissive: 0xffffff, emissiveMap: garageT, emissiveIntensity: 1.1, side: THREE.DoubleSide }),
     roof: new THREE.MeshStandardMaterial({ color: 0x1f2228, roughness: 0.7, side: THREE.DoubleSide }),
     pitlane: new THREE.MeshStandardMaterial({ color: 0x33363d, roughness: 0.85 }),
+    apron: new THREE.MeshStandardMaterial({ color: 0x5b5d61, roughness: 0.9 }),   /* concrete beside the pit lane */
     white: new THREE.MeshBasicMaterial({ color: 0xe8e8e4 }),
     city: new THREE.MeshStandardMaterial({ color: 0x0c0f16, emissive: 0xffffff, emissiveMap: winT, emissiveIntensity: 1.25, roughness: 0.9 })
   };

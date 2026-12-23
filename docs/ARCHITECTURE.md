@@ -212,6 +212,9 @@ several modules write on an object, such as `ui` in `state.js`.
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
 | `effects.js` | airflow lines (Corners), speed streaks, sparks from the floor, racing-line light trail and beacon (Eras) |
 | `pit.js` | pit box with a second car and the pit crew, an 8.2 s looping stop; state in `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
+| `pit-lane.js` | the pit lane from Blender models, only with `?pit=mockup`: loads `pit_lane.glb` and `pit_crew.glb`, puts up the garages, gantry, tyres and pit wall, takes away the old building. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
+| `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
+| `crew.js` | the crew with skeletons: one mechanic cloned 16 times, a clip per role, helmets and tools that follow them |
 | `camera.js` | `pose(k)` – the shot for chapter `k`; smooth blends between chapters; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel |
 | `post.js` | classic post-processing: 4x multisampling and bloom (`UnrealBloomPass`) |
 | `index.js` | entry point of the classic mode, loads the light car model |
@@ -253,7 +256,7 @@ past without a jump. Everything that depends on brightness (`MAST_LIGHT`, `PIT`,
 
 **Layers.** The main camera sees layer 0 and `REAL`; the shadow cameras and the pre-pass see layer 0 and `STAND_IN`. A new
 moving object needs to be on layer 0 or to have both. An object that moves in its shader (not by its matrix) has no
-correct motion in the pre-pass, so it smears: use an `InstancedMesh`.
+correct motion in the pre-pass, so it smears: use an `InstancedMesh`. Skinned meshes have correct motion and stay on layer 0.
 
 **Ground.** The shine of the ground may change only slowly along the track (`ground()` in `surfaces.js`). A patch a few metres
 long with low roughness catches the lamps and passes the onboard camera in a frame or two, which looks like flicker.
