@@ -31,6 +31,32 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
   const rel = (o, f, l, u) => o.copy(P).addScaledVector(Fw, f).addScaledVector(Lw, l).addScaledVector(Up, u);
   const heroSave = new V3();
   let heroOk = false;
+  /* Pit stop, told by the car: the camera waits at the box and pans with the car coming down the lane, rises over the crew for
+     the stop, then goes after the car as it leaves and stays behind it, also on the track */
+  const inBox = (o, [x, y, z]) => o.copy(BOX).addScaledVector(BOXF, x).addScaledVector(BOXL, -z).setY(y);
+  const chase = o => { rel(o.p, -8.2, 1.4, 2.3); rel(o.t, 7, 0, 0.7); };
+  const Q = { p: new V3(), t: new V3() }, rig = { follow: 1 };
+  function pitShot(o) {
+    const s = F1.pit, rise = sstep(-30, -4, s.d), go = rig.follow = s.on || s.gone < 10 ? sstep(0.3, 3.6, s.gone) : 1;
+    o.sh = PIT.shift;
+    chase(o); o.fov = 50;
+    if (go === 1) return;
+    inBox(Q.p, PIT.wait).lerp(inBox(Q.t, PIT.p), rise);
+    const near = clamp(2 * Math.atan(2.6 / Q.p.distanceTo(P)) * 180 / Math.PI, 9, PIT.fov);   /* a long lens while the car is far away */
+    o.p.lerpVectors(Q.p, o.p, go);
+    inBox(Q.t, PIT.t); rel(Q.p, 0, 0, 0.5).lerp(Q.t, sstep(-10, -0.5, s.d));
+    o.t.lerpVectors(Q.p, o.t, sstep(0, 1.8, s.gone));
+    o.fov = lerp(lerp(near, PIT.fov, rise), 50, go);
+  }
+  /* From the car to the overview and back: the distance grows by the same factor in every step, so the car stays in the picture
+     until it is small, and the camera climbs over the buildings before it turns */
+  const da = new V3(), db = new V3();
+  function crane(a, b, f) {
+    a.t.lerp(P, sstep(0, 0.35, f));
+    const A = da.copy(a.p).sub(a.t).length(), B = db.copy(b.p).sub(b.t).length(), D = A * (B / A) ** f;
+    da.divideScalar(A).lerp(db.divideScalar(B), f).addScaledVector(Up, 0.9 * Math.sin(Math.PI * f ** 0.75)).normalize();
+    a.t.lerp(b.t, (D - A) / (B - A)); a.p.copy(a.t).addScaledVector(da, D);
+  }
   function pose(k, o, t) {
     o.sh = 0.17; o.sv = 0;
     switch (k) {
@@ -46,21 +72,25 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
       case 3: rel(o.p, 6.4, 2.6, 0.55); rel(o.t, -0.2, 0, 0.35); o.fov = 38; break;
       case 4: rel(o.p, -8.2, 0, 5.4); rel(o.t, 5, 0, 0.2); o.fov = 50; o.sv = 0.1; break;
       case 5: rel(o.p, 0.4, -6.4, 2.7); rel(o.t, -0.5, 0, 0.4); o.fov = 38; break;
-      case 6: for (const v of ['p', 't']) o[v].copy(BOX).addScaledVector(BOXF, PIT[v][0]).addScaledVector(BOXL, -PIT[v][2]).setY(PIT[v][1]); o.fov = PIT.fov; o.sh = PIT.shift; break;
+      case 6: pitShot(o); break;
       case 7: o.p.copy(ERA.p); o.t.copy(OVER.t); o.fov = 45; o.sh = ERA.sh; o.sv = ERA.sv; break;
       case 8: mainCar.body.updateMatrixWorld(); o.p.set(...mainCar.onboard.p); mainCar.body.localToWorld(o.p); o.t.set(...mainCar.onboard.t); mainCar.body.localToWorld(o.t); o.fov = 72; break;
       default: { const a = t * 0.16; o.p.copy(P).addScaledVector(Fw, Math.cos(a) * 12).addScaledVector(Lw, Math.sin(a) * 12).addScaledVector(Up, 4.2); rel(o.t, 0, 0, 0.5); o.fov = 38; }
     }
   }
+  let cutIn = 0, tLast = 0;
   const PA = { p: new V3(), t: new V3(), fov: 50, sh: 0.17, sv: 0 }, PB = { p: new V3(), t: new V3(), fov: 50, sh: 0.17, sv: 0 };
 
   /* per frame: place the camera between the poses of the chapters around scroll position ps (0..n-1);
      sides[k] is -1/1 for a panel on the left/right, so the car is shifted to the other side */
   function update(ps, n, sides, t, shake) {   /* shake: 0..1, camera vibration at speed */
-    const i = Math.min(Math.floor(ps), n - 1), f = sstep(0.15, 0.85, ps - i);
+    const i = Math.min(Math.floor(ps), n - 1); let f = i === 6 ? sstep(0.02, 0.98, ps - i) : sstep(0.15, 0.85, ps - i);
+    /* once the car is in the pit lane, the picture has cut to it: no way back towards the shot of Power until it is out */
+    cutIn = F1.pit.on ? 1 : F1.pit.gone > 100 ? 0 : Math.max(0, cutIn - Math.max(0, t - tLast) / 1.5); tLast = t;
+    if (i === 5) f = Math.max(f, sstep(0, 1, cutIn));
     pose(i, PA, t);
     let offX = sides[i] * PA.sh, offY = PA.sv;
-    if (f > 0.0001 && i + 1 < n) { pose(i + 1, PB, t); PA.p.lerp(PB.p, f); PA.t.lerp(PB.t, f); PA.fov = lerp(PA.fov, PB.fov, f); offX = lerp(offX, sides[i + 1] * PB.sh, f); offY = lerp(offY, PB.sv, f); }
+    if (f > 0.0001 && i + 1 < n) { pose(i + 1, PB, t); if (i === 6) crane(PA, PB, f); else { PA.p.lerp(PB.p, f); PA.t.lerp(PB.t, f); } PA.fov = lerp(PA.fov, PB.fov, f); offX = lerp(offX, sides[i + 1] * PB.sh, f); offY = lerp(offY, PB.sv, f); }
     /* test shots: F1.shot = { p: [x, y, z], t: [x, y, z], fov } in car axes (nose +x) replaces the chapter's camera */
     const shot = F1.shot;
     if (shot) { rel(PA.p, shot.p[0], -shot.p[2], shot.p[1]); rel(PA.t, shot.t[0], -shot.t[2], shot.t[1]); PA.fov = shot.fov || 35; offX = offY = 0; }
@@ -73,5 +103,5 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
     const Wd = innerWidth, Hd = innerHeight;
     camera.setViewOffset(Wd, Hd, offX * Wd, offY * Hd, Wd, Hd);
   }
-  return { P, Fw, Lw, fitEras, update };
+  return Object.assign(rig, { P, Fw, Lw, fitEras, update });   /* follow: 0 while the camera of Pit stop stands still, 1 when it travels with the car */
 }

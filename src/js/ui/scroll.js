@@ -1,6 +1,7 @@
 import { F1, $, $$, clamp } from '../core.js';
 import { car } from '../sim/physics.js';
-import { warp } from '../sim/lookahead.js';
+import { warp, pitStop, pitLeave } from '../sim/lookahead.js';
+import { skipStart } from './start-lights.js';
 import { AP, glideTo, dwellAt } from './autopilot.js';
 import { rxActive, rxAbort } from './reaction-game.js';
 
@@ -32,11 +33,22 @@ function scrollP() {
   for (let i = 0; i < anchors.length - 1; i++) if (y < anchors[i + 1]) return i + (y - anchors[i]) / Math.max(1, anchors[i + 1] - anchors[i]);
   return anchors.length - 1;
 }
+/* The pit stop happens once per visit: about halfway into the chapter, from either side, the picture cuts to the car coming down
+   the pit lane. Going back to Power before it is over cuts to the track again. A glide that only passes by starts nothing. */
+const PIT = secs.findIndex(s => s.id === 'pit');
+let pitArmed = true;
+function pitChapter() {
+  const away = view.ps - PIT, passing = AP.mode === 'glide' && Math.abs(AP.to - anchors[PIT]) > 8;
+  if (Math.abs(away) > 0.8) pitArmed = true;
+  else if (pitArmed && Math.abs(away) < 0.55 && !passing) { pitArmed = false; skipStart(); pitStop(); }
+  if (away < -0.62) pitLeave();
+}
 let activeCh = -1, settleK = -1, settleT = 0, firedK = -1;
 function updateView(dt, now) {
   view.p = scrollP();
   view.ps += (view.p - view.ps) * Math.min(1, dt * 5);
   if (Math.abs(view.p - view.ps) < 0.0005) view.ps = view.p;
+  pitChapter();
   const a = Math.round(view.p);
   if (a !== activeCh) { activeCh = a; document.body.classList.toggle('cutaway', secs[a].classList.contains('wide') || secs[a].classList.contains('finish')); if (secs[a].id !== 'reflex' && rxActive()) rxAbort(); railBtns.forEach((b, i) => { b.classList.toggle('on', i === a); b.classList.toggle('past', i < a); if (i === a) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); }
   if (Math.abs(view.p - a) < 0.06) {

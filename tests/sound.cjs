@@ -41,6 +41,7 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
     check(ids[i].padEnd(9), !r.bad && r.db > (i === 6 || i === 7 ? -80 : -50) && r.peak < 4 && (r.pitch === 1 || (three && i === 6)), JSON.stringify(r));
   }
 
+  await p.evaluate(() => F1.warp('straight'));   // out of the pit lane, or it would stay in first gear
   // revs and gears against the dashboard, for 5 s of driving; gear changes take a moment, so not every frame can match
   const drive = await p.evaluate(() => new Promise(done => { let n = 0, same = 0, gears = new Set(); const end = performance.now() + 5000;
     const f = () => { const d = F1.sound.drive, c = F1.car; n++; gears.add(d.gear); if (d.gear === c.gear && Math.abs(d.rpm - c.rpm) < 400) same++; if (performance.now() < end) requestAnimationFrame(f); else done({ same: +(same / n).toFixed(2), gears: [...gears].join(' ') }); }; f(); }));

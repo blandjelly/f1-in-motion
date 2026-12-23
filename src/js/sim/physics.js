@@ -1,6 +1,7 @@
 import { F1, clamp, lerp } from '../core.js';
 import { ui } from '../state.js';
 import { N, kap, ds, cum, L, idxAt, at } from './track.js';
+import { lane } from './pit-lane.js';
 
 /* ---------- physics: quasi-steady point mass ---------- */
 const PH = { g: 9.81, m: 850, rho: 1.225, CdA: 1.32, ClA: 3.9, mu: 1.62, P: 760000, trac: 1.06 };
@@ -35,12 +36,50 @@ const GV = [86, 124, 160, 196, 232, 268, 304, 342];
 const gearFor = kmh => { const g = GV.findIndex(x => kmh < x * 0.975); return g < 0 ? 8 : g + 1; };
 const GRID_S = L - 8;
 const car = F1.car = {};
+
+/* ---------- the pit stop: the car leaves the racing line and drives through the pit lane once ----------
+   d: metres from the box, along the lane. stat: seconds standing. gone: seconds since it drove off (0 before that).
+   phase: 0 jacks up, 1 wheels off, 2 wheels on, 3 go, -1 nothing. hold keeps the car in the box (for the tests). */
+const LANE = { v: 80 / 3.6, from: -86, brake: 12, acc: 9, stop: 2.1 }, TYRES = ['Medium', 'Hard', 'Soft'], LONG_AGO = 1e3;
+const pit = F1.pit = { on: false, d: 0, v: 0, stat: 0, gone: LONG_AGO, tyre: 'Medium', worn: 'Medium', phase: -1, hold: false };
+function pitIn() {
+  Object.assign(pit, { on: true, d: LANE.from, stat: 0, gone: 0, phase: -1, worn: pit.tyre, tyre: TYRES[(TYRES.indexOf(pit.tyre) + 1) % 3] });
+  Object.assign(car, { v: LANE.v, s: lane.at(pit.d).s, aL: 0, aeroOpen: false, brakeEv: null });
+}
+/* cuts the stop short: the car is back on the track */
+function pitOut() {
+  if (!pit.on) return;
+  Object.assign(pit, { on: false, gone: LONG_AGO, phase: -1 });
+  car.s = lane.outS; car.v = Math.min(LANE.v * 1.4, envAt(car.s));
+}
+function laneStep(h) {
+  const v0 = car.v; let v = 0;
+  if (pit.d < 0) {
+    v = Math.min(LANE.v, Math.sqrt(2 * LANE.brake * -pit.d));
+    pit.d += (v0 + v) / 2 * h;
+    if (v < 0.1 || pit.d >= 0) { pit.d = 0; v = 0; }
+  } else if (pit.stat < LANE.stop) {
+    if (!pit.hold || pit.stat < 1.4) pit.stat = Math.min(LANE.stop, pit.stat + h);
+    pit.phase = pit.stat < 0.42 ? 0 : pit.stat < 0.8 ? 1 : pit.stat < 1.75 ? 2 : 3;
+  } else {
+    pit.gone += h;
+    v = Math.min(v0 + Math.min(LANE.acc, aAcc(v0)) * h, pit.d < lane.line ? LANE.v : VMAX, Math.sqrt(envAt(lane.outS) ** 2 + 16 * Math.max(0, lane.end - pit.d)));
+    pit.d += (v0 + v) / 2 * h;
+    if (pit.gone > 2.5) pit.phase = -1;
+  }
+  car.v = v;
+  if (pit.d < lane.line) pit.v = v;
+  if (pit.d >= lane.end) { pit.on = false; car.s = lane.outS + pit.d - lane.end; } else car.s = lane.at(pit.d).s;
+}
+/* where the car is, on the track or in the pit lane: { x, y, tx, ty, k, i } as at() of track.js */
+const where = F1.where = () => (pit.on ? lane.at(pit.d) : at(car.s));
 function resetCar(keep) {
   const kept = keep && car.laps ? { laps: car.laps, best: car.best, bestSec: car.bestSec, lastLap: car.lastLap, lastBrake: car.lastBrake, top: car.top, peakLat: car.peakLat, peakBrk: car.peakBrk, lapOff: car.laps.length ? car.laps[0].n : 0 } : null;
   Object.assign(car, { s: GRID_S, v: 0, aL: 0, aT: 0, thr: 0, brk: 0, gear: 0, rpm: 4200, mode: 'grid', revs: false, lap: 0, lapT: 0, t: 0,
     temps: [380, 380, 340, 340], soc: 0.72, ersKw: 0, ers: 'Hold', aeroOpen: false, light: false, peakLat: 0, peakLatLap: 0, peakBrk: 0, top: 0,
     secT: [null, null, null], secStart: 0, lastSec: null, laps: [], best: Infinity, bestSec: [Infinity, Infinity, Infinity], lastLap: null, brakeEv: null, lastBrake: null, lapOff: 0 });
   if (kept) Object.assign(car, kept);
+  pit.on = false; pit.gone = LONG_AGO;
   newGrip();
 }
 resetCar();
@@ -76,8 +115,10 @@ function simStep(dt) {
   if (!(dt > 0)) return;   /* two frames can carry the same time stamp, and the acceleration is a change divided by time */
   const n = Math.max(1, Math.ceil(dt / 0.005)), h = dt / n;
   let aSum = 0;
+  if (!pit.on) pit.gone += dt;
   for (let k = 0; k < n; k++) {
     const v0 = car.v;
+    if (pit.on) { laneStep(h); car.t += h; car.lapT += h; aSum += (car.v - v0) / h; continue; }
     let v = v0 + aAcc(v0, grip[idxAt(car.s)[0]]) * h;
     const lim = envAt(car.s + v0 * h);
     if (v > lim) v = Math.max(lim, v0 - aBrk(v0) * h);
@@ -95,7 +136,7 @@ function simStep(dt) {
   }
   const aL = aSum / n, v = car.v;
   car.aL += (aL - car.aL) * Math.min(1, dt * 12);
-  const tr = at(car.s);
+  const tr = where();
   car.aT = v * v * tr.k;
   const aa = aAcc(v), ab = aBrk(v);
   if (car.aL < -1.5) { car.brk = clamp(-car.aL / ab, 0, 1); car.thr = 0; }
@@ -103,14 +144,16 @@ function simStep(dt) {
   else { car.thr = clamp(0.25 + 0.75 * Math.max(0, car.aL) / Math.max(aa, 0.1), 0.18, 1); car.brk = 0; }
   const kmh = v * 3.6;
   car.gear = gearFor(kmh);
-  car.rpm = Math.max(5200, 11800 * kmh / GV[car.gear - 1]);
+  car.clutch = pit.on && v === 0;   /* standing in the box: the revs rise before the lights turn green */
+  if (car.clutch) car.rpm += ((pit.stat > 1.3 ? 10000 : 4600) - car.rpm) * Math.min(1, dt * 7);
+  else car.rpm = Math.max(5200, 11800 * kmh / GV[car.gear - 1]);
   car.top = Math.max(car.top, kmh);
   const latG = Math.abs(car.aT) / PH.g, brkG = Math.max(0, -car.aL) / PH.g;
   car.peakLatLap = Math.max(car.peakLatLap, latG);
   car.peakLat = Math.max(car.peakLat, latG);
   car.peakBrk = Math.max(car.peakBrk, brkG);
   /* braking zones */
-  if (car.brk > 0.2 && !car.brakeEv) car.brakeEv = { v0: kmh, s0: car.s, t0: car.t, peak: 0, quiet: 0 };
+  if (car.brk > 0.2 && !car.brakeEv && !pit.on) car.brakeEv = { v0: kmh, s0: car.s, t0: car.t, peak: 0, quiet: 0 };
   if (car.brakeEv) {
     const e = car.brakeEv;
     e.peak = Math.max(e.peak, brkG);
@@ -136,4 +179,4 @@ function simStep(dt) {
   else if (car.aeroOpen && (car.brk > 0.02 || Math.abs(tr.k) > 1 / 450 || ahead < v * 0.9)) car.aeroOpen = false;
 }
 
-export { PH, kL, kD, aAcc, aBrk, envAt, GV, gearFor, car, resetCar, launchCar, simStep };
+export { PH, kL, kD, aAcc, aBrk, envAt, GV, gearFor, car, pit, pitIn, pitOut, where, LANE, resetCar, launchCar, simStep };

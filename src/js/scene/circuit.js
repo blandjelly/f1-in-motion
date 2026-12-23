@@ -16,6 +16,15 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
   }
   const limL = sideLim(1), limR = sideLim(-1);
   const wallL = i => limL[i], wallR = i => -limR[i];
+  /* the road out of the pit lane crosses the right wall: there is a gap in the wall, and another wall goes around the outside.
+     The ends are multiples of 12 points, one repeat of the LED boards' picture */
+  const { pit } = TR, out0 = Math.floor(pit.from / 12) * 12, outer = i => Math.min(wallR(i), pit.right(i) - 0.6);
+  let gap0 = pit.from, gap1 = pit.to;
+  while (pit.left(gap0) < wallR(gap0)) gap0++;
+  while (pit.right(gap1 - 1) > wallR(gap1 - 1)) gap1--;
+  gap1 = Math.ceil(gap1 / 12) * 12;
+  add(strip(outer, wallR, -0.012, -0.012, out0, gap1, 30), M.runoff, true);
+  add(strip(pit.right, pit.left, 0.004, 0.004, pit.from, pit.to, 16), M.pitlane, true);
   add(strip(-7, 7, 0, 0, 0, N, 16), M.asphalt, true);
   /* the run-off lies 12 mm lower and reaches a little under the asphalt, or a dark gap shows along the edge */
   add(strip(wallR, -6.7, -0.012, -0.012, 0, N, 30), M.runoff, true);
@@ -38,9 +47,11 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
     add(join(kerbs), M.kerb, true);
   }
   add(strip(wallL, wallL, 0, 1.05, 0, N, 8), M.wall);
-  add(strip(wallR, wallR, 0, 1.05, 0, N, 8), M.wall);
+  for (const [side, a, b] of [[wallR, gap1, N], [wallR, 0, gap0], [outer, out0, gap1]]) {
+    add(strip(side, side, 0, 1.05, a, b, 8), M.wall);
+    add(strip(side, side, 1.05, 1.42, a, b, 24), M.led);
+  }
   add(strip(wallL, wallL, 1.05, 1.42, 0, N, 24), M.led);
-  add(strip(wallR, wallR, 1.05, 1.42, 0, N, 24), M.led);
 
   /* floodlight poles, lamp heads and soft light cones; masts: where each lamp hangs and what it points at */
   const masts = [];
@@ -52,7 +63,7 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
     const poles = new THREE.InstancedMesh(poleG, M.pole, idx.length), heads = new THREE.InstancedMesh(headG, M.lamp, idx.length), cones = new THREE.InstancedMesh(coneG, M.beam, idx.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new V3(1, 1, 1), e = new THREE.Euler();
     idx.forEach((i, k) => {
-      const sg = k % 2 ? 1 : -1, o = sg > 0 ? limL[i] + 2.6 : -(limR[i] + 2.6);
+      const sg = k % 2 ? 1 : -1, o = sg > 0 ? limL[i] + 2.6 : (i >= out0 && i < gap1 ? outer(i) : wallR(i)) - 2.6;   /* beside the road out of the pit lane, not on it */
       const p = W3(C[i][0] + nrm[i][0] * o, C[i][1] + nrm[i][1] * o);
       const yaw = Math.atan2(tan[i][1], tan[i][0]);
       poles.setMatrixAt(k, m4.compose(p, q.identity(), one));
@@ -113,5 +124,5 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
     });
     mergeByMaterial(boards);
   }
-  return { gantryLamps, lampOn, lampOff, masts, wallL, wallR };
+  return { gantryLamps, lampOn, lampOff, masts, wallL, wallR: i => (i >= gap0 && i < gap1 ? outer(i) : wallR(i)) };
 }

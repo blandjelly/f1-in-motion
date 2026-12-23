@@ -10,7 +10,7 @@ npx playwright install chromium
 npm test
 ```
 
-`npm test` builds the page and runs `layout`, `interactions` and `model` at the same time. Single scripts can also be run directly,
+`npm test` builds the page and runs `layout`, `interactions`, `model` and `pit` at the same time. Single scripts can also be run directly,
 e.g. `node tests/screenshots.cjs 2560x1440 1.5` (4K at 150%). To test the `src/` version, run `npm run dev` and set
 the `F1_PAGE` variable:
 
@@ -47,14 +47,15 @@ simulation runs in slow motion, which says nothing about real performance.
 | `tests/interactions.cjs` | keyboard and mouse: autopilot, reaction test, links, the no-3D message |
 | `tests/model.cjs` | lap times, top speed, g-forces, where the chapter cuts land |
 | `tests/autopilot.cjs` | a full real-time autopilot run with a log |
+| `tests/pit.cjs` | the pit stop: once per visit, 2.1 s, speed limit, dashboard, back to the track, what cancels it |
 | `tests/gpu.cjs` | screenshots and frame rate of every chapter on the graphics card |
 | `tests/graphics.cjs` | the graphics mode switch and its fallbacks, on the graphics card |
 | `tests/sound.cjs` | the car sound: button, loudness in every chapter, revs equal to the dashboard, chapter cuts. `3d` and `ultra` use the scene's camera, `file` opens `dist/index.html` from disk |
 | `tests/screenshots.cjs` | 3D screenshots of every chapter with the software renderer |
-| `tests/all.cjs` | runs `layout`, `interactions` and `model` in parallel for `npm test` |
+| `tests/all.cjs` | runs `layout`, `interactions`, `model` and `pit` in parallel for `npm test` |
 | `tests/_page.cjs` | shared helpers: local server, page address (`F1_PAGE`), launching the 2D, 3D and GPU browser |
 
-Apart from the exit codes of `layout`, `gpu`, `graphics` and `sound`, the tests do not compare against expected values: they print results that
+Apart from the exit codes of `layout`, `pit`, `gpu`, `graphics` and `sound`, the tests do not compare against expected values: they print results that
 have to be read. Lap times vary by fractions of a second between runs because sector grip is randomised.
 
 ## Console handles (F12)
@@ -64,10 +65,11 @@ have to be read. Lap times vary by fractions of a second between runs because se
 | `F1.car` | car state |
 | `F1.simStep(0.02)` | one simulation step |
 | `F1.warp('brake')` | cut to the next big braking zone |
+| `F1.pitStop()` | send the car through the pit lane; `F1.pit.hold = true` keeps it in the box |
 | `F1.restart()` | restart from the start lights |
 | `F1.view` | scroll position |
 | `F1.shot = { p: [5, 1.2, 3], t: [0, 0.4, 0], fov: 35 }` | camera at `p` looking at `t`, in metres from the car (nose +x, up +y); `null` returns to the chapter's shot |
-| `F1.stage` | renderer, scene, camera, the car (`car`), the pit box with its own car (`pit.car`), the post-processing (`output`) |
+| `F1.stage` | renderer, scene, camera, the car (`car`), the pit box (`pit`), the camera's shots (`rig`), the post-processing (`output`) |
 | `F1.stage.output.degrade()` | the next step of saving quality; `false` when there is none left |
 | `F1.sound.set({ voice: 'deep', volume: 0.5 })` | tunes the car sound live; voices `raw`, `sharp`, `deep`, `classic`, all options in `DEFAULTS` in `src/js/audio/f1-audio.js` |
 | `F1.stage.perf.min = 0` | stops the automatic lowering of quality |

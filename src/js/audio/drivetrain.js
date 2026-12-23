@@ -28,12 +28,13 @@ export class Drivetrain {
 
     this.wait -= dt; this.cut -= dt; this.blip -= dt;
     const want = Math.max(1, car.gear);
-    if (car.mode === 'grid') this.gear = want;
+    const free = car.mode === 'grid' || car.clutch;   /* clutch open: the revs are the driver's, not the wheels' */
+    if (free) this.gear = want;
     else if (this.wait <= 0 && want !== this.gear) {   /* one gear at a time */
       if (want > this.gear) { this.gear++; this.cut = 0.035; this.wait = 0.16; }
       else { this.gear--; this.blip = 0.075; this.wait = 0.13; }
     }
-    const target = car.mode === 'grid' ? car.rpm : this.wheelRpm(this.gear, car.v) * (this.blip > 0 ? 1.04 : 1);
+    const target = free ? car.rpm : this.wheelRpm(this.gear, car.v) * (this.blip > 0 ? 1.04 : 1);
     this.rpm += (target - this.rpm) * (1 - Math.exp(-dt / 0.014));
 
     const spool = this.throttle * clamp(this.rpm / 10500, 0.3, 1);

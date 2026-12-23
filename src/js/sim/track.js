@@ -93,4 +93,4 @@ function at(s) {
 }
 F1.track = { C, N, nrm, tan, kapC, R, rtan, kap, cum, ds, L, Lc, stepC: Lc / N, at, idxAt };
 
-export { C, N, nrm, tan, kapC, R, rtan, kap, cum, ds, L, Lc, at, idxAt };
+export { C, N, nrm, tan, kapC, R, rtan, kap, cum, ds, L, Lc, at, idxAt, offS as off };

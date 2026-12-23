@@ -13,7 +13,7 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 ## Commands
 
 - `npm run dev`: serves `src/` at http://localhost:8080
-- `npm test`: build + `layout`, `interactions`, `model` tests, run in parallel (~1 min)
+- `npm test`: build + `layout`, `interactions`, `model`, `pit` tests, run in parallel (~1 min)
 - `npm run test:gpu`: screenshots and fps of every chapter on the real graphics card (~30 s), from `dist/` or, with `-- src`, from `src/`
 - `npm run test:gpu -- ultra`: the same in the ultra graphics mode; `npm run test:graphics`: the mode switch and its fallbacks
 - `npm run test:sound`: the car sound (`-- 3d`, `-- ultra`, `-- file` for the other ways to run the page)
@@ -24,7 +24,7 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 ## Rules
 
 - Edit only `src/`. `dist/` is generated and not committed.
-- After code changes run `npm test` and read the output: apart from `layout`, the tests do not check results themselves.
+- After code changes run `npm test` and read the output: apart from `layout` and `pit`, the tests do not check results themselves.
 - `src/js/ui/*` import each other in a cycle: top-level code may use only `core`, `state`, `sim/`; the rest only inside functions.
 - The 3D scene (`src/js/scene/`) imports nothing from the page logic, it only reads `window.F1`. The page must work without 3D.
 - Values written by several modules live in `state.js`, not in an exported `let`.
@@ -33,6 +33,7 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 - The car sound (`src/js/audio/`) plays the dashboard's gear and revs: `drivetrain.js` repeats the `car.rpm` formula of `sim/physics.js`, change them together. A chapter whose camera does not travel with the car needs `RIDE` in `ui/sound.js`.
 - Do not toggle `transparent` or `depthWrite` on a material in use: it rebuilds the shader and freezes the picture. Switch between prepared materials instead (see the x-ray view in `scene/car-model.js`).
 - Both cars (`scene/car-model.js` from the GLB, `scene/car.js` as the fallback) share one interface, described at the top of `car.js`: change them together.
+- There is one car: in Pit stop `sim/physics.js` drives it through the pit lane once per visit (`F1.pit`), and the scene only follows. Take its place from `F1.where()`, not from `F1.track.at(car.s)`.
 - Ultra draws the cars as `REAL` and as `STAND_IN` layers (`ultra/stand-ins.js`): a new moving part must be in `MOVERS` in `ultra/night.js`, or its shadow stays still.
 - The new pit lane (`scene/pit-lane.js`, `crew.js`) shows only with `?pit=mockup` until it is finished; without it, or when a file fails, `pit.js` and `trackside.js` build the old one. Keep both working. Positions live only in `scene/pit-layout.js`, which Blender reads too: plain data, no imports.
 - Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`. Skinned meshes are fine; they stay on layer 0.
