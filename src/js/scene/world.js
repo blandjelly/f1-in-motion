@@ -26,6 +26,7 @@ import { makeCar } from './car.js';
 import { makeModelCar } from './car-model.js';
 import { buildEffects } from './effects.js';
 import { buildPit } from './pit.js';
+import { loadPitLane } from './pit-lane.js';
 import { createCameraRig } from './camera.js';
 
 const F1 = window.F1;
@@ -46,7 +47,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, crea
   try { await document.fonts.ready; } catch (e) { /* fonts optional */ }
 
   const { renderer, scene, camera, aniso, quality, targetPR, minFps } = await createStage();
-  const asset = await loadCar(scene);
+  const [asset, lane] = await Promise.all([loadCar(scene), loadPitLane()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
   const T = makeTextures(aniso, rnd);
@@ -60,7 +61,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, crea
   const newCar = opt => (asset ? makeModelCar(asset, opt) : makeCar(T, opt));
   const mainCar = newCar({ xray: kit }); carRoot.add(mainCar.root);
   const fx = buildEffects(scene, carRoot, TR, T, rnd, mainCar.air, kit);
-  const pit = buildPit(scene, TR, newCar, F1);
+  const pit = buildPit(scene, TR, newCar, F1, lane && { ...lane, ribbons, trackside, M });
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig;
   const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit });

@@ -33,6 +33,7 @@ export function surfaces(M, T) {
   M.runoff = ground(plain(0x3a3d43), vec2(13, 30), 0.66, 0.8);
   M.kerb = ground(texture(T.kerbT).rgb.mul(0.7), vec2(1.6, 4), 0.44, 0.55); M.kerb.userData.map = T.kerbT;
   M.pitlane = ground(plain(0x4a4e56), vec2(9, 16), 0.42, 0.55);
+  M.apron = ground(plain(0x77787a), vec2(4, 16), 0.7, 0.82);
   M.white = ground(plain(0xa8a8a4), vec2(1, 4), 0.49, 0.6);
 
   /* the boards' picture runs along the wall: one repeat of the texture is 24 m, four panels */

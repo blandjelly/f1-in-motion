@@ -27,8 +27,8 @@ export function buildTrackside(scene, TR, M, rnd, { strip, add }, kit) {
   scene.add(flashes.object);
   add(strip(-33, -24, 0.004, 0.004, i0, i1, 16), M.pitlane, true);
   add(strip(-24.45, -24.2, 0.01, 0.01, i0, i1, 4), M.white);
-  add(strip(-37, -37, 0, 7.5, i0, i1, 12), M.garage);
-  add(strip(-50, -37, 7.5, 7.5, i0, i1, 20), M.roof);
+  /* pit-lane.js takes these away when it has the building from Blender */
+  const oldPit = [add(strip(-37, -37, 0, 7.5, i0, i1, 12), M.garage), add(strip(-50, -37, 7.5, 7.5, i0, i1, 20), M.roof)];
 
   /* distant city */
   let cityM;
@@ -54,5 +54,5 @@ export function buildTrackside(scene, TR, M, rnd, { strip, add }, kit) {
     flashT += dt;
     if (flashT > 0.05) { flashT = 0; for (let k = 0; k < 6; k++) { const j = Math.floor(Math.random() * flashN), c = Math.floor(Math.random() * crowdN); flashPos.set([crowdPos[c * 3], crowdPos[c * 3 + 1] + 0.1, crowdPos[c * 3 + 2]], j * 3); } for (let k = 0; k < 6; k++) flashPos[Math.floor(Math.random() * flashN) * 3 + 1] = -50; flashes.touch(); }
   }
-  return { updateCity, updateFlashes };
+  return { updateCity, updateFlashes, oldPit, pitSpan: { i0, i1 } };
 }

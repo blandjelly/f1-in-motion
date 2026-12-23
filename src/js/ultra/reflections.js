@@ -18,7 +18,7 @@ export function createReflections(renderer) {
   return {
     texture: target.texture,
     /* copies the surroundings from the real scene */
-    build(world, M) {
+    build(world, M, pitBuilding) {
       const plain = (node, side) => { const m = new THREE.MeshBasicNodeMaterial({ side: side || THREE.FrontSide, fog: true }); m.colorNode = node; return m; };
       const flat = (r, g, b, side) => plain(uniform(new THREE.Color(r, g, b)), side), both = THREE.DoubleSide;
       /* the masts stand every 56 m; a texture repeat of the ground ribbons is `len` metres long */
@@ -42,6 +42,11 @@ export function createReflections(renderer) {
         if (!parts.has(look)) parts.set(look, []);
         parts.get(look).push(g);
       });
+      /* the garages from Blender: their colours and lit ceilings, without lamps */
+      if (pitBuilding) {
+        pitBuilding.traverse(o => { if (o.isMesh) { const m = o.material; o.frustumCulled = false; o.material = plain((m.map ? texture(m.map).rgb : uniform(m.color)).mul(0.22).add(m.emissiveMap ? texture(m.emissiveMap).rgb.mul(m.emissiveIntensity) : 0)); } });
+        scene.add(pitBuilding);
+      }
       for (const [look, list] of parts) { const all = new THREE.Mesh(mergeGeometries(list), look); all.frustumCulled = false; scene.add(all); }
       sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 32, 16), kit.sky()); sky.renderOrder = -1; scene.add(sky);
       take();   /* builds the shaders, or the first moving frame would stop for them */

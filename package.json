@@ -7,6 +7,7 @@
     "build": "node tools/build.mjs",
     "preview": "node tools/serve.mjs dist",
     "car:lite": "node tools/car-lite.mjs",
+    "pit:pack": "node tools/pit-pack.mjs",
     "test": "node tools/build.mjs && node tests/all.cjs",
     "test:layout": "node tests/layout.cjs",
     "test:interactions": "node tests/interactions.cjs",

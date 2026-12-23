@@ -19,6 +19,7 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 - `npm run test:sound`: the car sound (`-- 3d`, `-- ultra`, `-- file` for the other ways to run the page)
 - `npm run build`: `dist/index.html` (CSS and classic JS inside) + `dist/ultra.js` + `dist/assets/` (the car models)
 - `npm run car:lite`: rebuilds `src/assets/f1_car_lite.glb` from `f1_car.glb`
+- `npm run pit:pack`: puts the pit lane models from `../track model/` into `src/assets/`; `?pit=mockup` in the address (`pit=mockup` for `test:gpu`) shows them
 
 ## Rules
 
@@ -33,7 +34,8 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 - Do not toggle `transparent` or `depthWrite` on a material in use: it rebuilds the shader and freezes the picture. Switch between prepared materials instead (see the x-ray view in `scene/car-model.js`).
 - Both cars (`scene/car-model.js` from the GLB, `scene/car.js` as the fallback) share one interface, described at the top of `car.js`: change them together.
 - Ultra draws the cars as `REAL` and as `STAND_IN` layers (`ultra/stand-ins.js`): a new moving part must be in `MOVERS` in `ultra/night.js`, or its shadow stays still.
-- Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`.
+- The new pit lane (`scene/pit-lane.js`, `crew.js`) shows only with `?pit=mockup` until it is finished; without it, or when a file fails, `pit.js` and `trackside.js` build the old one. Keep both working. Positions live only in `scene/pit-layout.js`, which Blender reads too: plain data, no imports.
+- Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`. Skinned meshes are fine; they stay on layer 0.
 - The build order in `scene/world.js` fixes the seeded `rnd()` sequence: add new random elements at the end.
 - The chapter number (order of `<section>` in `<main>`) ties together `pose()` in `scene/camera.js` and the `w(k)` weights in `scene/world.js`.
 - CSS dimensions always as `calc(Npx*var(--s))`.
@@ -56,4 +58,5 @@ The commit author is set locally to the GitHub noreply address.
 1. Done: the car from the Blender model (light version) in the classic mode.
 2. Done: the ultra graphics mode on WebGPU with the full car model.
 3. Done: night lighting and post-processing for ultra (floodlights as real lights, reflections, temporal antialiasing, motion blur).
-4. Later: better materials and objects around the circuit, publishing.
+4. In progress: the pit lane from Blender models. Grey boxes and the crew's skeleton are in; next are the real models, then the animations.
+5. Later: better materials and objects around the circuit, publishing.

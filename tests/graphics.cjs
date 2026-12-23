@@ -60,6 +60,16 @@ const ready = (p, mode) => p.waitForFunction(m => window.F1 && F1.ready3d && F1.
       const s = await state(p);
       check('a slow download without a known size still ends in ultra', s.mode === 'ultra' && s.webgpu, s);
     },
+    async pitLane(opened) {   // the pit lane from Blender: only when the address asks for it, and never a reason to fail
+      const site = p => p.evaluate(() => ({ mode: F1.gfx.mode, site: !!F1.stage.pit.site, crew: F1.stage.pit.team ? F1.stage.pit.team.figures.length : 0 }));
+      for (const mode of ['classic', 'ultra']) {
+        const { page: p, errors } = await open(browser(opened), { folder, query: `?gfx=${mode}&pit=mockup` }), s = await site(p);
+        check(`${mode}: ?pit=mockup shows the new pit lane`, s.mode === mode && s.site && s.crew === 16 && !errors.length, { ...s, errors });
+        await p.close();
+      }
+      const { page: p } = await open(browser(opened, q => q.route('**/pit_lane.glb', r => r.abort())), { folder, query: '?gfx=ultra&pit=mockup' }), s = await site(p);
+      check('without its file: the old pit lane, still in ultra', s.mode === 'ultra' && !s.site, s);
+    },
     async noModel(opened) {
       const { page: p } = await open(browser(opened, q => q.route('**/f1_car.glb', r => r.abort())), { folder, query: '?gfx=ultra' });
       const s = await state(p);
