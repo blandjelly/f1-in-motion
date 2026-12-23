@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 "Formula 1 in motion": a scroll-driven page about F1 dynamics with a 3D car (Three.js from a CDN) and a physics model.
-Page content is in British English (tyres, metres, colour). Code and docs are in English.
+Page content is in British English (tyres, metres, colour). Code and all documentation are in English,
+also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, `../track model/`, `../bolid model/`).
 **Talk to the user in Polish.**
 
 ## Where to look
@@ -36,6 +37,7 @@ Page content is in British English (tyres, metres, colour). Code and docs are in
 - There is one car: in Pit stop `sim/physics.js` drives it through the pit lane once per visit (`F1.pit`), and the scene only follows. Take its place from `F1.where()`, not from `F1.track.at(car.s)`.
 - Ultra draws the cars as `REAL` and as `STAND_IN` layers (`ultra/stand-ins.js`): a new moving part must be in `MOVERS` in `ultra/night.js`, or its shadow stays still.
 - The new pit lane (`scene/pit-lane.js`, `crew.js`) shows only with `?pit=mockup` until it is finished; without it, or when a file fails, `pit.js` and `trackside.js` build the old one. Keep both working. Positions live only in `scene/pit-layout.js`, which Blender reads too: plain data, no imports.
+- The crew's clips fit the times in `scene/pit.js` and the places in `CREW` exactly: change them only together with `../track model/lib/crew.py`.
 - Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`. Skinned meshes are fine; they stay on layer 0.
 - The build order in `scene/world.js` fixes the seeded `rnd()` sequence: add new random elements at the end.
 - The chapter number (order of `<section>` in `<main>`) ties together `pose()` in `scene/camera.js` and the `w(k)` weights in `scene/world.js`.
@@ -59,5 +61,5 @@ The commit author is set locally to the GitHub noreply address.
 1. Done: the car from the Blender model (light version) in the classic mode.
 2. Done: the ultra graphics mode on WebGPU with the full car model.
 3. Done: night lighting and post-processing for ultra (floodlights as real lights, reflections, temporal antialiasing, motion blur).
-4. In progress: the pit lane from Blender models. The garages, wheels, trolleys, wheel guns, jacks and helmets are real models; the garage equipment, gantry and pit wall are still grey boxes, and the crew stands in fixed poses.
+4. In progress: the pit lane from Blender models. All models and the crew's animations are in; left: a lighter crew for classic, tuning, and making it the default.
 5. Later: better materials and objects around the circuit, publishing.

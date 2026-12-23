@@ -35,13 +35,14 @@ export const SLOTS = {
   pit_wall_rail: []                       /* every 4 m along the platform, filled in by pit-lane.js */
 };
 
-/* the crew: where each person stands, what they look at, their role. Wheels are at x 1.7 / -1.7, z 0.8 */
+/* the crew: where each person stands, what they look at, their role. Wheels are at x 1.7 / -1.7, z 0.8. The clips are made for these
+   places (track model/lib/crew.py): the people at the wheels face the car squarely */
 const wheels = [[1.7, 1], [1.7, -1], [-1.7, 1], [-1.7, -1]].flatMap(([x, s]) => {
   const out = Math.sign(x);               /* the old wheel leaves towards the end of the car, the new one waits on the inside */
   return [
-    { role: 'gun', x, z: s * 1.72, tx: x, tz: 0 },
-    { role: 'off', x: x + out * 0.85, z: s * 1.45, tx: x, tz: s * 0.8 },
-    { role: 'on', x: x - out * 0.85, z: s * 1.9, tx: x, tz: s * 0.8 }
+    { role: 'gun', x, z: s * 2.05, tx: x, tz: 0 },
+    { role: 'off', x: x + out * 0.75, z: s * 1.8, tx: x + out * 0.75, tz: 0 },
+    { role: 'on', x: x - out * 0.8, z: s * 1.95, tx: x - out * 0.8, tz: 0 }
   ];
 });
 export const CREW = [

@@ -7,7 +7,9 @@ import { makeInternals } from './internals.js';
    Both cars (this one and makeModelCar in car-model.js) have the same interface, in car axes: nose +x, up +y, left -z:
      root, body                  root sits on the ground between the axles; body pitches and rolls
      update(dt, v, steer, pitch, roll, flapOpen, temps)
-     setCompound(name), setRain(on), slideWheels(out)    tyre colours, rear light, wheels moved outwards by out metres
+     setCompound(name), setRain(on)                      tyre colours, rear light
+     slideWheels(out, shown)     wheels moved outwards by out metres; shown: false while the crew have them in their hands
+     spareWheel()                a look for loose wheels: { material(name), setCompound(name) }, or null
      setXray(x, dt, mode)        x-ray view of the power unit (only with opt.xray: the shader kit, see kit.js)
      onboard {p, t}              cockpit camera position and target, in body space
      wheelPos [[x, z] x 4], ends [front, rear]           for placing the pit crew
@@ -169,7 +171,8 @@ function makeCar(T, opt = {}) {
     air: { top: 1.08, tip: [-2.6, 1.06, 0.82] },
     setCompound(name) { bandM.color.set(COMPOUND[name]); },
     setRain(on) { rain.material = on ? rainOn : rainOff; },
-    slideWheels(out) { wheels.forEach((w, k) => { w.steer.position.z = Math.sign(w.steer.position.z) * ((k < 2 ? 0.8 : 0.76) + out); }); }
+    slideWheels(out, shown = true) { wheels.forEach((w, k) => { w.steer.visible = shown; w.steer.position.z = Math.sign(w.steer.position.z) * ((k < 2 ? 0.8 : 0.76) + out); }); },
+    spareWheel: () => null
   };
   /* x-ray internals and energy flow (lapping car only) */
   if (opt.xray) {

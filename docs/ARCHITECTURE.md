@@ -228,7 +228,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models, only with `?pit=mockup`: loads `pit_lane.glb` and `pit_crew.glb`, puts up the garages, gantry, tyres and pit wall, takes away the old building. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
-| `crew.js` | the crew with skeletons: one mechanic cloned 16 times, a clip per role, helmets and tools that follow them |
+| `crew.js` | the crew with skeletons: one mechanic cloned 16 times, three clips per role (waiting, the stop by the clock of `F1.pit`, afterwards), and the helmets, wheel guns and wheels that follow the bones |
 | `camera.js` | `pose(k)` – the shot for chapter `k`; smooth blends between chapters, a crane shot from Pit stop to Eras; `pitShot()` follows the car through the pit stop; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel |
 | `post.js` | classic post-processing: 4x multisampling and bloom (`UnrealBloomPass`) |
 | `index.js` | entry point of the classic mode, loads the light car model |

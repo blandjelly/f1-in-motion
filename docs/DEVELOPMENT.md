@@ -150,8 +150,12 @@ npm run pit:pack
 
 Each model is a node of that file, named as in `SLOTS` in `src/js/scene/pit-layout.js`. All plain colours share the material
 `M_Pit_Palette`, a texture of a few pixels that must not be resized or blurred; shading in corners is in the vertex colours. The
-same command packs the mechanic, `pit_crew.glb`: a Mixamo skeleton with one clip per role (`Crew_Gun`, `Crew_Off`, `Crew_On`,
-`Crew_Jack`, `Crew_Hold`).
+same command adds `car_wheel`, the wheel the mechanics carry, taken from `f1_car_lite.glb`: run it again after `npm run car:lite`.
+
+It also packs the mechanic, `pit_crew.glb`: a Mixamo skeleton with three clips per role, for example `Crew_Gun_Wait` (loop),
+`Crew_Gun_Change` (once, from 1.5 s before the car stands to 3.5 s after) and `Crew_Gun_After` (loop). The bone `Prop` is the place
+of the wheel or wheel gun in the hands. The clips are made for the times and distances at the top of `src/js/scene/pit.js` and for
+`CREW` in `pit-layout.js`: change them together with `../track model/lib/crew.py`, or hands and feet will slide.
 
 ## Publishing as a Claude artifact
 
