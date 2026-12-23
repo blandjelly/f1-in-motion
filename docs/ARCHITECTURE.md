@@ -68,11 +68,12 @@ index.html
 | Three.js | 0.170, WebGL | 0.188, `WebGPURenderer` |
 | entry point | `scene/index.js` | `ultra/index.js` |
 | car model | `f1_car_lite.glb` | `f1_car.glb` |
+| pit lane and crew | `pit_lane_lite.glb`, `pit_crew_lite.glb` | `pit_lane.glb`, `pit_crew.glb` |
 | shaders | `scene/kit.js` (GLSL) | `ultra/kit.js` (TSL) |
 | lights | `scene/lights.js`: one key light that follows the car | `ultra/night.js`: every floodlight and LED board |
 | output | `scene/post.js` (`EffectComposer`) | `ultra/post.js` (`RenderPipeline`) |
 
-Both entry points call `startScene()` in `scene/world.js` and hand it their renderer, shader kit, lights, car model and
+Both entry points call `startScene()` in `scene/world.js` and hand it their renderer, shader kit, lights, car model, pit lane models and
 post-processing (the interfaces are described at the top of `world.js`); the circuit, the cars, the pit stop, the effects, the camera and the frame update are the same code. The
 shared modules import `three` and `three/addons/`, and the import map decides which version that is. A page can hold only one version, so
 `gfx.js` fixes the mode before any 3D module loads, and the button in the top bar reloads the page.
@@ -226,12 +227,13 @@ several modules write on an object, such as `ui` in `state.js`.
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
 | `effects.js` | airflow lines (Corners), speed streaks, sparks from the floor, racing-line light trail and beacon (Eras) |
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
-| `pit-lane.js` | the pit lane from Blender models, only with `?pit=mockup`: loads `pit_lane.glb` and `pit_crew.glb`, puts up the garages, gantry, tyres and pit wall, takes away the old building. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
+| `pit-lane.js` | the pit lane from Blender models: loads the two files it is given, puts up the garages, gantry, tyres and pit wall, takes away the building made in code, which stays when a file does not load. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
 | `crew.js` | the crew with skeletons: one mechanic cloned 16 times, three clips per role (waiting, the stop by the clock of `F1.pit`, afterwards), and the helmets, wheel guns and wheels that follow the bones |
+| `hoses.js` | the air hoses from the gantry to the wheel guns, a curve that follows the hands |
 | `camera.js` | `pose(k)` – the shot for chapter `k`; smooth blends between chapters, a crane shot from Pit stop to Eras; `pitShot()` follows the car through the pit stop; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel |
 | `post.js` | classic post-processing: 4x multisampling and bloom (`UnrealBloomPass`) |
-| `index.js` | entry point of the classic mode, loads the light car model |
+| `index.js` | entry point of the classic mode, loads the light models of the car and the pit lane |
 | `world.js` | assembly, `resize()`, `perfWatch()` (if the page stays below the mode's limit for ~4 s, first asks the output to give up an effect with `degrade()`, then lowers the 3D resolution; the limit is 40 fps in classic and 54 in ultra, less on a screen under 60 Hz), `F1.render` |
 
 **Randomness is deterministic.** Textures, crowd, city and streaks share one `rnd` generator (seed 11). The build
@@ -245,7 +247,7 @@ The same scene as in classic, with physically based lighting and a picture built
 
 | Module | Contents |
 |---|---|
-| `index.js` | entry point: hands `world.js` the modules below and loads the full car model |
+| `index.js` | entry point: hands `world.js` the modules below and loads the full models of the car and the pit lane |
 | `stage.js` | WebGPU renderer, exposure, `minFps` |
 | `kit.js` | the shaders of `scene/kit.js` written in TSL; people and dust are small lit bodies instead of glowing points |
 | `surfaces.js` | shine of the asphalt, kerbs and pit lane, brightness of the LED boards and lamps, the dark ground under the cars |

@@ -9,6 +9,7 @@
                       result of buildCircuit(), pit of buildPit(); update() is called every frame before output.render(),
                       its arguments are listed at the call
      loadCar(scene)   promise of the prepared car model, or of null for the car built in code
+     loadLane()       promise of the pit lane's models (loadPitLane() in pit-lane.js), or of null for the one built in code
      createOutput(renderer, scene, camera)
                       { render(dt), resize(pixelRatio), degrade(), compile(), finished() }: post-processing. compile()
                       is a promise of the shaders of all visible objects, also outside the picture; finished() a promise
@@ -26,7 +27,6 @@ import { makeCar } from './car.js';
 import { makeModelCar } from './car-model.js';
 import { buildEffects } from './effects.js';
 import { buildPit } from './pit.js';
-import { loadPitLane } from './pit-lane.js';
 import { createCameraRig } from './camera.js';
 
 const F1 = window.F1;
@@ -39,7 +39,7 @@ function measureRefresh() {
   return () => { on = false; gaps.sort((a, b) => a - b); return gaps.length > 20 ? 1000 / Math.max(1, gaps[gaps.length >> 2]) : 50; };
 }
 
-export async function startScene({ createStage, kit, createLights, loadCar, createOutput }) {
+export async function startScene({ createStage, kit, createLights, loadCar, loadLane, createOutput }) {
   const refresh = measureRefresh();
   const TR = F1.track, car = F1.car, view = F1.view;
   /* one seeded sequence for the whole scene: keep the build order below, or the look changes */
@@ -47,7 +47,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, crea
   try { await document.fonts.ready; } catch (e) { /* fonts optional */ }
 
   const { renderer, scene, camera, aniso, quality, targetPR, minFps } = await createStage();
-  const [asset, lane] = await Promise.all([loadCar(scene), loadPitLane()]);
+  const [asset, lane] = await Promise.all([loadCar(scene), loadLane()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
   const T = makeTextures(aniso, rnd);

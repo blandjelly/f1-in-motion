@@ -3,6 +3,7 @@ import { V3, W3, sstep } from './util.js';
 import { mergeByMaterial } from './merge.js';
 import { buildPitLane } from './pit-lane.js';
 import { buildCrew } from './crew.js';
+import { buildHoses } from './hoses.js';
 import { CREW, SLOTS } from './pit-layout.js';
 
 /* the stop with the models: the crew's clips (track model/lib/crew.py) are made for exactly these numbers. Times are seconds since the car stands */
@@ -12,7 +13,7 @@ const RESET = 8;                                    /* the car is long gone: eve
 /* the jacks with their people, from where they work: the front one is pulled off the nose, then aside; the rear one steps in behind the car */
 const JACKS = [
   t => [0.35 * sstep(1.8, 2.08, t), 1.5 * sstep(1.9, 2.45, t)],
-  t => [-0.9 * (1 - sstep(-0.4, 0.08, t)), 1.45 * (1 - sstep(-0.62, -0.08, t))]
+  t => [-0.9 * (1 - sstep(-0.55, 0.12, t)), 1.4 * (1 - sstep(-0.6, 0.1, t))]
 ];
 
 /* ---------- the pit box and its crew ----------
@@ -31,12 +32,13 @@ export function buildPit(scene, TR, car, F1, lane) {
   }
   const crew = [];
   const pitRed = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.4, 0.25), toneMapped: false }), pitGreen = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 6, 1.2), toneMapped: false });
-  let pitLamp, team = null, site = null, jacks = [];
+  let pitLamp, team = null, site = null, hoses = null, jacks = [];
   if (lane) {
     pitRoot.updateMatrixWorld(true);
     const ground = new THREE.Group(); ground.position.copy(pitRoot.position); ground.rotation.copy(pitRoot.rotation); scene.add(ground); ground.updateMatrixWorld(true);
     site = buildPitLane(scene, ground, lane, lane.ribbons, lane.trackside, lane.M);
     team = buildCrew(lane, pitRoot, CREW, car.spareWheel, [TAKE, GIVE]);
+    hoses = buildHoses(pitRoot, team.figures.filter(f => f.role === 'gun'));
     /* the loader numbers equal names: lever, lever_1 */
     jacks = ['jack_front', 'jack_rear'].map(name => { const s = SLOTS[name][0], g = lane.models.get(name).clone(); g.position.set(s.x, 0, s.z); g.rotation.y = s.yaw; g.traverse(o => { o.castShadow = o.receiveShadow = true; }); pitRoot.add(g); return { g, x: s.x, lever: g.children.find(o => /^lever/.test(o.name)), man: team.figures.find(f => f.role === 'jack' && f.x * s.x > 0) }; });
   } else {
@@ -93,7 +95,7 @@ export function buildPit(scene, TR, car, F1, lane) {
         g.position.set(x + dx, 0, dz); man.g.position.set(man.x + dx, 0, dz); lever.rotation.x = LEVER[k] * lift;
       });
       site.setSignal(s.phase === 3);
-      if (pitRoot.visible) team.update(dt, t, [s.worn, s.tyre]);
+      if (pitRoot.visible) { team.update(dt, t, [s.worn, s.tyre]); hoses.update(); }
     } else {
       const front = FRONT_ASIDE * (inBox ? sstep(1.75, 2.05, u) : 1 - sstep(4, 6, s.gone)), rear = REAR_ASIDE * (inBox ? 1 - sstep(-1.6, -0.1, s.d) : sstep(3, 5, s.gone));
       crew.forEach(c => {

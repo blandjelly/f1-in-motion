@@ -1,8 +1,11 @@
 // Puts the pit lane models on the page. They are made in Blender outside this repository, in "track model/":
-//   assets/<name>/<name>.glb, one file per model   →  src/assets/pit_lane.glb, one node per model
-//   export/pit_crew.glb, the mechanic with clips   →  src/assets/pit_crew.glb
-// The wheel the mechanics carry comes from the light car (src/assets/f1_car_lite.glb): shapes only, see spareWheel() in car-model.js.
-// Equal materials and textures are stored once, geometry is compressed (meshopt), large textures become WebP.
+//   assets/<name>/<name>.glb, one file per model        →  src/assets/pit_lane.glb, one node per model
+//   assets/<name>/lite/<name>.glb, its light version    →  src/assets/pit_lane_lite.glb, for the classic mode
+//   export/pit_crew.glb, the mechanic with clips        →  src/assets/pit_crew.glb
+//   export/pit_crew_lite.glb, the light mechanic        →  src/assets/pit_crew_lite.glb
+// The wheel the mechanics carry comes from the light car (src/assets/f1_car_lite.glb): shapes only, see spareWheel()
+// in car-model.js; the light files get it simplified once more.
+// Equal materials and textures are stored once, geometry is compressed (meshopt), large textures become WebP, smaller in the light files.
 // Usage: node tools/pit-pack.mjs [folder of the models = "../track model/assets"]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,15 +13,20 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { Document, Logger, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, mergeDocuments, meshopt, prune, resample, textureCompress, unpartition } from '@gltf-transform/functions';
-import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { compactPrimitive, dedup, mergeDocuments, meshopt, prune, resample, textureCompress, unpartition } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'src', 'assets');
-const models = path.resolve(process.argv[2] || path.join(root, '..', 'track model', 'assets')), crew = path.join(models, '..', 'export', 'pit_crew.glb');
-await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
+const models = path.resolve(process.argv[2] || path.join(root, '..', 'track model', 'assets')), crews = path.join(models, '..', 'export');
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 
-const webp = quality => textureCompress({ encoder: sharp, targetFormat: 'webp', quality, pattern: /^(?!.*palette)/ });   /* the palette's swatches must stay exact */
+/* the palette's swatches must stay exact. size: the longest side in the light files; the signs keep theirs, they are read */
+const webp = (quality, size) => async doc => {
+  const go = (pattern, resize) => textureCompress({ encoder: sharp, targetFormat: 'webp', quality, pattern, resize });
+  await doc.transform(...(size ? [go(/^(?!.*(palette|signs))/, [size, size]), go(/signs/)] : [go(/^(?!.*palette)/)]));
+};
+const WHEEL_MM = 2.5;   /* how far the light wheel may be from the one on the car, in millimetres */
 async function save(doc, name) {
   await doc.transform(unpartition(), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 16, quantizeTexcoord: 14, quantizeColor: 8 }));
   await io.write(path.join(out, name), doc);
@@ -27,7 +35,7 @@ async function save(doc, name) {
 }
 
 /* the front left wheel without the brake: outer side +x, centre at the origin. The page gives it the car's own materials by name */
-async function addWheel(doc, scene) {
+async function addWheel(doc, scene, lite) {
   const car = await io.read(path.join(out, 'f1_car_lite.glb')), spin = car.getRoot().listNodes().find(n => n.getName() === 'Wheel_FL_Spin');
   const at = spin.getWorldTranslation(), wheel = doc.createNode('car_wheel'), buffer = doc.getRoot().listBuffers()[0]; scene.addChild(wheel);
   spin.traverse(n => {
@@ -38,30 +46,40 @@ async function addWheel(doc, scene) {
       const copy = a => doc.createAccessor().setType(a.getType()).setArray(a.getArray().slice()).setNormalized(a.getNormalized()).setBuffer(buffer);
       const q = doc.createPrimitive().setIndices(copy(p.getIndices())).setMaterial(doc.createMaterial(name).setBaseColorFactor([0.02, 0.02, 0.02, 1]));
       for (const s of p.listSemantics()) q.setAttribute(s, copy(p.getAttribute(s)));
+      if (lite) {
+        const idx = q.getIndices(), pos = q.getAttribute('POSITION'), nor = q.getAttribute('NORMAL'), P = new Float32Array(pos.getCount() * 3), N = P.slice(), v = [];
+        for (let i = 0; i < pos.getCount(); i++) { P.set(pos.getElement(i, v), i * 3); N.set(nor.getElement(i, v), i * 3); }
+        const [ix] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(idx.getArray()), P, 3, N, 3, [0.004, 0.004, 0.004], null, 0, WHEEL_MM / 1000 / Math.hypot(m[0], m[1], m[2]), ['ErrorAbsolute']);
+        idx.setArray(ix); compactPrimitive(q);
+      }
       wheel.addChild(doc.createNode(name).setMatrix(m).setMesh(doc.createMesh(name).addPrimitive(q)));
     }
   });
 }
 
-{
+for (const [sub, target] of [['', 'pit_lane.glb'], ['lite', 'pit_lane_lite.glb']]) {
   const doc = new Document(), scene = doc.createScene('PitLane'); doc.setLogger(new Logger(Logger.Verbosity.WARN));
   for (const name of fs.readdirSync(models).sort()) {
-    const file = path.join(models, name, name + '.glb');
-    if (fs.existsSync(file)) mergeDocuments(doc, await io.read(file));
+    const file = [sub, ''].map(d => path.join(models, name, d, name + '.glb')).find(f => fs.existsSync(f));
+    if (!file) continue;
+    if (sub && !file.includes(path.sep + sub + path.sep)) console.warn(`${name}: no light version, ${target} gets the full one`);
+    mergeDocuments(doc, await io.read(file));
   }
   for (const s of doc.getRoot().listScenes()) if (s !== scene) { for (const n of s.listChildren()) scene.addChild(n); s.dispose(); }
   doc.getRoot().setDefaultScene(scene);
-  await doc.transform(dedup({ keepUniqueNames: false }), prune({ keepAttributes: false, keepLeaves: true, keepSolidTextures: true }), webp(82));
-  await addWheel(doc, scene);
-  await save(doc, 'pit_lane.glb');
+  await doc.transform(dedup({ keepUniqueNames: false }), prune({ keepAttributes: false, keepLeaves: true, keepSolidTextures: true }), webp(82, sub && 512));
+  await addWheel(doc, scene, !!sub);
+  await save(doc, target);
 }
-if (fs.existsSync(crew)) {
-  const doc = await io.read(crew); doc.setLogger(new Logger(Logger.Verbosity.WARN));
+for (const target of ['pit_crew.glb', 'pit_crew_lite.glb']) {
+  let file = path.join(crews, target);
+  if (!fs.existsSync(file)) { file = path.join(crews, 'pit_crew.glb'); console.warn(`${target}: not found, the full one is used`); }
+  const doc = await io.read(file); doc.setLogger(new Logger(Logger.Verbosity.WARN));
   /* bones only turn: of the moves and scales in the file, just the moves of the hips and of the thing in the hands mean anything */
   for (const a of doc.getRoot().listAnimations()) for (const c of a.listChannels()) {
     const p = c.getTargetPath(), bone = c.getTargetNode()?.getName() || '';
     if (p === 'scale' || (p === 'translation' && !/(Hips|Prop)$/.test(bone))) { c.getSampler().dispose(); c.dispose(); }
   }
   await doc.transform(resample(), dedup(), prune({ keepAttributes: false, keepLeaves: true }), webp(85));
-  await save(doc, 'pit_crew.glb');
+  await save(doc, target);
 }

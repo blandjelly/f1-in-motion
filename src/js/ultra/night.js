@@ -15,6 +15,7 @@ const MAST_LIGHT = 2.6;   /* on the track's centre line beside a mast */
 const PIT = { color: new THREE.Color(0.93, 0.96, 1), power: 130, angle: 1.2, penumbra: 0.8, reach: 26 };
 const GARAGE = { color: new THREE.Color(1, 0.96, 0.9), power: 42, angle: 1.35, penumbra: 0.6, reach: 9 };
 const FACADE = { color: new THREE.Color(1, 0.96, 0.9), power: 26, angle: 1.3, penumbra: 1, reach: 14 };
+const UPSTAIRS = { color: new THREE.Color(1, 0.96, 0.9), power: 120, angle: 0.85, penumbra: 1, reach: 16 };
 const STAND = { color: new THREE.Color(1, 0.95, 0.88), power: 170, angle: 1.15, penumbra: 0.9, reach: 45 };
 /* the four panels of the LED boards, see ledT in textures.js; one light per 6 m panel, LED_N on each side of the track */
 const PANELS = [[1, 0.09, 0.05], [0.16, 0.16, 0.17], [0.75, 0.5, 0.48], [0.1, 0.3, 1]].map(c => new THREE.Color(...c));
@@ -41,11 +42,12 @@ export function createNight({ scene, TR, M, circuit, car, pit }, reflections) {
     addLamp({ ...MAST, power: MAST_LIGHT * d ** 3 / p.y }, p, m.aim);
   });
   for (let i = pitAt - 226; i <= pitAt + 60; i += 6) addLamp(PIT, at(i, -36, 6.6), at(i, -28.5, 0));
-  /* the pit building from Blender (scene/pit-lane.js): a lamp in every garage, a second one in ours */
+  /* the pit building from Blender (scene/pit-lane.js): a lamp in every garage, a second one in ours, and two outside: for the boards over the doors and for the upper floor */
   if (pit.site) for (const { x } of pit.site.modules) {
     const near = Math.abs(x - 8) < 13, here = (dx, h, z) => new V3(x + dx, h, z).applyMatrix4(pit.root.matrixWorld);
     for (const dx of near ? [-3, 3] : [0]) spot(GARAGE, here(dx, 3.3, near ? 12 : 9.6), here(dx, 0, near ? 11.6 : 10.4));
     spot(FACADE, here(0, 6.2, 5.2), here(0, 3.2, 8.5));
+    spot(UPSTAIRS, here(0, 8.6, 3), here(0, 6, 8.9));
   }
   for (let i = pitAt - 224; i <= pitAt + 60; i += 12) spot(STAND, at(i, 20, 15), at(i, 32, 5));
 

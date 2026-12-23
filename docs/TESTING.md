@@ -26,7 +26,7 @@ npm run test:gpu -- 2560x1440 name=after only=2,6
 
 `gpu.cjs` runs Chromium on the computer's graphics card without vsync, saves a picture of every chapter as
 `tests/out/<name>-<number>-<id>.jpg` and prints the frame rate. All arguments are optional; `src` tests the source without a
-build, `ultra` runs the ultra graphics mode, `pit=mockup` the pit lane under construction. Next to the frame rate it prints the draw calls and triangles of
+build, `ultra` runs the ultra graphics mode, `cpu=4` slows the processor down four times, closer to a laptop's. Next to the frame rate it prints the draw calls and triangles of
 one frame, all passes together. Any console error, or a car model that did not load, is listed on the last line.
 
 ```powershell
@@ -34,7 +34,7 @@ npm run test:graphics
 ```
 
 `graphics.cjs` checks the mode switch: classic by default, the button, the stored choice, and the way back to classic when
-WebGPU, the graphics card or the car model is missing or the graphics card stops. It also opens the pit lane under construction in both modes and without its file. It exits with 1 if a check fails.
+WebGPU, the graphics card or the car model is missing or the graphics card stops. It also checks that each mode loads its own pit lane files, and what happens when one is missing or never arrives. It exits with 1 if a check fails.
 
 `screenshots.cjs` uses a software renderer (SwiftShader) instead, for computers without a graphics card: it is slow and the
 simulation runs in slow motion, which says nothing about real performance.
