@@ -17,10 +17,11 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - `npm test`: build + `layout`, `interactions`, `model`, `pit` tests, run in parallel (~1 min)
 - `npm run test:gpu`: screenshots and fps of every chapter on the real graphics card (~30 s), from `dist/` or, with `-- src`, from `src/`
 - `npm run test:gpu -- ultra`: the same in the ultra graphics mode; `npm run test:graphics`: the mode switch and its fallbacks
+- `npm run test:motion -- <chapter> [ultra] [env=mockup]`: consecutive frames of a chapter, finds flicker
 - `npm run test:sound`: the car sound (`-- 3d`, `-- ultra`, `-- file` for the other ways to run the page)
 - `npm run build`: `dist/index.html` (CSS and classic JS inside) + `dist/ultra.js` + `dist/assets/` (the models)
 - `npm run car:lite`: rebuilds `src/assets/f1_car_lite.glb` from `f1_car.glb`
-- `npm run pit:pack`: puts the pit lane models from `../track model/` into `src/assets/`: the full ones for ultra, the light ones (`..._lite.glb`) for classic
+- `npm run pit:pack`: puts the pit lane models from `../track model/` into `src/assets/`: the full ones for ultra, the light ones (`..._lite.glb`) for classic; `-- --env` packs only the surroundings
 
 ## Rules
 
@@ -39,6 +40,8 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - The pit lane comes from models (`scene/pit-lane.js`, `crew.js`, `hoses.js`); when a file fails, `pit.js` and `trackside.js` build a simpler one in code. Keep both working. Every model has a full and a light version with the same nodes, places and clips: change them together. Positions live only in `scene/pit-layout.js`, which Blender reads too: plain data, no imports.
 - The crew's clips fit the times in `scene/pit.js` and the places in `CREW` exactly: change them only together with `../track model/lib/crew.py`.
 - Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`. Skinned meshes are fine; they stay on layer 0.
+- Surroundings from Blender (`scene/environment.js`, models `environment.glb`) show only with `?env=mockup`; the ones built in code in `circuit.js` and `trackside.js` stay as the fallback. Positions live only in `scene/env-layout.js`, the chapters' cameras in `scene/shots.js`, both read by Blender: plain data, no imports. After changing them run `python "../track model/lib/pit.py" layout --check`.
+- Draw calls are the limit in both modes, not triangles: merge by material, bake the crowd, leave no empty groups behind.
 - The build order in `scene/world.js` fixes the seeded `rnd()` sequence: add new random elements at the end.
 - The chapter number (order of `<section>` in `<main>`) ties together `pose()` in `scene/camera.js` and the `w(k)` weights in `scene/world.js`.
 - CSS dimensions always as `calc(Npx*var(--s))`.
@@ -62,4 +65,5 @@ The commit author is set locally to the GitHub noreply address.
 2. Done: the ultra graphics mode on WebGPU with the full car model.
 3. Done: night lighting and post-processing for ultra (floodlights as real lights, reflections, temporal antialiasing, motion blur).
 4. Done: the pit lane from Blender models with an animated crew, and light versions of all of it for classic.
-5. Later: better materials and objects around the circuit, publishing.
+5. In progress: grandstands, trackside and city (`../surroundings-plan.md`). Wave 0, the grey-box mockup, is behind `?env=mockup`.
+6. Later: publishing.

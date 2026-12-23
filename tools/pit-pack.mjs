@@ -1,12 +1,14 @@
-// Puts the pit lane models on the page. They are made in Blender outside this repository, in "track model/":
+// Puts the models of the pit lane and of the surroundings on the page. They are made in Blender outside this repository, in "track model/":
 //   assets/<name>/<name>.glb, one file per model        →  src/assets/pit_lane.glb, one node per model
 //   assets/<name>/lite/<name>.glb, its light version    →  src/assets/pit_lane_lite.glb, for the classic mode
+//   the same for the models around the track, those named in SLOTS of src/js/scene/env-layout.js
+//                                                       →  src/assets/environment.glb, environment_lite.glb
 //   export/pit_crew.glb, the mechanic with clips        →  src/assets/pit_crew.glb
 //   export/pit_crew_lite.glb, the light mechanic        →  src/assets/pit_crew_lite.glb
 // The wheel the mechanics carry comes from the light car (src/assets/f1_car_lite.glb): shapes only, see spareWheel()
 // in car-model.js; the light files get it simplified once more.
 // Equal materials and textures are stored once, geometry is compressed (meshopt), large textures become WebP, smaller in the light files.
-// Usage: node tools/pit-pack.mjs [folder of the models = "../track model/assets"]
+// Usage: node tools/pit-pack.mjs [folder of the models = "../track model/assets"] [--env: only the surroundings]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,14 +17,16 @@ import { Document, Logger, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { compactPrimitive, dedup, mergeDocuments, meshopt, prune, resample, textureCompress, unpartition } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { SLOTS } from '../src/js/scene/env-layout.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'src', 'assets');
-const models = path.resolve(process.argv[2] || path.join(root, '..', 'track model', 'assets')), crews = path.join(models, '..', 'export');
+const models = path.resolve(process.argv.slice(2).find(a => !a.startsWith('--')) || path.join(root, '..', 'track model', 'assets')), crews = path.join(models, '..', 'export');
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 
 /* the palette's swatches must stay exact. size: the longest side in the light files; the signs keep theirs, they are read */
 const webp = (quality, size) => async doc => {
+  for (const t of doc.getRoot().listTextures()) t.setURI(t.getName() + '.png');   /* a pattern is tried on the name and on the address: with an empty address, one that excludes names would match everything */
   const go = (pattern, resize) => textureCompress({ encoder: sharp, targetFormat: 'webp', quality, pattern, resize });
   await doc.transform(...(size ? [go(/^(?!.*(palette|signs))/, [size, size]), go(/signs/)] : [go(/^(?!.*palette)/)]));
 };
@@ -57,9 +61,12 @@ async function addWheel(doc, scene, lite) {
   });
 }
 
-for (const [sub, target] of [['', 'pit_lane.glb'], ['lite', 'pit_lane_lite.glb']]) {
-  const doc = new Document(), scene = doc.createScene('PitLane'); doc.setLogger(new Logger(Logger.Verbosity.WARN));
+const envOnly = process.argv.includes('--env'), around = name => name in SLOTS;
+for (const [sub, target, env] of [['', 'pit_lane.glb'], ['lite', 'pit_lane_lite.glb'], ['', 'environment.glb', true], ['lite', 'environment_lite.glb', true]]) {
+  if (envOnly && !env) continue;
+  const doc = new Document(), scene = doc.createScene(env ? 'Environment' : 'PitLane'); doc.setLogger(new Logger(Logger.Verbosity.WARN));
   for (const name of fs.readdirSync(models).sort()) {
+    if (around(name) !== !!env) continue;
     const file = [sub, ''].map(d => path.join(models, name, d, name + '.glb')).find(f => fs.existsSync(f));
     if (!file) continue;
     if (sub && !file.includes(path.sep + sub + path.sep)) console.warn(`${name}: no light version, ${target} gets the full one`);
@@ -68,10 +75,10 @@ for (const [sub, target] of [['', 'pit_lane.glb'], ['lite', 'pit_lane_lite.glb']
   for (const s of doc.getRoot().listScenes()) if (s !== scene) { for (const n of s.listChildren()) scene.addChild(n); s.dispose(); }
   doc.getRoot().setDefaultScene(scene);
   await doc.transform(dedup({ keepUniqueNames: false }), prune({ keepAttributes: false, keepLeaves: true, keepSolidTextures: true }), webp(82, sub && 512));
-  await addWheel(doc, scene, !!sub);
+  if (!env) await addWheel(doc, scene, !!sub);
   await save(doc, target);
 }
-for (const target of ['pit_crew.glb', 'pit_crew_lite.glb']) {
+for (const target of envOnly ? [] : ['pit_crew.glb', 'pit_crew_lite.glb']) {
   let file = path.join(crews, target);
   if (!fs.existsSync(file)) { file = path.join(crews, 'pit_crew.glb'); console.warn(`${target}: not found, the full one is used`); }
   const doc = await io.read(file); doc.setLogger(new Logger(Logger.Verbosity.WARN));

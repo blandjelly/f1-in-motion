@@ -5,14 +5,14 @@ import { V3, W3 } from './util.js';
 export function buildTrackside(scene, TR, M, rnd, { strip, add }, kit) {
   const { C, N, nrm } = TR;
   /* grandstand, crowd and the pit complex along the main straight */
-  const i0 = N - Math.round(160 / TR.stepC), i1 = N + Math.round(430 / TR.stepC);
+  const i0 = N - Math.round(160 / TR.stepC), i1 = N + Math.round(430 / TR.stepC), old = [];   /* old: what the models of environment.js replace */
   for (let j = 0; j < 8; j++) {
     const a = 25 + j * 1.7, y = 1.0 + j * 1.15;
-    add(strip(a, a + 1.7, y, y, i0, i1, 10), M.stand);
-    add(strip(a, a, y - 1.15, y, i0, i1, 10), M.stand);
+    old.push(add(strip(a, a + 1.7, y, y, i0, i1, 10), M.stand));
+    old.push(add(strip(a, a, y - 1.15, y, i0, i1, 10), M.stand));
   }
-  add(strip(38.6, 38.6, 0, 12.5, i0, i1, 10), M.stand);
-  const crowdN = 4200, crowdPos = new Float32Array(crowdN * 3), crowdCol = new Float32Array(crowdN * 3);
+  old.push(add(strip(38.6, 38.6, 0, 12.5, i0, i1, 10), M.stand));
+  let crowdN = 4200, crowdPos = new Float32Array(crowdN * 3), crowdCol = new Float32Array(crowdN * 3);
   {
     const pal = [[0.9, 0.9, 0.88], [0.9, 0.15, 0.1], [0.95, 0.8, 0.2], [0.2, 0.4, 0.9], [0.25, 0.25, 0.28], [0.6, 0.6, 0.62]];
     for (let k = 0; k < crowdN; k++) {
@@ -22,7 +22,7 @@ export function buildTrackside(scene, TR, M, rnd, { strip, add }, kit) {
       crowdCol.set(c.map(x => x * (0.35 + rnd() * 0.4)), k * 3);
     }
   }
-  scene.add(kit.points({ positions: crowdPos, colors: crowdCol, size: 0.5 }).object);
+  { const crowd = kit.points({ positions: crowdPos, colors: crowdCol, size: 0.5 }).object; scene.add(crowd); old.push(crowd); }
   const flashN = 60, flashPos = new Float32Array(flashN * 3).fill(-50), flashes = kit.points({ positions: flashPos, size: 0.7, color: new THREE.Color(6, 6, 6) });
   scene.add(flashes.object);
   add(strip(-33, -24, 0.004, 0.004, i0, i1, 16), M.pitlane, true);
@@ -42,7 +42,7 @@ export function buildTrackside(scene, TR, M, rnd, { strip, add }, kit) {
       q.setFromAxisAngle(new V3(0, 1, 0), rnd() * 3);
       cityM.setMatrixAt(k, m4.compose(W3(cx + Math.cos(a) * r, cy + Math.sin(a) * r, h / 2), q, new V3(w, h, 30 + rnd() * 60)));
     }
-    scene.add(cityM);
+    scene.add(cityM); old.push(cityM);
   }
 
   /* per frame: the city dims in the Eras overview; camera flashes pop in the crowd */
@@ -54,5 +54,7 @@ export function buildTrackside(scene, TR, M, rnd, { strip, add }, kit) {
     flashT += dt;
     if (flashT > 0.05) { flashT = 0; for (let k = 0; k < 6; k++) { const j = Math.floor(Math.random() * flashN), c = Math.floor(Math.random() * crowdN); flashPos.set([crowdPos[c * 3], crowdPos[c * 3 + 1] + 0.1, crowdPos[c * 3 + 2]], j * 3); } for (let k = 0; k < 6; k++) flashPos[Math.floor(Math.random() * flashN) * 3 + 1] = -50; flashes.touch(); }
   }
-  return { updateCity, updateFlashes, oldPit, pitSpan: { i0, i1 } };
+  /* where the camera flashes come from: x, y, z of heads */
+  const setSeats = heads => { crowdPos = heads; crowdN = heads.length / 3; };
+  return { updateCity, updateFlashes, setSeats, old, oldPit, pitSpan: { i0, i1 } };
 }
