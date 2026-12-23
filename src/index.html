@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Formula 1 in motion</title>
-<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops and seven decades of history. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game and an optional ultra graphics mode on WebGPU.">
+<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops and seven decades of history. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game, a synthesised V6 hybrid car sound and an optional ultra graphics mode on WebGPU.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap">
@@ -28,7 +28,7 @@
   <div class="ctl">
     <span class="next" id="next" aria-live="polite"></span>
     <button class="ghost" id="gfx" type="button" aria-pressed="false">Ultra off</button>
-    <button class="ghost" id="snd" type="button" aria-pressed="false" title="Synthesised engine sound that follows the live revs">Sound off</button>
+    <button class="ghost" id="snd" type="button" aria-pressed="false" title="Synthesised car sound that follows the live revs, the throttle and the camera">Sound off</button>
     <button class="go" id="auto" type="button" data-auto aria-pressed="false" title="Let the page scroll itself, chapter by chapter (key A)">
       <svg class="ic-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>
       <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3.6v12H3zM9.4 2H13v12H9.4z"/></svg>
@@ -231,6 +231,7 @@
 <div class="toast" id="toast" role="status"></div>
 
 <!-- page logic first; js/gfx.js then starts one of the two 3D scenes. If Three.js cannot load, only the scene fails and the page runs in 2D -->
+<script type="audio/worklet" src="js/audio/engine.worklet.js"></script>
 <script type="module" src="js/main.js"></script>
 <script type="gfx/classic" src="js/scene/index.js"></script>
 <script type="gfx/ultra" src="js/ultra/index.js"></script>

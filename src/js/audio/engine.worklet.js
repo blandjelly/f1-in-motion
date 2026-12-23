@@ -1,0 +1,249 @@
+// Car sound synthesis (V6 turbo + MGU-K) and its propagation to the camera.
+// Runs on the audio thread. Don't import this file: index.html names it and f1-audio.js loads it.
+
+const TAU = Math.PI * 2;
+const C = 343; // speed of sound [m/s]
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+
+class Biquad {
+  constructor() { this.b0 = 1; this.b1 = this.b2 = this.a1 = this.a2 = this.z1 = this.z2 = 0; }
+  set(type, f, q, fs, db = 0) {
+    const w = TAU * clamp(f, 10, fs * 0.45) / fs, c = Math.cos(w), al = Math.sin(w) / (2 * q);
+    let b0, b1, b2, a0, a1 = -2 * c, a2;
+    if (type === 'lp') { b1 = 1 - c; b0 = b2 = b1 / 2; a0 = 1 + al; a2 = 1 - al; }
+    else if (type === 'bp') { b0 = al; b1 = 0; b2 = -al; a0 = 1 + al; a2 = 1 - al; }
+    else { const A = 10 ** (db / 40); b0 = 1 + al * A; b1 = a1; b2 = 1 - al * A; a0 = 1 + al / A; a2 = 1 - al / A; }
+    this.b0 = b0 / a0; this.b1 = b1 / a0; this.b2 = b2 / a0; this.a1 = a1 / a0; this.a2 = a2 / a0;
+    return this;
+  }
+  run(x) {
+    const y = this.b0 * x + this.z1;
+    this.z1 = this.b1 * x - this.a1 * y + this.z2;
+    this.z2 = this.b2 * x - this.a2 * y;
+    return y;
+  }
+}
+
+// Pipe: the wave reflects off the open end with its sign inverted.
+class Pipe {
+  constructor(seconds, gain, damp, fs) {
+    this.buf = new Float32Array(Math.max(2, Math.round(seconds * fs)));
+    this.i = 0; this.g = gain; this.k = damp; this.lp = 0;
+  }
+  run(x) {
+    this.lp += this.k * (this.buf[this.i] - this.lp);
+    const y = x - this.g * this.lp;
+    this.buf[this.i] = y;
+    if (++this.i === this.buf.length) this.i = 0;
+    return y;
+  }
+}
+
+// Impulse response of the exhaust and body: dense, irregular reflections. As the rpm
+// climbs, harmonics sweep across its resonances and the timbre keeps moving.
+function bodyImpulse(fs) {
+  let seed = 4127; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647 * 2 - 1;
+  const n = Math.round(fs * 0.018), h = new Float32Array(n); let lp = 0, e = 0;
+  for (let i = 0; i < n; i++) { const t = i / fs; lp += 0.5 * (rnd() - lp); h[i] = lp * Math.exp(-t / 0.0042); }
+  for (let k = 0; k < 9; k++) { const t = 0.0006 + 0.014 * ((rnd() + 1) / 2); h[Math.floor(t * fs)] += rnd() * 1.6 * Math.exp(-t / 0.007); }
+  for (const v of h) e += v * v;
+  return h.map(v => v / Math.sqrt(e));
+}
+
+export class EngineSynth {
+  constructor(fs) {
+    this.fs = fs;
+    const os = this.os = fs * 2; // exhaust runs at 2x oversampling
+    this.t = { rpm: 5000, load: 0, boost: 0, harvest: 0, speed: 0, cut: 0 };
+    this.s = { ...this.t }; this.rpm1 = 5000;
+    // jitter: variation between firings, steep: wave steepening (rasp), body: resonance,
+    // grit: roughness and noise, low/high: EQ [dB], level: loudness matching
+    this.voice = { jitter: 0, steep: 0, body: 0, grit: 0, low: 0, high: 0, level: 1 };
+    this.dt = new Float64Array(6); this.shape = new Float64Array(6).fill(1); this.armed = new Uint8Array(6);
+    this.st = new Float32Array(256); this.si = 0;
+    this.ir = bodyImpulse(fs); this.irN = this.ir.length; this.hb = new Float32Array(this.irN * 2); this.hi = 0;
+    this.eqL = new Biquad(); this.eqH = new Biquad(); this.rough = new Biquad().set('bp', 170, 0.5, fs);
+    this.air2 = new Biquad().set('bp', 5200, 0.6, os); this.fm = 0;
+    this.mix = { exhaust: 1, turbo: 1, mguk: 1, air: 1 };
+    // 90-degree V6, 3 crankpins: firing intervals alternate between 90 and 150 degrees.
+    // This unevenness gives the V6 its rough character instead of a pure tone.
+    this.off = [0, 90, 240, 330, 480, 570].map(d => d / 720);
+    this.trim = [1, 0.93, 1.05, 0.97, 0.95, 1.06];
+    this.amp = new Float64Array(6); this.last = new Float64Array(6).fill(1); this.pop = new Float64Array(6);
+    this.cyc = 0;
+    this.headers = [new Pipe(0.00135, 0.55, 0.55, os), new Pipe(0.00148, 0.55, 0.55, os)];
+    this.tail = new Pipe(0.0031, 0.42, 0.4, os);
+    this.turboLP = new Biquad();
+    this.form = [new Biquad().set('pk', 420, 1.1, os, 4), new Biquad().set('pk', 1250, 1.3, os, 6), new Biquad().set('pk', 2900, 1.2, os, 5)];
+    this.dec = [new Biquad().set('lp', fs * 0.4, 0.54, os), new Biquad().set('lp', fs * 0.4, 1.31, os)];
+    this.hiss = new Biquad().set('bp', 3400, 0.8, os);
+    this.dcx = this.dcy = 0;
+    this.p1 = this.p2 = this.p3 = this.p4 = 0; this.drift = 0; this.wob = 0;
+    this.whNoise = new Biquad().set('bp', 5000, 6, fs);
+    this.dump = 0; this.dumpBP = new Biquad().set('bp', 2600, 0.7, fs);
+    this.tyreLP = new Biquad().set('bp', 750, 0.5, fs); this.windLP = new Biquad().set('lp', 380, 0.7, fs);
+    this.ex = 0; this.me = 0; this.ai = 0; this.n = 0;
+  }
+
+  setVoice(v) {
+    Object.assign(this.voice, v);
+    this.eqL.set('pk', 230, 0.6, this.fs, this.voice.low); this.eqH.set('pk', 3600, 0.5, this.fs, this.voice.high);
+  }
+
+  fire(c) { // new firing in cylinder c: random cycle-to-cycle variation brings the sound to life
+    const { load, cut, boost } = this.s;
+    const on = load * (1 - cut);
+    const jitter = 0.05 + 0.3 * (1 - on) + 0.16 * this.voice.jitter;
+    this.shape[c] = Math.exp(this.voice.jitter * 0.4 * (Math.random() * 2 - 1));
+    this.amp[c] = (0.22 + 0.78 * on) * this.trim[c] * (1 + jitter * (Math.random() * 2 - 1));
+    // Unburnt fuel in a hot exhaust: pops on lift-off and on gear changes
+    const p = cut > 0.5 ? 0.45 : on < 0.12 && this.s.rpm > 6500 ? 0.035 + 0.05 * boost : 0;
+    this.pop[c] = Math.random() < p ? 0.5 + Math.random() * 0.9 : 0;
+  }
+
+  step() { // one sample; result in this.ex / me / ai
+    const { t, s, fs, voice: vo } = this;
+    if ((this.n++ & 15) === 0) {
+      const k = 16 / fs, e = (tau) => 1 - Math.exp(-k / tau);
+      s.load += (t.load - s.load) * e(0.018); s.boost += (t.boost - s.boost) * e(0.05);
+      s.harvest += (t.harvest - s.harvest) * e(0.06); s.speed += (t.speed - s.speed) * e(0.05);
+      s.cut += (t.cut - s.cut) * e(0.003);
+      this.drift += (Math.random() * 2 - 1 - this.drift) * e(0.03);
+      if (t.load < 0.2 && this.prevLoad >= 0.2 && s.boost > 0.4) this.dump = s.boost;
+      this.prevLoad = t.load; this.dump *= Math.exp(-k / 0.11);
+      this.turboLP.set('lp', 1500 + 5200 * s.load * (1 - 0.6 * s.cut) + 1200 * s.boost, 0.75, this.os);
+      this.whF = 2700 + 4600 * s.boost; this.whNoise.set('bp', this.whF, 9, fs);
+    }
+    const kr = 1 - Math.exp(-1 / (0.009 * fs));
+    this.rpm1 += (t.rpm - this.rpm1) * kr; s.rpm += (this.rpm1 - s.rpm) * kr;
+    const rpm = s.rpm * (1 + 0.012 * this.drift);
+
+    // --- EXHAUST ---
+    const inc = rpm / 120 / this.os, rise = 14 + 30 * s.load;
+    let out = 0;
+    for (let o = 0; o < 2; o++) {
+      this.cyc += inc; if (this.cyc >= 1) this.cyc -= 1;
+      const bank = [0, 0]; let env = 0;
+      const nz = Math.random() * 2 - 1;
+      for (let c = 0; c < 6; c++) {
+        let ph = this.cyc - this.off[c] - this.dt[c]; if (ph < 0) ph += 1;
+        // Combustion never starts at exactly the same moment
+        if (ph > 0.5 && ph < 0.9) { if (!this.armed[c]) { this.armed[c] = 1; this.dt[c] = vo.jitter * 0.0042 * (Math.random() + Math.random() + Math.random() - 1.5); } }
+        else if (ph < 0.4) this.armed[c] = 0;
+        if (ph < this.last[c]) this.fire(c);
+        this.last[c] = ph;
+        if (ph < 0.36) {
+          const x = ph / 0.36, w = (1 - x) * (1 - x);
+          const e = (1 - Math.exp(-rise * this.shape[c] * x)) * Math.exp(-3.2 / this.shape[c] * x) * w;
+          const a = this.amp[c] * e;
+          bank[c & 1] += a + this.pop[c] * e * (0.9 + 0.9 * nz);
+          env += a;
+        }
+      }
+      let y = this.headers[0].run(bank[0]) + 0.92 * this.headers[1].run(bank[1]);
+      y += this.hiss.run(nz) * env * (0.55 + 1.1 * vo.grit) + this.air2.run(nz) * env * env * 1.5 * vo.grit;
+      if (vo.steep) { // loud waves travel faster at their peaks and steepen, as in a trombone
+        this.si = (this.si + 1) & 255; this.st[this.si] = y;
+        const d = 24 - clamp(y * 7 * vo.steep * (0.35 + 0.65 * s.load), -18, 18), q = this.si - d, j = Math.floor(q), r = q - j;
+        y = this.st[j & 255] * (1 - r) + this.st[(j + 1) & 255] * r;
+      }
+      y = this.tail.run(this.turboLP.run(y));
+      const dc = y - this.dcx + 0.9985 * this.dcy; this.dcx = y; this.dcy = dc;
+      y = Math.tanh(dc * (1.3 + 1.5 * s.load));
+      for (const f of this.form) y = f.run(y);
+      out = this.dec[1].run(this.dec[0].run(y));
+    }
+    if (vo.body) {
+      const { ir, irN: N, hb } = this; if (--this.hi < 0) this.hi = N - 1;
+      hb[this.hi] = hb[this.hi + N] = out;
+      let acc = 0; for (let i = 0, j = this.hi; i < N; i++, j++) acc += ir[i] * hb[j];
+      out = out * (1 - 0.6 * vo.body) + acc * vo.body;
+    }
+    if (vo.grit) out *= 1 + clamp(this.rough.run(Math.random() * 2 - 1) * 2.5 * vo.grit, -0.5, 0.5);
+    out = this.eqH.run(this.eqL.run(out)) * vo.level;
+    this.ex = out * (0.3 + 0.25 * s.load) * this.mix.exhaust;
+
+    // --- TURBO, MGU-K, GEARBOX ---
+    const w = Math.random() * 2 - 1;
+    // Frequency noise blurs pure sines into a natural whistle
+    this.fm += 0.06 * (w - this.fm); const wob = this.fm * 0.5 * vo.grit, pure = 1 - 0.45 * vo.grit;
+    this.p1 = (this.p1 + this.whF * (1 + 0.006 * this.drift + wob) / fs) % 1;
+    const b2 = s.boost * s.boost;
+    const turbo = (Math.sin(TAU * this.p1) * 0.035 * pure + this.whNoise.run(w) * 0.16) * b2 + this.dumpBP.run(w) * this.dump * 0.35;
+    this.p2 = (this.p2 + rpm / 60 * 19 * (1 + wob * 0.6) / fs) % 1; this.p3 = (this.p3 + rpm / 60 * 9.5 / fs) % 1;
+    const mguk = (Math.sin(TAU * this.p2) * 0.6 + Math.sin(TAU * this.p3 + 0.6 * Math.sin(TAU * this.p2)) * 0.5) * (0.012 + 0.048 * s.harvest) * pure;
+    this.p4 = (this.p4 + s.speed * 13.5 / fs) % 1;
+    const gear = Math.sin(TAU * this.p4 + 0.8 * Math.sin(2 * TAU * this.p4)) * 0.02 * Math.min(1, s.speed / 40);
+    this.me = turbo * this.mix.turbo + (mguk + gear) * this.mix.mguk;
+
+    // --- TYRES AND AIR ---
+    const v2 = (s.speed / 90) ** 2;
+    this.ai = (this.tyreLP.run(w) * 0.28 + this.windLP.run(w) * 0.5) * v2 * this.mix.air;
+  }
+}
+
+export class Propagation {
+  constructor(fs) {
+    this.fs = fs; this.len = 1 << Math.ceil(Math.log2(fs * 4)); this.mask = this.len - 1;
+    this.buf = new Float32Array(this.len); this.w = 0;
+    this.t = { delay: 0.05, rate: 0, echo: 0.0005, gain: 0, cutoff: 18000, send: 0, rear: 0.5 };
+    this.s = { gain: 0, cutoff: 18000, send: 0, rear: 0.5, echo: 0.0005 };
+    this.dA = 0.05; this.dB = 0; this.x = 1; this.l1 = this.l2 = this.lg = this.lf = 0; this.a = 1;
+    this.out = 0; this.rev = 0; this.n = 0;
+  }
+  read(d) { // fractional-delay read (Hermite interpolation)
+    const p = this.w - clamp(d * this.fs, 2, this.len - 4), i = Math.floor(p), f = p - i, m = this.mask, b = this.buf;
+    const a = b[(i - 1) & m], y = b[i & m], c = b[(i + 1) & m], e = b[(i + 2) & m];
+    const c1 = 0.5 * (c - a), c2 = a - 2.5 * y + 2 * c - 0.5 * e, c3 = 0.5 * (e - a) + 1.5 * (y - c);
+    return ((c3 * f + c2) * f + c1) * f + y;
+  }
+  step(ex, me, ai) {
+    const { t, s, fs } = this;
+    if ((this.n++ & 15) === 0) {
+      const e = 1 - Math.exp(-16 / fs / 0.035);
+      for (const k in s) s[k] += (t[k] - s[k]) * e;
+      this.a = 1 - Math.exp(-TAU * s.cutoff / fs);
+      this.fa = 1 - Math.exp(-TAU * (3200 + 15000 * s.rear) / fs);
+    }
+    // Directivity: exhaust dominates behind the car, turbo and mechanical noise in front
+    this.lf += this.fa * (ex - this.lf);
+    this.w = (this.w + 1) & this.mask;
+    this.buf[this.w] = this.lf * (0.65 + 0.45 * s.rear) + me * (1.15 - 0.6 * s.rear) + ai;
+
+    // Doppler emerges by itself: the delay changes as the CAR moves.
+    t.delay += t.rate / fs;
+    const err = t.delay - this.dA;
+    this.dA += t.rate / fs + clamp(err * 3, -0.008, 0.008) / fs;
+    // Camera movement (scroll) must not change the pitch - crossfade instead.
+    if (this.x >= 1 && Math.abs(err) > 0.02) { this.dB = this.dA; this.dA = t.delay; this.x = 0; }
+    let y = this.read(this.dA), g = this.read(this.dA + s.echo);
+    if (this.x < 1) {
+      this.dB += t.rate / fs; this.x = Math.min(1, this.x + 1 / (0.07 * fs));
+      const a = Math.sin(this.x * Math.PI / 2), b = Math.cos(this.x * Math.PI / 2);
+      y = y * a + this.read(this.dB) * b; g = g * a + this.read(this.dB + s.echo) * b;
+    }
+    this.lg += 0.45 * (g - this.lg);          // reflection off the asphalt (sweeping comb filter)
+    y = (y + 0.55 * this.lg) * 0.75;
+    this.l1 += this.a * (y - this.l1); this.l2 += this.a * (this.l1 - this.l2); // air absorption
+    this.out = this.l2 * s.gain; this.rev = this.l2 * s.send;
+  }
+}
+
+class F1Processor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.e = new EngineSynth(sampleRate); this.p = new Propagation(sampleRate);
+    this.port.onmessage = ({ data }) => {
+      if (data.engine) Object.assign(this.e.t, data.engine);
+      if (data.prop) Object.assign(this.p.t, data.prop);
+      if (data.mix) Object.assign(this.e.mix, data.mix);
+      if (data.voice) this.e.setVoice(data.voice);
+    };
+  }
+  process(_, [dry, wet]) {
+    const { e, p } = this, a = dry[0], b = wet[0];
+    for (let i = 0; i < a.length; i++) { e.step(); p.step(e.ex, e.me, e.ai); a[i] = p.out; b[i] = p.rev; }
+    return true;
+  }
+}
+registerProcessor('f1-engine', F1Processor);
