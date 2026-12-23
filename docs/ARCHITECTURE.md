@@ -51,13 +51,14 @@ index.html
 | `F1.lights`, `F1.lightsOut` | `ui/start-lights.js` | scene (start gantry), autopilot |
 | `F1.uiS` | `ui/scroll.js` (`uiScale()`) | launch chart, scene (`fitEras()`) |
 | `F1.reduce` | `core.js` | scene (no camera shake), ultra (no motion blur) |
-| `F1.pit` | `scene/pit.js` | `ui/hud.js` (Pit stop panel) |
+| `F1.pit` (`on`, `d`, `stat`, `gone`, `phase`, `tyre`) | `sim/physics.js` | `ui/hud.js` (Pit stop panel), scene (crew, camera, lights), tests |
+| `F1.where()` | `sim/physics.js` | scene: where the car is, on the track or in the pit lane |
 | `F1.render`, `F1.ready3d` | `scene/world.js` | `main.js` |
-| `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`, `output`, `perf`) | `scene/world.js` | console, tests |
+| `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`, `rig`, `output`, `perf`) | `scene/world.js` | console, tests |
 | `F1.sound` | `ui/sound.js` | console, tests |
 | `F1.shot` (`p`, `t`, `fov`, in car axes) | console, tests | `scene/camera.js`: replaces the chapter's camera |
 | `F1.no3d`, `F1.loading`, `F1.onReady` | `main.js`, `ui/start-lights.js` | scene |
-| `F1.simStep`, `F1.warp`, `F1.restart`, `F1.longStraight`, `F1.bigStops`, `F1.hardCorner`, `F1.launchData` | `sim/` and `ui/` modules | tests, console |
+| `F1.simStep`, `F1.warp`, `F1.pitStop`, `F1.restart`, `F1.longStraight`, `F1.bigStops`, `F1.hardCorner`, `F1.launchData` | `sim/` and `ui/` modules | tests, console |
 
 ## Graphics modes
 
@@ -95,6 +96,7 @@ Each chapter is a `<section class="ch" …>` inside `<main>` in `src/index.html`
 | `data-name` | label in the top menu (generated in `ui/scroll.js`) |
 | `data-side="l"` / `"r"` | which side the panel is on; the camera shifts the car to the other side |
 | `data-dwell="11"` | how many seconds autopilot stays on the chapter |
+| `data-glide="5200"` | how many milliseconds autopilot takes to scroll to the chapter, instead of a time worked out from the distance |
 | `data-event="straight"` / `"brake"` / `"corner"` | a broadcast-style cut: on entering the chapter the simulation fast-forwards to that moment of the lap |
 | `class="ch wide"` | wide panel (Eras); the HUD is hidden |
 
@@ -103,7 +105,8 @@ The chapter number (its order in `<main>`, from 0) is used in several places:
 - `scene/camera.js`, `pose(k, …)`: `case 0` … `case 8`, with the default orbiting camera for Finish;
 - `scene/world.js`, effect weights: `w(1)` Launch (streaks), `w(2)` Straight (streaks, sparks, shake), `w(4)` Corners
   (airflow), `w(5)` Power (x-ray), `w(7)` Eras (racing-line trail, overhead view), `w(8)` Reflexes (cockpit
-  camera); the lights and reflections follow the pit box in Pit stop (`ps` between 5.5 and 6.5);
+  camera); the lights and reflections follow the car and widen to the whole box around the pit stop;
+- `ui/scroll.js` finds Pit stop by its `id`; `ui/sound.js` and `scene/camera.js` (blends 5 → 6 and 6 → 7) use its number;
 - `ui/hud.js`: the "Next braking zone / corner" predictions only run in chapters 2–4.
 
 **When adding or reordering a chapter, update these numbers too.**
@@ -121,6 +124,8 @@ The chapter number (its order in `<main>`, from 0) is used in several places:
 - **`track.js`** – the circuit is built by a "turtle" from the `SEGS` array (straights `S` and arcs `A`), closed
   automatically and smoothed; curvature `kapC`. The **racing line** `R` is an elastic band pulled tight inside the
   track limits (±5.2 m). `at(s)` and `idxAt(s)` turn distance travelled into a point on the circuit.
+- **`pit-lane.js`** – the way through the pit lane: past the garages, into our box, out through a gap in the wall and onto the
+  racing line before the first corner. `lane.at(d)` works like `at(s)`; `F1.track.pit` has the edges of the exit road for the scene.
 - **`physics.js`** – point-mass model. Constants in `PH`: mass 850 kg, `CdA` 1.32 (drag), `ClA` 3.9 (downforce),
   grip `mu` 1.62, power 760 kW. Speed envelope with braking computed backwards, 8 gears (`GV`), brake disc
   temperatures, ERS, active aero (Straight/Corner Mode) and a random change of sector grip every lap. The simulation
@@ -163,19 +168,28 @@ F1.car ─► Drivetrain ─► EngineSynth ─► Propagation ─► HRTF + rev
   Doppler effect. It is not imported: `index.html` names it in `<script type="audio/worklet">` and the build puts it inline.
 - **`f1-audio.js`** – `F1Audio`: `start()`, `stop()`, `set(options)`, `reset(car)`, `update(dt, state)`; the voices and the levels.
 
-`ride` is 1 while the camera travels with the car (no Doppler) and 0 in Pit stop, where the car races past. In Eras the
+`ride` is 1 while the camera travels with the car (no Doppler) and 0 in Pit stop until the car leaves the box, because the camera stands there. In Eras the
 camera is kilometres away, so the sound is played as from 400 m (`rideMax`). When the car jumps (a chapter cut, a restart),
 `sound.js` calls `reset()`. `sndStep` runs after `F1.render`, because it needs the camera of the current frame.
+
+### The pit stop
+
+There is one car. When the page scrolls halfway into Pit stop, from either side, `pitChapter()` in `ui/scroll.js` fast-forwards the lap
+until the car passes the garages and puts it in the pit lane instead (`pitStop()` in `sim/lookahead.js`), with a cut of the picture.
+`laneStep()` in `sim/physics.js` then drives it: 80 km/h, 2.1 s in the box, back onto the track, where the lap goes on. So the
+dashboard, the map, the lap time and the sound all tell the same story. It happens once per visit; leaving the chapter by more than
+0.8 of its length arms it again, and going back to Power before the end cuts to the track. A glide that only passes the chapter starts nothing.
 
 Dependencies (arrow = imports):
 
 ```
 main ─► core, sim/*, ui/*
 sim/track ─► core
-sim/physics ─► core, state, sim/track
-sim/lookahead ─► core, sim/track, sim/physics
+sim/pit-lane ─► core, sim/track
+sim/physics ─► core, state, sim/track, sim/pit-lane
+sim/lookahead ─► core, sim/track, sim/pit-lane, sim/physics
 ui/* ─► core, state, sim/*   and each other (a cycle):
-   hud ─► scroll        scroll ─► autopilot, reaction-game
+   hud ─► scroll        scroll ─► autopilot, reaction-game, start-lights
    autopilot ─► scroll, start-lights, reaction-game
    start-lights ─► scroll, autopilot      reaction-game ─► autopilot      sound ─► autopilot, audio/*
 audio/drivetrain ─► sim/physics
@@ -207,15 +221,15 @@ several modules write on an object, such as `ui` in `state.js`.
 | `ribbons.js` | `strip()` – ribbons swept along the centre line; `add()` adds a mesh to the scene |
 | `circuit.js` | asphalt, run-off, kerbs, barriers with LED boards, floodlight masts, start gantry, braking boards. Returns where the masts and walls stand |
 | `trackside.js` | grandstand with crowd and camera flashes, pit lane and garages, distant city |
-| `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it (main car, pit car). Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature, moving flaps, rain light |
+| `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it. Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature, moving flaps, rain light |
 | `car.js` | the fallback car built in code from lofted sections (`loft`) and NACA-profile wings (`foil`). The comment at its top describes the interface both cars share |
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
 | `effects.js` | airflow lines (Corners), speed streaks, sparks from the floor, racing-line light trail and beacon (Eras) |
-| `pit.js` | pit box with a second car and the pit crew, an 8.2 s looping stop; state in `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
+| `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models, only with `?pit=mockup`: loads `pit_lane.glb` and `pit_crew.glb`, puts up the garages, gantry, tyres and pit wall, takes away the old building. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
 | `crew.js` | the crew with skeletons: one mechanic cloned 16 times, a clip per role, helmets and tools that follow them |
-| `camera.js` | `pose(k)` – the shot for chapter `k`; smooth blends between chapters; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel |
+| `camera.js` | `pose(k)` – the shot for chapter `k`; smooth blends between chapters, a crane shot from Pit stop to Eras; `pitShot()` follows the car through the pit stop; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel |
 | `post.js` | classic post-processing: 4x multisampling and bloom (`UnrealBloomPass`) |
 | `index.js` | entry point of the classic mode, loads the light car model |
 | `world.js` | assembly, `resize()`, `perfWatch()` (if the page stays below the mode's limit for ~4 s, first asks the output to give up an effect with `degrade()`, then lowers the 3D resolution; the limit is 40 fps in classic and 54 in ultra, less on a screen under 60 Hz), `F1.render` |

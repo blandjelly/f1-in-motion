@@ -111,6 +111,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 | change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |
 | change the car's sound | voices and levels at the top of `src/js/audio/f1-audio.js`; the synthesis in `src/js/audio/engine.worklet.js` |
 | move something in the pit lane | `src/js/scene/pit-layout.js` |
+| change the pit stop: speed, how long it takes | `LANE` in `src/js/sim/physics.js`; the way the car takes in `src/js/sim/pit-lane.js`; the camera in `pitShot()` in `src/js/scene/camera.js` |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |
 | add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |
 | add a chapter | a new `<section>` in `src/index.html` + a `case` in `pose()` (+ `data-event` if needed) |

@@ -58,7 +58,7 @@ function apStep(now) {
     nextEl.textContent = nx ? `Next: ${nx.dataset.name} in ${Math.ceil((1 - k) * AP.dwell / 1000)} s` : 'Lap complete';
     if (k >= 1) {
       if (AP.i >= secs.length - 1) { AP.done = true; apStop('Autopilot finished the lap'); }
-      else { const i = AP.i + 1; nextEl.textContent = `Driving to ${secs[i].dataset.name}`; glideTo(anchors[i], () => dwellAt(i)); }
+      else { const i = AP.i + 1; nextEl.textContent = `Driving to ${secs[i].dataset.name}`; glideTo(anchors[i], () => dwellAt(i), +secs[i].dataset.glide); }
     }
   }
 }

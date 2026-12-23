@@ -15,7 +15,7 @@
                       that the graphics card has drawn what it was given. degrade() gives up one quality feature and
                       returns true, or false when only the resolution is left to lower                                   */
 import * as THREE from 'three';
-import { V3, clamp, lerp, makeRnd } from './util.js';
+import { V3, clamp, lerp, makeRnd, sstep } from './util.js';
 import { makeTextures } from './textures.js';
 import { makeMaterials } from './materials.js';
 import { addSky } from './sky.js';
@@ -58,10 +58,9 @@ export async function startScene({ createStage, kit, createLights, loadCar, crea
   const trackside = buildTrackside(scene, TR, M, rnd, ribbons, kit);
 
   const carRoot = new THREE.Group(); scene.add(carRoot);
-  const newCar = opt => (asset ? makeModelCar(asset, opt) : makeCar(T, opt));
-  const mainCar = newCar({ xray: kit }); carRoot.add(mainCar.root);
+  const mainCar = asset ? makeModelCar(asset, { xray: kit }) : makeCar(T, { xray: kit }); carRoot.add(mainCar.root);
   const fx = buildEffects(scene, carRoot, TR, T, rnd, mainCar.air, kit);
-  const pit = buildPit(scene, TR, newCar, F1, lane && { ...lane, ribbons, trackside, M });
+  const pit = buildPit(scene, TR, mainCar, F1, lane && { ...lane, ribbons, trackside, M });
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig;
   const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit });
@@ -91,10 +90,11 @@ export async function startScene({ createStage, kit, createLights, loadCar, crea
   }
 
   /* ---------- per-frame update ---------- */
+  const focus = new V3();
   let pitchS = 0, rollS = 0, warmX = null;
   const render = (dt, t) => {
     perfWatch();
-    const tr = TR.at(car.s);
+    const tr = F1.where();   /* on the track, or in the pit lane */
     P.set(tr.x, 0, -tr.y); Fw.set(tr.tx, 0, -tr.ty); Lw.set(-tr.ty, 0, -tr.tx);
     carRoot.position.copy(P);
     carRoot.rotation.y = Math.atan2(tr.ty, tr.tx);
@@ -110,19 +110,19 @@ export async function startScene({ createStage, kit, createLights, loadCar, crea
     const n = view.n, ps = clamp(view.ps, 0, n - 1), w = k => clamp(1 - Math.abs(ps - k) * 1.4, 0, 1);
     const wLaunch = w(1), wStr = w(2), wCor = w(4), wPow = w(5), wEra = w(7), wOnb = w(8);
     fx.update(dt, t, car, { wLaunch, wStr, wCor, wEra, wOnb }, Fw);
-    if (mainCar.setXray) mainCar.setXray(warmX ?? wPow, dt, car.ers);
+    if (mainCar.setXray) mainCar.setXray(warmX ?? (F1.pit.on ? 0 : wPow), dt, car.ers);
     scene.fog.density = lerp(0.0011, 0.00028, wEra);
     trackside.updateCity(wEra);
-    pit.update(t, dt, camera);
+    carRoot.position.y = pit.update(dt, camera);
     trackside.updateFlashes(dt);
 
     /* camera */
     carRoot.updateMatrixWorld();
     const shake = F1.reduce ? 0 : (wStr * 0.7 + wOnb * 0.6 + wLaunch * 0.2) * (car.v / 90) ** 2;
     rig.update(ps, n, view.sides, t, shake);
-    /* the lights serve the car, in the Pit stop chapter the pit box; index is the centre-line point next to it */
-    const inPit = ps > 5.5 && ps < 6.5;
-    lights.update({ dt, focus: inPit ? pit.BOX : P, index: inPit ? pit.at : tr.i, inPit, carRoot, pitRoot: pit.car.root, wEra, blink, startLights: F1.lights });
+    /* the lights serve the car; around the pit stop they widen to the whole box (inPit: 0..1). index is the centre-line point next to it */
+    const inPit = F1.pit.on ? sstep(-34, -12, F1.pit.d) * (1 - sstep(8, 26, F1.pit.d)) : 0;
+    lights.update({ dt, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights });
     sky.position.copy(camera.position);
     output.render(dt);
   };
@@ -140,7 +140,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, crea
   /* loading does not count as a slow page, and a 50 Hz screen can never show more than 50 fps */
   watchAgain(4000); perf.min = Math.min(minFps, refresh() * 0.88);
   F1.render = render;
-  F1.stage = { renderer, scene, camera, car: mainCar, pit, output, perf };   /* for the console and the tests */
+  F1.stage = { renderer, scene, camera, car: mainCar, pit, rig, output, perf };   /* for the console and the tests */
   F1.ready3d = true;
   document.body.classList.add('ready');
   if (F1.onReady) F1.onReady();

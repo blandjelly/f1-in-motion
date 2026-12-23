@@ -1,6 +1,7 @@
 import { F1, $, lerp, reduce } from '../core.js';
 import { N, kap, L, idxAt } from './track.js';
-import { PH, aAcc, aBrk, envAt, car, simStep } from './physics.js';
+import { PH, aAcc, aBrk, envAt, car, pit, pitIn, pitOut, LANE, simStep } from './physics.js';
+import { lane } from './pit-lane.js';
 
 /* ---------- look-ahead: when is the next straight, braking zone or fast corner? ---------- */
 const kAt = s => { const [i, f] = idxAt(s); return lerp(kap[i], kap[(i + 1) % N], f); };
@@ -81,15 +82,27 @@ const EV = {
 };
 /* a broadcast-style cut: fast-forward the live lap to just before the chapter's moment */
 const cutEl = $('#cut');
+const flash = () => { if (!reduce) { cutEl.classList.remove('go'); void cutEl.offsetWidth; cutEl.classList.add('go'); } };
+function skip(t) { while (t > 1e-6) { const h = Math.min(0.02, t); simStep(h); t -= h; } }
 function warp(kind) {
   const e = EV[kind];
   if (!e) return;
+  pitOut();
   const tEv = predict(e.test, 140, e.lead + 1.5);
   if (!isFinite(tEv)) return;
-  let rem = tEv - e.lead;
-  while (rem > 1e-6) { const h = Math.min(0.02, rem); simStep(h); rem -= h; }
-  if (!reduce) { cutEl.classList.remove('go'); void cutEl.offsetWidth; cutEl.classList.add('go'); }
+  skip(tEv - e.lead);
+  flash();
 }
 F1.warp = warp;
+/* the Pit stop chapter: fast-forward to the next time the car passes the garages, but in the pit lane */
+const LANE_S = lane.at(LANE.from).s;
+function pitStop() {
+  if (pit.on) return;
+  const t = predict(s => ((s - LANE_S) % L + L) % L < 12, 140);
+  if (!isFinite(t)) return;
+  skip(t); pitIn(); flash();
+}
+function pitLeave() { if (pit.on) { pitOut(); flash(); } }
+F1.pitStop = pitStop;
 
-export { kAt, predict, STR, BRKZ, CORZ, EV, warp };
+export { kAt, predict, STR, BRKZ, CORZ, EV, warp, pitStop, pitLeave };

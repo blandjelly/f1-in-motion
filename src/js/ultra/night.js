@@ -5,7 +5,7 @@
    lights with a shadow map, which looks the same apart from the shadow. The handover is gradual, so the shadows swing
    around the car as it passes the masts, without a jump. */
 import * as THREE from 'three/webgpu';
-import { V3, W3, clamp, sstep } from '../scene/util.js';
+import { V3, W3, clamp, lerp, sstep } from '../scene/util.js';
 import { STAND_IN, addStandIns } from './stand-ins.js';
 import { placeCar } from './surfaces.js';
 
@@ -22,7 +22,7 @@ const LED_N = 32, LED_STEP = 3, LED_POWER = 34;
 
 export function createNight({ scene, TR, M, circuit, car, pit }, reflections) {
   const pitAt = pit.at, MOVERS = ['Body', 'SteeringRack', 'SteeringWheel', 'RearWing_Flap_Pivot', 'FrontWing_Flaps_Pivot', ...['FL', 'FR', 'RL', 'RR'].flatMap(w => ['Wheel_' + w, `Wheel_${w}_Spin`, `Wheel_${w}_Still`])];
-  addStandIns(car.root, MOVERS, 'car'); addStandIns(pit.car.root, MOVERS, 'car');
+  addStandIns(car.root, MOVERS, 'car');
   for (const g of pit.crew) addStandIns(g);
   const { C, N, nrm } = TR, group = new THREE.Group(); scene.add(group);
   const at = (i, o, h) => { const j = ((i % N) + N) % N; return W3(C[j][0] + nrm[j][0] * o, C[j][1] + nrm[j][1] * o, h); };
@@ -43,7 +43,7 @@ export function createNight({ scene, TR, M, circuit, car, pit }, reflections) {
   for (let i = pitAt - 226; i <= pitAt + 60; i += 6) addLamp(PIT, at(i, -36, 6.6), at(i, -28.5, 0));
   /* the pit building from Blender (scene/pit-lane.js): a lamp in every garage, a second one in ours */
   if (pit.site) for (const { x } of pit.site.modules) {
-    const near = Math.abs(x - 8) < 13, here = (dx, h, z) => new V3(x + dx, h, z).applyMatrix4(pit.car.root.parent.matrixWorld);
+    const near = Math.abs(x - 8) < 13, here = (dx, h, z) => new V3(x + dx, h, z).applyMatrix4(pit.root.matrixWorld);
     for (const dx of near ? [-3, 3] : [0]) spot(GARAGE, here(dx, 3.3, near ? 12 : 9.6), here(dx, 0, near ? 11.6 : 10.4));
     spot(FACADE, here(0, 6.2, 5.2), here(0, 3.2, 8.5));
   }
@@ -111,13 +111,13 @@ export function createNight({ scene, TR, M, circuit, car, pit }, reflections) {
   reflections.build(scene, M, pit.site && pit.site.mirror);
   return {
     lamps,
-    update({ dt, focus, index, inPit, carRoot, pitRoot, blink, startLights, wEra }) {
-      subject.copy(focus).setY(0.4); radius = !inPit ? 4.6 : pit.site ? 8.5 : 6.2;
+    update({ dt, focus, index, inPit, carRoot, blink, startLights, wEra }) {
+      subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 8.5 : 6.2, inPit);
       shareShadows(focus);
       placeLeds(index);
       rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = blink ? 7 : 0;
       start.intensity = startLights * 14;
-      placeCar(0, carRoot); placeCar(1, pitRoot);
+      placeCar(carRoot);
       if (wEra < 1) reflections.update(dt, focus);
     }
   };

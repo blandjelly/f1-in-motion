@@ -4,8 +4,9 @@
    front faces +z at yaw 0. The pit lane is flat and straight here, so the same axes serve the whole building. */
 const PI = Math.PI;
 
-/* the shot of the Pit stop chapter: position, target, vertical field of view, share of the width the picture is shifted by */
-export const CAMERA = { p: [-5.6, 6.4, -7.2], t: [0.5, 0.8, 1.9], fov: 46, shift: 0.17 };
+/* the shot of the Pit stop chapter: position, target, vertical field of view, share of the width the picture is shifted by.
+   wait: where the camera stands while the car comes down the lane */
+export const CAMERA = { wait: [-9.5, 1.9, -5.4], p: [-5.6, 6.4, -7.2], t: [0.5, 0.8, 1.9], fov: 46, shift: 0.17 };
 
 /* zones across the lane (z): track wall, pit wall platform, fast lane, boxes, apron, garage fronts */
 export const ZONES = { wall: -8.5, lane: -4.5, box: 4.5, front: 8.5, back: 16.5 };

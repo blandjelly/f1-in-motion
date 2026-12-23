@@ -34,10 +34,15 @@ function countDraws() {
   for (const i of only) {
     await p.evaluate(i => { const s = document.querySelectorAll('main .ch'); s[i].scrollIntoView({ block: i === s.length - 1 ? 'start' : 'center' }); F1.view.ps = i; }, i);
     if (i) await p.evaluate(() => { F1.car.mode = 'race'; });   // do not wait for the start lights
+    if (ids[i] === 'pit') {   // the car stays in the box, up on its jacks, so every run measures the same picture
+      await p.evaluate(() => { F1.pit.hold = true; });
+      await p.waitForFunction(() => F1.pit.on && F1.pit.stat > 1.3, null, { timeout: 30000 });
+    }
     await p.waitForTimeout(1500);
     const { fps, calls, tris } = await p.evaluate(() => new Promise(r => { const n = __draws; let c = 0; n.calls = n.tris = 0; const t = performance.now(), f = () => { c++; const d = performance.now() - t; if (d > 1000) r({ fps: c * 1000 / d, calls: n.calls / c, tris: n.tris / c }); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
     const file = path.join(OUT, `${arg('name') || (ultra ? 'ultra' : 'gpu')}-${i}-${ids[i]}.jpg`);
     await p.screenshot({ path: file, type: 'jpeg', quality: 88 });
+    await p.evaluate(() => { F1.pit.hold = false; });
     console.log(`${i} ${ids[i].padEnd(9)} ${fps.toFixed(0).padStart(5)} fps ${calls.toFixed(0).padStart(5)} draws ${(tris / 1000).toFixed(0).padStart(5)}k tris  ${path.relative(process.cwd(), file)}`);
   }
   console.log('errors:', errors.join(' | ') || 'none');

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { V3, clamp } from './util.js';
+import { V3, clamp, sstep } from './util.js';
 
 /* ---------- effects: airflow, speed streaks, sparks, light trail, beacon ---------- */
 export function buildEffects(scene, carRoot, TR, T, rnd, air, kit) {
@@ -87,7 +87,8 @@ export function buildEffects(scene, carRoot, TR, T, rnd, air, kit) {
     flowT += dt * (0.4 + car.v / 45);
     flow.set(flowT, wCor); flowGroup.visible = wCor > 0.01;
     lightTrail.set(car.s, wEra); trail.visible = wEra > 0.01;
-    beacon.material.opacity = wEra; beacon.visible = wEra > 0.01;
+    const far = sstep(0.45, 1, wEra);   /* the marker is for the overview: from close by it would fill the picture */
+    beacon.material.opacity = far; beacon.visible = far > 0.01;
   }
   return { update };
 }

@@ -26,6 +26,13 @@ function lightsOut() {
   setStatus('Lights out. Away we go!');
   seqTimers.push(setTimeout(() => { statusEl.textContent = 'Racing: the lap is live'; }, 4500));
 }
+/* a chapter that needs a racing car does not wait for the lights */
+function skipStart() {
+  if (car.mode === 'race') return;
+  seqTimers.forEach(clearTimeout); seqTimers = [];
+  setHeroLights(0); F1.lightsOut = true; launchCar();
+  setStatus('Racing: the lap is live');
+}
 F1.restart = startSequence;
 relaunch.addEventListener('click', () => {
   startSequence();
@@ -36,4 +43,4 @@ relaunch.addEventListener('click', () => {
 F1.onReady = () => { if (car.mode === 'race' && car.t > 5 && scrollY < innerHeight * 0.5 && !AP.on) startSequence(); };
 F1.simStep = simStep;
 
-export { startSequence };
+export { startSequence, skipStart };

@@ -1,19 +1,19 @@
 /* ---------- surfaces of the circuit in the ultra mode ----------
    They answer to real lamps, so what the classic mode paints as glowing or evenly lit is lit here by night.js. */
 import * as THREE from 'three/webgpu';
-import { float, mix, mx_noise_float, positionWorld, smoothstep, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
+import { mix, mx_noise_float, positionWorld, smoothstep, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
 
-/* Most lamps cast no shadow, so their light would leak under a car. underCar darkens the ground beneath each of the two
-   cars: x, z, cos and sin of its heading. */
-export const underCar = [0, 1].map(() => uniform(new THREE.Vector4(1e6, 1e6, 1, 0)));
-export function placeCar(k, root) {
+/* Most lamps cast no shadow, so their light would leak under a car. underCar darkens the ground beneath the
+   car: x, z, cos and sin of its heading. */
+const underCar = uniform(new THREE.Vector4(1e6, 1e6, 1, 0));
+export function placeCar(root) {
   const e = root.matrixWorld.elements;
-  underCar[k].value.set(e[12], e[14], e[0], e[2]);
+  underCar.value.set(e[12], e[14], e[0], e[2]);
 }
-const open = () => underCar.reduce((o, c) => {
-  const d = positionWorld.xz.sub(c.xy), along = d.dot(c.zw).abs(), across = d.dot(vec2(c.w.negate(), c.z)).abs();
-  return o.mul(smoothstep(1.7, 2.9, along).oneMinus().mul(smoothstep(0.45, 1.05, across).oneMinus()).mul(0.92).oneMinus());
-}, float(1));
+const open = () => {
+  const c = underCar, d = positionWorld.xz.sub(c.xy), along = d.dot(c.zw).abs(), across = d.dot(vec2(c.w.negate(), c.z)).abs();
+  return smoothstep(1.7, 2.9, along).oneMinus().mul(smoothstep(0.45, 1.05, across).oneMinus()).mul(0.92).oneMinus();
+};
 
 export function surfaces(M, T) {
   /* ground(): colour, and roughness between the polished and the coarse streaks, which run along the track. `size` is the

@@ -1,6 +1,5 @@
 import { F1, $, clamp } from '../core.js';
-import { at } from '../sim/track.js';
-import { car } from '../sim/physics.js';
+import { car, where } from '../sim/physics.js';
 import { F1Audio } from '../audio/f1-audio.js';
 import { toast } from './autopilot.js';
 
@@ -22,9 +21,9 @@ sndBtn.addEventListener('click', async () => {
   sndBtn.textContent = audio.on ? 'Sound on' : 'Sound off';
 });
 
-/* The camera travels with the car, except in Pit stop (chapter 6), where the car races past it. In Eras it hangs over the
-   whole circuit: that counts as travelling too, or the sound would come seconds late. */
-const RIDE = k => (k === 6 && F1.stage ? 0 : 1);
+/* The camera travels with the car, except in Pit stop (chapter 6), where it stands at the box until the car leaves and then
+   follows it. In Eras it hangs over the whole circuit: that counts as travelling too, or the sound would come seconds late. */
+const RIDE = k => (k === 6 && F1.stage ? F1.stage.rig.follow : 1);
 const EXHAUST = { back: 1.8, up: 0.4 };   /* where the sound comes from, in metres from the middle of the car */
 const pos = { x: 0, y: EXHAUST.up, z: 0 }, fwd = { x: 1, y: 0, z: 0 };
 /* without 3D: a listener just behind the car */
@@ -37,7 +36,7 @@ let placed = false;
 /* every frame, after the scene has placed its camera */
 function sndStep(dt) {
   if (!audio.on) return;
-  const tr = at(car.s), x = tr.x - tr.tx * EXHAUST.back, z = -tr.y + tr.ty * EXHAUST.back;
+  const tr = where(), x = tr.x - tr.tx * EXHAUST.back, z = -tr.y + tr.ty * EXHAUST.back;
   /* a chapter cut or a restart moves the car at once: that is no Doppler effect */
   if (!placed || Math.hypot(x - pos.x, z - pos.z) > car.v * dt + 10) audio.reset(car);
   placed = true;

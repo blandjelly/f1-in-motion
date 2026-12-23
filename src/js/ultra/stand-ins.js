@@ -1,4 +1,4 @@
-/* ---------- stand-ins for the cars and the pit crew ----------
+/* ---------- stand-ins for the car and the pit crew ----------
    A car has about a hundred meshes. Drawing them once for the picture is fine, but the shadow maps and the pre-pass (see
    post.js) need them again in every frame and use only their shape, motion and shine. For those passes all the meshes that
    move together are joined into one stand-in. The real meshes and the stand-ins are on different layers, so each camera sees one
@@ -8,7 +8,7 @@ import { attribute } from 'three/tsl';
 
 /* everything else is on layer 0. The main camera sees 0 and REAL, the shadow cameras and the pre-pass 0 and STAND_IN */
 export const REAL = 1, STAND_IN = 2;
-const made = new Map();   /* the two cars share their geometry, so they share the stand-ins' too */
+const made = new Map();   /* figures that share their geometry share the stand-ins' too */
 let material = null;
 /* the carbon's metalness and roughness are in a texture; these are its averages */
 const CARBON = { M_Carbon_Gloss: [0, 0.39], M_Carbon_Satin: [0, 0.62] };
