@@ -26,15 +26,21 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
       if (dil[a] && !dil[(a - 1 + N) % N]) {
         let e = a; while (dil[(e + 1) % N]) e++;
         const end = e >= a ? e : e + N;
-        kerbs.push(strip(7, 8.6, 0.025, 0.025, a, end, 4), strip(-8.6, -7, 0.025, 0.025, a, end, 4));
+        for (const [o0, o1, y0, y1] of [[6.96, 7.18, 0, 0.035], [7.18, 8.3, 0.035, 0.055], [8.3, 8.6, 0.055, -0.012]]) kerbs.push(strip(o0, o1, y0, y1, a, end, 4), strip(-o1, -o0, y1, y0, a, end, 4));   /* up from the road, and down behind */
       }
     }
     add(join(kerbs), M.kerb, true);
   }
   old.led = []; old.ledRight = [[wallR, gap1, N], [wallR, 0, gap0], [outer, out0, gap1]];
-  add(strip(wallL, wallL, 0, 1.05, 0, N, 8), M.wall);
+  /* concrete blocks, 4 m each: a sloping foot, the face, and the top behind the boards. [metres behind the face, height] */
+  const PROFILE = [[-0.26, -0.02], [-0.22, 0.09], [-0.05, 0.36], [0, 1.05], [0.3, 1.05]], concrete = [];
+  for (const [side, a, b, out] of [[wallL, 0, N, 1], ...old.ledRight.map(r => [...r, -1])]) PROFILE.slice(1).forEach(([d1, y1], k) => {
+    const [d0, y0] = PROFILE[k], g = strip(i => side(i) + out * d0, i => side(i) + out * d1, y0, y1, a, b, 8), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (k + uv.getX(i)) / 4);
+    concrete.push(g);
+  });
+  add(join(concrete), M.wall, true);
   for (const [side, a, b] of old.ledRight) {
-    add(strip(side, side, 0, 1.05, a, b, 8), M.wall);
     old.led.push(add(strip(side, side, 1.05, 1.42, a, b, 24), M.led));
   }
   old.led.push(add(strip(wallL, wallL, 1.05, 1.42, 0, N, 24), M.led));
@@ -82,7 +88,6 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
       for (const y of [5.8, 6.3]) { const m = new THREE.Mesh(lg, lampOff); m.position.set(-0.31, y, (c - 2) * 0.52); m.rotation.y = -Math.PI / 2; g.add(m); col.push(m); }
       gantryLamps.push(col);
     }
-    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 14), M.white); line.rotation.x = -Math.PI / 2; line.position.y = 0.012; g.add(line);
     scene.add(g);
   }
 

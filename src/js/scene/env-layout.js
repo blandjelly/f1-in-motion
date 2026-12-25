@@ -22,6 +22,11 @@ export const STAND = {
 export const SCAFFOLD = { module: 24, tiers: [{ rows: 9, d: 0.8, h: 2.2, dd: 0.8, dh: 0.4 }], aisle: 1.2, seat: 0.5 };
 export const PEOPLE = { taken: 0.86, empty: 0.1, up: 0.16, variants: 4 };   /* shares: of the seats taken, of the blocks of seats that stay nearly empty, of the people on their feet; different modules full of people */
 
+/* the starting grid. slot(k): where the front line of the k-th box is, metres along the lap (negative: before the start line), and its
+   middle, metres left of the centre line. The first is around the page's car, which starts 8 m before the line; its nose is 2.9 m ahead of
+   that. rear: from the front line back to the rear wheels */
+export const GRID = { count: 20, every: 8, width: 2.7, rear: 4.75, slot: k => ({ s: -4.9 - 8 * k, o: k % 2 ? 3.7 : -4.87 }) };
+
 /* rows of equal things that follow the walls: side, from and to in metres along the centre line, every: metres between two along
    the wall itself, d: metres behind it. The debris fence stays off the pit wall */
 export const RUNS = {
@@ -39,6 +44,7 @@ const boards = CORNERS.flatMap(([s, side]) => [100, 200, 300].map(n => ({ s: s -
 export const SLOTS = {
   stand_near: Array.from({ length: STAND.count }, (_, k) => ({ s: STAND.first + STAND.module * k, o: STAND.front })),
   stand_far: [],                          /* the same places as stand_near */
+  stand_end: [STAND.first - STAND.module / 2, STAND.first + STAND.module * (STAND.count - 0.5)].map(s => ({ s, o: STAND.front })),   /* the side walls of the row */
   fans: [],                               /* on the seats, see seats() */
   start_gantry: [{ s: 1.8, o: 0, yaw: 0 }],     /* next to a mast that stands beside the line */
   timing_tower: [{ s: 34, o: -22.2 }],
@@ -51,7 +57,8 @@ export const SLOTS = {
   screen: [{ x: 616, y: 2, face: 180 }, { x: -238, y: -856, face: 0 }, { x: -430, y: -516, face: 240 }],
   scaffold_stand: [{ s: 2118, R: 5.5 }, { s: 2142, R: 5.5 }, { s: 2166, R: 5.5 }, { s: 2190, R: 5.5 }, { s: 656, L: 5.5 }, { s: 680, L: 5.5 }, { s: 1548, L: 5.5 }, { s: 1572, L: 5.5 }, { s: 3012, R: 5.5 }, { s: 3036, R: 5.5 }],
   tv_tower: [{ s: 1500, L: 9 }, { s: 2408, L: 9 }, { s: 3130, L: 9 }],
-  city_block: [], city_slab: [], city_tower: [], city_spire: [],    /* see CITY */
+  city_block: [], city_block_b: [], city_block_c: [], city_slab: [], city_slab_b: [], city_slab_c: [],                  /* see CITY */
+  city_tower: [], city_tower_b: [], city_tower_c: [], city_spire: [], city_spire_b: [],
   ferris_wheel: [{ x: -900, y: -985, face: 8 }],
   dome: [{ x: 1010, y: 60, face: 180 }],
   hotel: [{ x: -690, y: 95, face: -10 }]
@@ -59,19 +66,27 @@ export const SLOTS = {
 
 /* the skyline: buildings in a ring around the circuit, higher towards the west, where the long straight points */
 export const CITY = {
-  count: 300, seed: 23, centre: [84, -449], from: 1050, to: 1950, clear: 130,      /* clear: metres kept free around the landmarks */
-  mix: { city_block: 0.4, city_slab: 0.25, city_tower: 0.25, city_spire: 0.1 },    /* shares; west gets more of the last two */
+  count: 300, seed: 23, centre: [84, -449], from: 1050, to: 2100, clear: 130,      /* clear: metres kept free around the landmarks */
+  mix: { city_block: 0.15, city_block_b: 0.11, city_block_c: 0.14, city_slab: 0.08, city_slab_b: 0.1, city_slab_c: 0.07,     /* shares; the first six, 0.65 together, are the low ones: */
+    city_tower: 0.09, city_tower_b: 0.09, city_tower_c: 0.07, city_spire: 0.05, city_spire_b: 0.05 },                      /* the west gets more of the others */
   scale: [0.8, 1.35]
 };
+/* the streets of the city (ground.js): square blocks with streets between them, turned a little against the start straight.
+   size: metres from one street to the next; clear: metres from the centre line of the track to the ring roads */
+export const BLOCKS = { size: 150, street: 22, turn: 0.14, centre: [84, -449], reach: 2250, clear: 82 };
 export const LANDMARKS = ['ferris_wheel', 'dome', 'hotel'];
 
 /* the chapters whose cameras (shots.js) judge a model, the most important first; with a number: the car is there, not where the chapter starts */
 export const VIEWS = {
-  stand_near: ['launch', 'start'], stand_far: ['start', 'finish'], start_gantry: [['reflex', 3790]], timing_tower: [['reflex', 3790]], bridge: ['straight', ['reflex', 3380]],
+  stand_near: ['launch', 'start'], stand_far: ['start', 'finish'], stand_end: ['start', 'finish'], start_gantry: [['reflex', 3790]], timing_tower: [['reflex', 3790]], bridge: ['straight', ['reflex', 3380]],
   fence_post: ['straight', 'power'], mast: ['straight', 'start'], barrier: ['reflex'], tyre_stack: [['reflex', 2500]], brake_board: ['reflex', 'braking'],
   marshal_post: ['straight', 'braking'], screen: ['reflex', 'straight'], scaffold_stand: ['braking', 'straight'], tv_tower: ['straight'], palm: ['straight'],
-  city_block: ['straight'], city_slab: ['straight'], city_tower: ['straight'], city_spire: ['straight'], ferris_wheel: ['straight'], dome: ['reflex'], hotel: ['start']
+  city_block: ['straight'], city_slab: ['straight'], city_tower: ['straight'], city_spire: ['straight'], city_block_b: ['straight'], city_block_c: ['straight'], city_slab_b: ['straight'], city_slab_c: ['straight'], city_tower_b: ['straight'], city_tower_c: ['straight'], city_spire_b: ['straight'],
+  ferris_wheel: ['straight'], dome: ['reflex'], hotel: ['start']
 };
+
+/* the models that are finished. The others are grey boxes, which show only with ?env=mockup in the address */
+export const READY = ['stand_near', 'stand_far', 'stand_end', 'fans', 'fence_post', 'mast', 'barrier', 'tyre_stack', 'brake_board', ...Object.keys(CITY.mix)];
 
 /* ---------- from slots to the scene ---------- TR: F1.track, edges: trackEdges(TR) */
 /* a place on the circuit's map, with the heading of the track there */
@@ -102,17 +117,19 @@ export function placeRun(TR, edges, { side, from, to, every, d }) {
   }
   return out;
 }
-/* every building: { type, x, y, z, yaw, k }, k being its size. rnd: numbers 0..1 of a sequence of its own */
+/* every building: { type, x, y, z, yaw, k }, k being its size; each stands on a block of its own. rnd: numbers 0..1 of a sequence of its own */
 export function placeCity(rnd) {
-  const { centre: [cx, cy], from, to, clear, mix, scale, count } = CITY, names = Object.keys(mix), out = [], keep = LANDMARKS.flatMap(n => SLOTS[n]);
-  while (out.length < count) {
-    const a = rnd() * PI * 2, r = from + rnd() * (to - from), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, west = Math.max(0, -Math.cos(a)) ** 2;
-    let u = rnd() * (1 + west), type = names[0]; const size = scale[0] + rnd() * (scale[1] - scale[0]) * (1 + 0.3 * west), yaw = Math.round(rnd() * 8) * PI / 8 + 0.1;
+  const { centre: [cx, cy], from, to, clear, mix, scale, count } = CITY, names = Object.keys(mix), out = [], taken = new Set(), { size: block, turn } = BLOCKS, cos = Math.cos(turn), sin = Math.sin(turn), keep = LANDMARKS.flatMap(n => SLOTS[n]);
+  for (let tries = 0; out.length < count && tries < 5000; tries++) {
+    const a = rnd() * PI * 2, r = from + rnd() * (to - from), u0 = Math.round((Math.cos(a) * cos + Math.sin(a) * sin) * r / block), v0 = Math.round((Math.sin(a) * cos - Math.cos(a) * sin) * r / block);
+    const x = cx + (u0 * cos - v0 * sin) * block, y = cy + (u0 * sin + v0 * cos) * block, west = Math.max(0, -Math.cos(a)) ** 2;
+    let u = rnd() * (1 + west), type = names[0]; const size = scale[0] + rnd() * (scale[1] - scale[0]) * (1 + 0.3 * west), yaw = Math.floor(rnd() * 4) * PI / 2 + turn;
     if (u > 1) u = 0.65 + rnd() * 0.35;
     for (const n of names) { type = n; if ((u -= mix[n]) < 0) break; }
+    if (taken.has(u0 + ' ' + v0) || Math.hypot(x - cx, y - cy) < from) continue;
     /* no building in front of a landmark or in it, seen from the circuit */
     if (keep.some(l => { const lx = l.x - cx, ly = l.y - cy, d = Math.hypot(lx, ly), side = Math.abs((x - cx) * ly - (y - cy) * lx) / d, along = ((x - cx) * lx + (y - cy) * ly) / d; return side < clear && along > 0 && along < d + clear; })) continue;
-    out.push({ type, x, y: 0, z: -y, yaw, k: size });
+    taken.add(u0 + ' ' + v0); out.push({ type, x, y: 0, z: -y, yaw, k: Math.min(size, 1.45) });
   }
   return out;
 }

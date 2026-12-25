@@ -28,7 +28,7 @@ function closing(b) { b.on('disconnected', () => { if (server) { server.then(s =
 
 // Open the page. With three:false the Three.js download is blocked, so the page runs its
 // 2D fallback at full speed (useful for real-time tests of the autopilot and the HUD).
-async function open(browser, { width = 1440, height = 900, dpr = 1, three = true, folder, query = '', init } = {}) {
+async function open(browser, { width = 1440, height = 900, dpr = 1, three = true, folder, query = '', init, before, ready = three } = {}) {
   const url = await pageUrl(folder) + query;
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: dpr });
   if (init) await page.addInitScript(init);
@@ -40,9 +40,10 @@ async function open(browser, { width = 1440, height = 900, dpr = 1, three = true
     errors.push('console: ' + m.text().slice(0, 200));
   });
   if (!three) await page.route(/three@/, r => r.abort());
+  if (before) await before(page);
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
-  if (three) await page.waitForFunction(() => window.F1 && F1.ready3d, null, { timeout: 180000 });
+  if (ready) await page.waitForFunction(() => window.F1 && F1.ready3d, null, { timeout: 180000 });
   else await page.waitForTimeout(400);
   return { page, errors };
 }

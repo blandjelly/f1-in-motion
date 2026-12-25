@@ -4,17 +4,17 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { V3, download, makeRnd, onTop } from './util.js';
 import { join, mergeByMaterial } from './merge.js';
 import { copies } from './pit-lane.js';
-import { CITY, FENCE, LANDMARKS, PEOPLE, RUNS, SCAFFOLD, SLOTS, STAND, place, placeCity, placeRun, seats } from './env-layout.js';
+import { buildGround } from './ground.js';
+import { CITY, FENCE, LANDMARKS, PEOPLE, READY, RUNS, SCAFFOLD, SLOTS, STAND, place, placeCity, placeRun, seats } from './env-layout.js';
 
 /* ---------- everything around the track, from Blender models ----------
-   Under construction: only with ?env=mockup in the address, everyone else gets the surroundings built in code (circuit.js and
-   trackside.js), which also stay when the file does not load.
+   They replace the ones built in code (circuit.js and trackside.js), which stay when the file does not load. Models that are still grey
+   boxes show only with ?env=mockup in the address, see READY in env-layout.js.
    One file per graphics mode (environment.glb, environment_lite.glb) with one node per model, named as in SLOTS of env-layout.js,
    which also says where the copies stand. Materials: M_Env_Palette holds all plain colours; the page draws the pictures for
    M_Env_Screen and M_Env_Show, gives M_Env_Lamp the brightness of the mode's floodlights and colours M_Env_Cloth person by person.
-   look: how bright the mode shows things that glow: { glow, windows, boards, screens, show, fence } */
+   look: how bright the mode shows things that glow: { glow, windows, boards, screens, show, fence, ground } */
 export async function loadEnvironment({ file, look, progress }) {
-  if (window.F1.gfx.env !== 'mockup') return null;
   try {
     const gltf = await download(p => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file, p), { progress });
     gltf.scene.updateMatrixWorld(true);
@@ -23,7 +23,6 @@ export async function loadEnvironment({ file, look, progress }) {
   } catch (e) { console.warn('Models of the surroundings not loaded, using the built-in ones:', e.message); return null; }
 }
 
-const ERAS = 0.9;   /* the overview from far above: small things are hidden from here on */
 const FENCE_TILE = 0.5;
 /* the boards on the walls: 6 m each, the colours of the lamps in ultra/night.js. Pictures cut from the atlas of signs: x, y, width, height */
 const BRANDS = { heliova: [0, 228, 627, 178], vectrail: [417, 564, 687, 138], nimbryx: [0, 722, 728, 128], torvane: [728, 722, 728, 128] };
@@ -31,19 +30,21 @@ const CLOTHES = [0xc9cbce, 0xc9cbce, 0xc9cbce, 0x8d939c, 0x8d939c, 0x23262d, 0x2
 
 export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, M, T, aniso, F1 }) {
   const { models, look } = env, { strip } = ribbons, edges = { wallL: circuit.wallL, lastR: circuit.lastR };
-  const rnd = makeRnd(CITY.seed), people = makeRnd(41);
-  for (const o of [...circuit.old.masts, ...circuit.old.gantry, ...circuit.old.led, circuit.old.boards, ...trackside.old]) o.removeFromParent();
+  const rnd = makeRnd(CITY.seed), people = makeRnd(41), windows = makeRnd(77);
+  const has = name => F1.gfx.env === 'mockup' || READY.includes(name), start = has('start_gantry');
+  for (const o of [...circuit.old.masts, ...(start ? circuit.old.gantry : []), ...circuit.old.led, circuit.old.boards, ...trackside.old]) o.removeFromParent();
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V3(0, 1, 0);
   const matrixOf = p => new THREE.Matrix4().compose(new V3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new V3(p.k, p.k, p.k));
-  const spots = name => (RUNS[name] ? RUNS[name].flatMap(r => placeRun(TR, edges, r)) : SLOTS[name].map(s => place(TR, edges, s)));
+  const spots = name => (!has(name) ? [] : RUNS[name] ? RUNS[name].flatMap(r => placeRun(TR, edges, r)) : SLOTS[name].map(s => place(TR, edges, s)));
 
   /* ---- materials ---- */
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
   /* flip: false for the UVs of a model, true for those of a ribbon */
   const picture = (c, level, flip = false) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.flipY = flip; return new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(level, level, level), toneMapped: false }); };
+  /* models with baked shade in their vertices bring a palette of their own: the loader copies the material for them */
   let palette = null, facade = null, sign = null;
-  for (const g of models.values()) g.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.name === 'M_Env_Palette') m.emissiveIntensity = look.glow * 6; if (m.name === 'M_Env_Palette') palette = m; if (m.name === 'M_Env_Facade') facade = m; if (m.name === 'M_Env_Sign') sign = m; });
+  for (const g of models.values()) g.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.name === 'M_Env_Palette') { m.emissiveIntensity = look.glow * 6; if (!palette || !m.vertexColors) palette = m; } if (m.name === 'M_Env_Facade') facade = m; if (m.name === 'M_Env_Sign') sign = m; });
   facade.emissiveIntensity = look.windows;
   const font = '"Barlow Condensed", Impact, sans-serif';
   const screens = {
@@ -82,24 +83,25 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
 
   pieces('fence_post', 480); pieces('barrier', 1000); pieces('tyre_stack', 1000); pieces('palm', 700);
   many('mast', circuit.masts.map(m => place(TR, edges, { s: m.i * TR.stepC, [m.side > 0 ? 'L' : 'R']: 2.6 })), small);
-  for (const name of ['start_gantry', 'timing_tower', 'bridge', 'screen', 'tv_tower', 'marshal_post']) for (const p of spots(name)) single(name, p);
+  for (const name of ['stand_end', 'start_gantry', 'timing_tower', 'bridge', 'screen', 'tv_tower', 'marshal_post']) for (const p of spots(name)) single(name, p);
   /* one board per distance: same model, another picture */
   for (const n of [100, 200, 300]) { const map = T.boardT(n); map.flipY = false; screens.brake_board = onTop(new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.75, 0.75, 0.75) })); for (const s of SLOTS.brake_board) if (s.n === n) single('brake_board', place(TR, edges, s)); }
   small.add(joined(once));
   /* the start lights hang under the new gantry */
-  for (const m of circuit.gantryLamps.flat()) m.position.x += SLOTS.start_gantry[0].s - 0.13;
+  if (start) for (const m of circuit.gantryLamps.flat()) m.position.x += SLOTS.start_gantry[0].s - 0.13;
 
   /* ---- people: every seat of a stand; cloth in many colours, blocks of seats that stay empty ----
      What costs time is the number of draws, not of triangles. So the people of a whole module are one mesh with one material, their
      colours in its vertices, in a few variants that take turns along the stand */
-  const names = models.get('fans').children.map(n => n.name).sort(), SIT = names.filter(n => /^sit_/.test(n)), UP = names.filter(n => /^stand_/.test(n)), FULL = 0xffff, any = list => list[Math.floor(people() * list.length)];
+  const names = models.get('fans').children.map(n => n.name).sort(), SIT = names.filter(n => /^sit_/.test(n)).flatMap(n => (/_[cef]$/.test(n) ? [n] : [n, n, n])),   /* fewer phones, flags and raised arms */
+    UP = names.filter(n => /^stand_/.test(n)), FULL = 0xffff, any = list => list[Math.floor(people() * list.length)];
   const swatches = (() => { const i = palette.map.image, c = canvas(i.width, i.height, g => g.drawImage(i, 0, 0)), d = c.getContext('2d').getImageData(0, 0, i.width, i.height).data; return (u, v) => { const k = (Math.min(i.height - 1, Math.floor(v * i.height)) * i.width + Math.min(i.width - 1, Math.floor(u * i.width))) * 4; return new THREE.Color().setRGB(d[k] / 255, d[k + 1] / 255, d[k + 2] / 255, THREE.SRGBColorSpace); }; })();
   const crowdLook = palette.clone(); crowdLook.map = null; crowdLook.color.set(0xffffff); crowdLook.vertexColors = true;
   /* a figure as plain numbers: positions, normals, places on the palette, colours; cloth: which points take the colour of the person */
   const figure = Object.fromEntries(models.get('fans').children.map(n => {
     const f = { pos: [], nor: [], uv: [], col: [], cloth: [], index: [] }, own = new V3(), turn = new THREE.Matrix3();
     let calm = null;   /* cloth has no place on the palette: it borrows one that does not glow */
-    n.traverse(o => { if (o.isMesh && o.material === palette && !calm) calm = [o.geometry.attributes.uv.getX(0), o.geometry.attributes.uv.getY(0)]; });
+    n.traverse(o => { if (o.isMesh && o.material.name === 'M_Env_Palette' && !calm) calm = [o.geometry.attributes.uv.getX(0), o.geometry.attributes.uv.getY(0)]; });
     n.traverse(o => {
       if (!o.isMesh) return;
       const g = o.geometry, { position, normal, uv } = g.attributes, first = f.pos.length / 3, cloth = o.material.name === 'M_Env_Cloth'; turn.getNormalMatrix(o.matrixWorld);
@@ -192,7 +194,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
     g.lineWidth = 15; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();   /* a cable; u runs up the fence */
   }));
   wire.wrapS = wire.wrapT = THREE.RepeatWrapping; wire.anisotropy = aniso;
-  const mesh = new THREE.MeshBasicMaterial({ map: wire, color: new THREE.Color(look.fence, look.fence, look.fence * 1.04), transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.MeshBasicMaterial({ map: wire, color: new THREE.Color(look.fence, look.fence, look.fence * 1.04), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });   /* otherwise three.js draws both sides one after the other and prepares the material again each time */
   const fence = [];
   for (const { side, from, to, d } of RUNS.fence_post) {
     const wall = side === 'L' ? edges.wallL : edges.lastR, sg = side === 'L' ? 1 : -1, a = Math.round(from / TR.stepC), b = Math.round(to / TR.stepC), BEND = 3.4;
@@ -206,8 +208,13 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
   /* ---- the city and its landmarks ---- */
   /* one mesh per material for all of it: few triangles, so drawing what is behind the camera costs less than more draws */
   const skyline = new THREE.Group(); let wheel = null;
-  for (const at of placeCity(rnd)) single(at.type, at, skyline);
+  for (const at of placeCity(rnd)) single(at.type, at, skyline).traverse(o => {   /* other windows are lit in every building and around its corners: whole windows further in the picture of 32 */
+    if (!o.isMesh || o.material !== facade) return;
+    const { uv, normal: n } = (o.geometry = o.geometry.clone()).attributes, own = [windows(), windows()].map(x => Math.floor(x * 32) / 32);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + own[0] + (Math.abs(n.getX(i)) > Math.abs(n.getZ(i)) ? 13 / 32 : 0), uv.getY(i) + own[1]);
+  });
   for (const n of LANDMARKS) for (const p of spots(n)) { const g = single(n, p, n === 'ferris_wheel' ? far : skyline); if (n === 'ferris_wheel') { single(n, p, mirror); g.traverse(o => { if (o.name === 'wheel') wheel = o; }); } }
+  far.add(buildGround(TR, { aniso, level: look.ground }));
   const city = joined(skyline); far.add(city); mirror.add(city.clone());
   many('stand_far', stands, mirror); for (const p of spots('screen')) single('screen', p, mirror); for (const p of spots('bridge')) single('bridge', p, mirror);
   mirror.updateMatrixWorld(true);
@@ -221,8 +228,6 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
       if (near === r.on && !warm) continue;
       r.on = near; r.near.visible = near; r.away.visible = warm || !near;
     }
-    small.visible = warm || wEra < ERAS; far.visible = warm || wEra < ERAS;
-    facade.emissiveIntensity = look.windows * (1 - wEra); show.color.setScalar(look.show * (1 - wEra));
     if (!F1.reduce) { if (wheel) wheel.rotation.z += dt * 0.03; show.map.offset.x = (show.map.offset.x + dt * 0.006) % 1; }
   }
   return { update, mirror, parts: { small, far, fence, ranges, boards, mesh, facade, palette }, people: count };

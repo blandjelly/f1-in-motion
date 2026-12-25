@@ -48,7 +48,7 @@ export function buildTrackside(scene, TR, M, rnd, { strip, add }, kit) {
   /* per frame: the city dims in the Eras overview; camera flashes pop in the crowd */
   let flashT = 0;
   function updateCity(wEra) {
-    M.city.emissiveIntensity = 1.25 * (1 - wEra); cityM.visible = wEra < 0.9;
+    M.city.emissiveIntensity = 1.25;
   }
   function updateFlashes(dt) {
     flashT += dt;

@@ -26,7 +26,7 @@ npm run test:gpu -- 2560x1440 name=after only=2,6
 
 `gpu.cjs` runs Chromium on the computer's graphics card without vsync, saves a picture of every chapter as
 `tests/out/<name>-<number>-<id>.jpg` and prints the frame rate. All arguments are optional; `src` tests the source without a
-build, `ultra` runs the ultra graphics mode, `cpu=4` slows the processor down four times, closer to a laptop's, `env=mockup` shows the surroundings under construction. The car drives on while the pictures are taken, so to compare two versions
+build, `ultra` runs the ultra graphics mode, `cpu=4` slows the processor down four times, closer to a laptop's, `env=mockup` adds the surroundings that are still under construction. The car drives on while the pictures are taken, so to compare two versions
 keep it in one place with `at=1700` (metres of the lap, a list like `only`), and run the versions in turns: the frame rate drifts. Next to the frame rate it prints the draw calls and triangles of
 one frame, all passes together. Any console error, or a car model that did not load, is listed on the last line.
 
@@ -52,7 +52,7 @@ npm run test:graphics
 ```
 
 `graphics.cjs` checks the mode switch: classic by default, the button, the stored choice, and the way back to classic when
-WebGPU, the graphics card or the car model is missing or the graphics card stops. It also checks that each mode loads its own files of the pit lane and, with `?env=mockup`, of the surroundings, and what happens when one is missing or never arrives. It exits with 1 if a check fails.
+WebGPU, the graphics card or the car model is missing or the graphics card stops. It also checks that each mode loads its own files of the pit lane and of the surroundings, and what happens when one is missing or never arrives. It exits with 1 if a check fails.
 
 `screenshots.cjs` uses a software renderer (SwiftShader) instead, for computers without a graphics card: it is slow and the
 simulation runs in slow motion, which says nothing about real performance.
@@ -70,12 +70,13 @@ simulation runs in slow motion, which says nothing about real performance.
 | `tests/motion.cjs` | flicker and smearing in motion, frame by frame, on the graphics card |
 | `tests/depth.cjs` | surfaces too close together that flicker from far away, and whether the near plane cuts something off, on the graphics card |
 | `tests/graphics.cjs` | the graphics mode switch and its fallbacks, on the graphics card |
+| `tests/start.cjs` | the car stays on the grid until the visitor scrolls or starts the autopilot, and the lights wait for the 3D view; on the graphics card |
 | `tests/sound.cjs` | the car sound: button, loudness in every chapter, revs equal to the dashboard, chapter cuts. `3d` and `ultra` use the scene's camera, `file` opens `dist/index.html` from disk |
 | `tests/screenshots.cjs` | 3D screenshots of every chapter with the software renderer |
 | `tests/all.cjs` | runs `layout`, `interactions`, `model` and `pit` in parallel for `npm test` |
 | `tests/_page.cjs` | shared helpers: local server, page address (`F1_PAGE`), launching the 2D, 3D and GPU browser |
 
-Apart from the exit codes of `layout`, `pit`, `gpu`, `graphics` and `sound`, the tests do not compare against expected values: they print results that
+Apart from the exit codes of `layout`, `pit`, `gpu`, `graphics`, `start` and `sound`, the tests do not compare against expected values: they print results that
 have to be read. Lap times vary by fractions of a second between runs because sector grip is randomised.
 
 ## Console handles (F12)

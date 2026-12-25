@@ -21,7 +21,7 @@
   const gfx = {
     mode: known(url.searchParams.get('gfx')) || known(get('localStorage', KEY)) || 'classic',
     supported: !!navigator.gpu && location.protocol !== 'file:',   /* file:// cannot load the model and the ultra script */
-    env: url.searchParams.get('env'),                                 /* ?env=mockup: the surroundings under construction, see scene/environment.js */
+    env: url.searchParams.get('env'),                                 /* ?env=mockup: also the grey boxes of the surroundings, see scene/environment.js */
     note: get('sessionStorage', NOTE) || '',                          /* a message for the visitor, shown by ui/graphics.js */
     /* stores the choice and reloads the page in that mode */
     choose(mode, note = '') {
@@ -52,6 +52,7 @@
     const tag = document.querySelector(`script[type="gfx/${gfx.mode}"]`), scene = document.createElement('script');
     scene.type = 'module';
     if (tag.src) scene.src = tag.src; else scene.textContent = tag.textContent;   /* the build puts the classic scene inline */
+    scene.onerror = () => window.F1.no3d();   /* Three.js did not load */
     document.body.append(scene);
     if (gfx.onMode) gfx.onMode();
   })();

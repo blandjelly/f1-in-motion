@@ -5,6 +5,7 @@
                       watchdog in this file lowers the quality
      kit              materials with shaders of their own, see kit.js
      loadEnv()        promise of the models around the track (loadEnvironment() in environment.js), or of null for those built in code
+     loadGrain()      promise of the grain of the asphalt (wear.js), or of null
      createLights({ scene, TR, M, circuit, car, pit, env })
                       { update({ dt, focus, index, ... }) }: the lights and everything that depends on them. circuit is the
                       result of buildCircuit(), pit of buildPit(), env of buildEnvironment() or null; update() is called every frame before output.render(),
@@ -21,6 +22,8 @@ import { V3, clamp, lerp, makeRnd, sstep } from './util.js';
 import { makeTextures } from './textures.js';
 import { makeMaterials } from './materials.js';
 import { addSky } from './sky.js';
+import { flatGrain, makeWear } from './wear.js';
+import { buildMarkings } from './markings.js';
 import { makeRibbons } from './ribbons.js';
 import { buildCircuit } from './circuit.js';
 import { buildTrackside } from './trackside.js';
@@ -41,7 +44,7 @@ function measureRefresh() {
   return () => { on = false; gaps.sort((a, b) => a - b); return gaps.length > 20 ? 1000 / Math.max(1, gaps[gaps.length >> 2]) : 50; };
 }
 
-export async function startScene({ createStage, kit, createLights, loadCar, loadLane, loadEnv, createOutput }) {
+export async function startScene({ createStage, kit, createLights, loadCar, loadLane, loadEnv, loadGrain, createOutput }) {
   const refresh = measureRefresh();
   const TR = F1.track, car = F1.car, view = F1.view;
   /* one seeded sequence for the whole scene: keep the build order below, or the look changes */
@@ -49,14 +52,15 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   try { await document.fonts.ready; } catch (e) { /* fonts optional */ }
 
   const { renderer, scene, camera, aniso, quality, targetPR, minFps } = await createStage();
-  const [asset, lane, around] = await Promise.all([loadCar(scene), loadLane(), loadEnv()]);
+  const [asset, lane, around, grain] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadGrain()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
-  const T = makeTextures(aniso, rnd);
+  const T = makeTextures(aniso, rnd); T.wear = makeWear(TR, F1.phys, aniso); T.grain = grain || flatGrain(); T.grain.anisotropy = aniso;
   const M = kit.surfaces(makeMaterials(T), T);
   const { sky } = addSky(scene, M, kit);
   const ribbons = makeRibbons(scene, TR);
   const circuit = buildCircuit(scene, TR, M, T, ribbons), { gantryLamps, lampOn, lampOff } = circuit;
+  buildMarkings(scene, TR, { T, kit, ribbons, circuit, aniso });
   const trackside = buildTrackside(scene, TR, M, rnd, ribbons, kit);
 
   const carRoot = new THREE.Group(); scene.add(carRoot);

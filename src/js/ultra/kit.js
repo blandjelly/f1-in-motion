@@ -2,13 +2,14 @@
    The same interface and look as js/scene/kit.js, where it is described. */
 import * as THREE from 'three/webgpu';
 import { attribute, exp, float, fract, instancedBufferAttribute, max, mix, mod, normalView, positionLocal, positionViewDirection, smoothstep, uniform, vec3 } from 'three/tsl';
-import { surfaces } from './surfaces.js';
+import { paint, surfaces } from './surfaces.js';
 
 const glowing = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 
 export const kit = {
   speedLines: 0,   /* motion blur does this job */
   surfaces,
+  paint,
   sky() {
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }), h = positionLocal.normalize().y;
     const low = mix(vec3(0.20, 0.12, 0.10), vec3(0.035, 0.05, 0.11), smoothstep(-0.02, 0.12, h));

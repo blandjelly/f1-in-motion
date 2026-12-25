@@ -11,7 +11,7 @@ import './sim/lookahead.js';
 import './ui/launch-chart.js';
 import './ui/eras.js';
 import { hud } from './ui/hud.js';
-import { startSequence } from './ui/start-lights.js';
+import './ui/start-lights.js';
 import { updateView } from './ui/scroll.js';
 import { apStep } from './ui/autopilot.js';
 import './ui/reaction-game.js';
@@ -20,9 +20,10 @@ import './ui/graphics.js';
 
 /* ---------- 3D fallback ---------- */
 F1.no3d = () => {
-  if (F1.ready3d) return;
+  if (F1.ready3d || document.body.classList.contains('no3d')) return;
   if (F1.gfx.mode === 'ultra') { F1.gfx.choose('classic', 'Ultra graphics could not start, so classic graphics are on'); return; }
   document.body.classList.add('no3d'); $('#load').textContent = 'The 3D view could not start in this browser; the live data still runs.';
+  F1.onReady();
 };
 let limit = setTimeout(F1.no3d, 20000);
 /* a scene that is still loading shows its progress and gets another 20 s */
@@ -41,5 +42,4 @@ function frame(now) {
   sndStep(dt);
   requestAnimationFrame(frame);
 }
-startSequence();
 requestAnimationFrame(frame);

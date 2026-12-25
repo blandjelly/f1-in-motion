@@ -27,7 +27,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
   for (const g of pit.crew) addStandIns(g);
   const { C, N, nrm } = TR, group = new THREE.Group(); scene.add(group);
   const at = (i, o, h) => { const j = ((i % N) + N) % N; return W3(C[j][0] + nrm[j][0] * o, C[j][1] + nrm[j][1] * o, h); };
-  scene.add(new THREE.HemisphereLight(0x6d7fb5, 0x1a1612, 0.12));   /* the glow of the city in the sky */
+  const glow = new THREE.HemisphereLight(0x6d7fb5, 0x1a1612, 0.12); scene.add(glow);   /* the glow of the city in the sky */
 
   const spot = (kind, p, aim) => {
     const l = new THREE.SpotLight(kind.color, kind.power, kind.reach, kind.angle, kind.penumbra);
@@ -120,6 +120,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
       rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = blink ? 7 : 0;
       start.intensity = startLights * 14;
       placeCar(carRoot);
+      glow.intensity = lerp(0.12, 0.8, wEra);   /* from far above the roofs of the city would be black */
       if (wEra < 1) reflections.update(dt, focus);
     }
   };
