@@ -56,7 +56,8 @@ export const SLOTS = {
   screen: [{ x: 616, y: 2, face: 180 }, { x: -238, y: -856, face: 0 }, { x: -430, y: -516, face: 240 }],
   scaffold_stand: [{ s: 2118, R: 5.5 }, { s: 2142, R: 5.5 }, { s: 2166, R: 5.5 }, { s: 2190, R: 5.5 }, { s: 656, L: 5.5 }, { s: 680, L: 5.5 }, { s: 1548, L: 5.5 }, { s: 1572, L: 5.5 }, { s: 3012, R: 5.5 }, { s: 3036, R: 5.5 }],
   tv_tower: [{ s: 1500, L: 9 }, { s: 2408, L: 9 }, { s: 3130, L: 9 }],
-  city_block: [], city_slab: [], city_tower: [], city_spire: [],    /* see CITY */
+  city_block: [], city_block_b: [], city_block_c: [], city_slab: [], city_slab_b: [], city_slab_c: [],                  /* see CITY */
+  city_tower: [], city_tower_b: [], city_tower_c: [], city_spire: [], city_spire_b: [],
   ferris_wheel: [{ x: -900, y: -985, face: 8 }],
   dome: [{ x: 1010, y: 60, face: 180 }],
   hotel: [{ x: -690, y: 95, face: -10 }]
@@ -65,7 +66,8 @@ export const SLOTS = {
 /* the skyline: buildings in a ring around the circuit, higher towards the west, where the long straight points */
 export const CITY = {
   count: 300, seed: 23, centre: [84, -449], from: 1050, to: 2100, clear: 130,      /* clear: metres kept free around the landmarks */
-  mix: { city_block: 0.4, city_slab: 0.25, city_tower: 0.25, city_spire: 0.1 },    /* shares; west gets more of the last two */
+  mix: { city_block: 0.15, city_block_b: 0.11, city_block_c: 0.14, city_slab: 0.08, city_slab_b: 0.1, city_slab_c: 0.07,     /* shares; the first six, 0.65 together, are the low ones: */
+    city_tower: 0.09, city_tower_b: 0.09, city_tower_c: 0.07, city_spire: 0.05, city_spire_b: 0.05 },                      /* the west gets more of the others */
   scale: [0.8, 1.35]
 };
 /* the streets of the city (ground.js): square blocks with streets between them, turned a little against the start straight.
@@ -78,8 +80,12 @@ export const VIEWS = {
   stand_near: ['launch', 'start'], stand_far: ['start', 'finish'], start_gantry: [['reflex', 3790]], timing_tower: [['reflex', 3790]], bridge: ['straight', ['reflex', 3380]],
   fence_post: ['straight', 'power'], mast: ['straight', 'start'], barrier: ['reflex'], tyre_stack: [['reflex', 2500]], brake_board: ['reflex', 'braking'],
   marshal_post: ['straight', 'braking'], screen: ['reflex', 'straight'], scaffold_stand: ['braking', 'straight'], tv_tower: ['straight'], palm: ['straight'],
-  city_block: ['straight'], city_slab: ['straight'], city_tower: ['straight'], city_spire: ['straight'], ferris_wheel: ['straight'], dome: ['reflex'], hotel: ['start']
+  city_block: ['straight'], city_slab: ['straight'], city_tower: ['straight'], city_spire: ['straight'], city_block_b: ['straight'], city_block_c: ['straight'], city_slab_b: ['straight'], city_slab_c: ['straight'], city_tower_b: ['straight'], city_tower_c: ['straight'], city_spire_b: ['straight'],
+  ferris_wheel: ['straight'], dome: ['reflex'], hotel: ['start']
 };
+
+/* the models that are finished. The others are grey boxes, which show only with ?env=mockup in the address */
+export const READY = ['stand_near', 'stand_far', 'fans', 'fence_post', 'mast', 'barrier', 'tyre_stack', 'brake_board', ...Object.keys(CITY.mix)];
 
 /* ---------- from slots to the scene ---------- TR: F1.track, edges: trackEdges(TR) */
 /* a place on the circuit's map, with the heading of the track there */

@@ -32,9 +32,15 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
     add(join(kerbs), M.kerb, true);
   }
   old.led = []; old.ledRight = [[wallR, gap1, N], [wallR, 0, gap0], [outer, out0, gap1]];
-  add(strip(wallL, wallL, 0, 1.05, 0, N, 8), M.wall);
+  /* concrete blocks, 4 m each: a sloping foot, the face, and the top behind the boards. [metres behind the face, height] */
+  const PROFILE = [[-0.26, -0.02], [-0.22, 0.09], [-0.05, 0.36], [0, 1.05], [0.3, 1.05]], concrete = [];
+  for (const [side, a, b, out] of [[wallL, 0, N, 1], ...old.ledRight.map(r => [...r, -1])]) PROFILE.slice(1).forEach(([d1, y1], k) => {
+    const [d0, y0] = PROFILE[k], g = strip(i => side(i) + out * d0, i => side(i) + out * d1, y0, y1, a, b, 8), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (k + uv.getX(i)) / 4);
+    concrete.push(g);
+  });
+  add(join(concrete), M.wall, true);
   for (const [side, a, b] of old.ledRight) {
-    add(strip(side, side, 0, 1.05, a, b, 8), M.wall);
     old.led.push(add(strip(side, side, 1.05, 1.42, a, b, 24), M.led));
   }
   old.led.push(add(strip(wallL, wallL, 1.05, 1.42, 0, N, 24), M.led));

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeRnd } from './util.js';
 
 /* ---------- textures drawn on canvas (the page uses no image files) ---------- */
 export function makeTextures(aniso, rnd) {
@@ -41,5 +42,13 @@ export function makeTextures(aniso, rnd) {
   const numT = tex(256, 160, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.font = 'italic 800 150px "Barlow Condensed", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('07', w / 2, h / 2 + 6); }, false);
   const glowT = tex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,120,90,.6)'); gr.addColorStop(1, 'rgba(255,40,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
   const boardT = n => tex(128, 192, (g, w, h) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = '800 82px "Barlow Condensed", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), w / 2, h / 2 + 4); g.strokeStyle = '#111'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12); }, false);
-  return { kerbT, ledT, winT, grassT, weaveT, garageT, numT, glowT, boardT };
+  /* 8 m of the concrete wall, two blocks. Across, a quarter each: the foot, the slope, the face, the top. Numbers of its own, so that the pictures above keep theirs */
+  const own = makeRnd(5), wallT = tex(256, 512, (g, w, h) => {
+    g.fillStyle = '#5d6067'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { const x = own() * w, y = own() * h, r = 14 + own() * 50, gr = g.createRadialGradient(x, y, 0, x, y, r), v = own() < 0.5 ? '30,31,34' : '120,122,128'; gr.addColorStop(0, `rgba(${v},.16)`); gr.addColorStop(1, `rgba(${v},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    for (let i = 0; i < 34; i++) { const y = own() * h, l = 14 + own() * 40; g.fillStyle = `rgba(20,21,24,${(0.08 + own() * 0.14).toFixed(2)})`; g.fillRect(w * 0.75 - l, y, l, 1 + own() * 3); }   /* water runs down from the top */
+    const foot = g.createLinearGradient(0, 0, w * 0.6, 0); foot.addColorStop(0, 'rgba(12,12,14,.75)'); foot.addColorStop(0.5, 'rgba(12,12,14,.3)'); foot.addColorStop(1, 'rgba(12,12,14,0)'); g.fillStyle = foot; g.fillRect(0, 0, w * 0.6, h);
+    for (const y of [0, h / 2]) { g.fillStyle = '#17181b'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(160,163,170,.35)'; g.fillRect(0, y + 3, w, 1.5); g.fillStyle = '#1d1f23'; for (const d of [0.26, 0.74]) g.fillRect(w * 0.6, y + h / 2 * d, 7, 6); }
+  });
+  return { wallT, kerbT, ledT, winT, grassT, weaveT, garageT, numT, glowT, boardT };
 }

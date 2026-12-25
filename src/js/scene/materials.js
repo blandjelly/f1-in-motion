@@ -2,11 +2,11 @@ import * as THREE from 'three';
 
 /* ---------- materials shared by the circuit and its surroundings ---------- */
 export function makeMaterials(T) {
-  const { kerbT, ledT, grassT, garageT, winT } = T;
+  const { wallT, ledT, grassT, garageT, winT } = T;
   const M = {
     /* asphalt, runoff, kerb, pitlane and apron come from the kit's surfaces() */
     grass: new THREE.MeshStandardMaterial({ color: 0x55665a, map: grassT, roughness: 1 }),
-    wall: new THREE.MeshStandardMaterial({ color: 0x575c66, roughness: 0.75, side: THREE.DoubleSide }),
+    wall: new THREE.MeshStandardMaterial({ map: wallT, roughness: 0.8, side: THREE.DoubleSide }),
     led: new THREE.MeshBasicMaterial({ map: ledT, color: new THREE.Color(2.4, 2.4, 2.4), side: THREE.DoubleSide, toneMapped: false }),
     pole: new THREE.MeshStandardMaterial({ color: 0x3d414a, roughness: 0.55, metalness: 0.6 }),
     lamp: new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.7, 4.1), toneMapped: false }),
