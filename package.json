@@ -17,6 +17,7 @@
     "test:sound": "node tests/sound.cjs",
     "test:gpu": "node tests/gpu.cjs",
     "test:motion": "node tests/motion.cjs",
+    "test:depth": "node tests/depth.cjs",
     "test:graphics": "node tests/graphics.cjs",
     "screenshots": "node tests/screenshots.cjs"
   },

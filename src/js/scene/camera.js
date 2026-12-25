@@ -101,7 +101,12 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
     camera.position.addScaledVector(Lw, Math.sin(t * 29.3) * 0.008 * shake);
     camera.lookAt(PA.t);
     camera.fov = PA.fov;
-    camera.near = clamp(PA.p.distanceTo(PA.t) * 0.004, 0.08, 40);
+    /* the closer the near plane, the coarser the depth far away, and what lies close together there flickers: so it keeps away from the
+       camera as far as the car and the ground allow, and is close only in the cockpit, where 0.2 m still cuts nothing off */
+    const dx = camera.position.x - P.x, dz = camera.position.z - P.z, f1 = Math.abs(dx * Fw.x + dz * Fw.z), l1 = Math.abs(dx * Lw.x + dz * Lw.z);
+    const room = Math.hypot(Math.max(0, f1 - 3.2), Math.max(0, l1 - 1.1), Math.max(0, camera.position.y - 1.25));
+    const lens = clamp(0.5 / Math.tan(camera.fov * Math.PI / 360), 1, 5);   /* a long lens sees nothing beside it */
+    camera.near = Math.max(clamp(Math.min(room, camera.position.y) * 0.4, 0.2, 0.5) * (room ? lens : 1), Math.min(40, PA.p.distanceTo(PA.t) * 0.004));
     const Wd = innerWidth, Hd = innerHeight;
     camera.setViewOffset(Wd, Hd, offX * Wd, offY * Hd, Wd, Hd);
   }

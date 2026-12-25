@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadCrew } from './crew.js';
 import { mergeByMaterial } from './merge.js';
-import { download } from './util.js';
+import { download, onTop } from './util.js';
 import { BUILDING, FIRST, MODULE, SLOTS, ZONES } from './pit-layout.js';
 
 /* ---------- the pit lane from Blender models ----------
@@ -16,7 +16,7 @@ export async function loadPitLane({ lane, crew: figures, signal, progress }) {
   try {
     const [gltf, crew] = await Promise.all([download(p => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(lane, p), { progress }), download(p => loadCrew(figures, p), { progress })]);
     gltf.scene.updateMatrixWorld(true);
-    gltf.scene.traverse(o => { if (o.isMesh) for (const t of [o.material.map, o.material.normalMap, o.material.roughnessMap]) if (t && !/palette/.test(t.name)) t.anisotropy = 8; });
+    gltf.scene.traverse(o => { if (!o.isMesh) return; if (/^M_Pit_(Decal|Screen)$/.test(o.material.name)) onTop(o.material); for (const t of [o.material.map, o.material.normalMap, o.material.roughnessMap]) if (t && !/palette/.test(t.name)) t.anisotropy = 8; });
     return { models: new Map(gltf.scene.children.map(n => [n.name, n])), crew, signal };
   } catch (e) { console.warn('Pit lane models not loaded, using the built-in one:', e.message); return null; }
 }

@@ -39,6 +39,15 @@ as one picture and prints how restless each part of it is. Compare two versions 
 the picture as well. All arguments are described at the top of the file.
 
 ```powershell
+npm run test:depth -- src env=mockup every=120
+```
+
+`depth.cjs` finds surfaces that flicker because they lie too close together (about 20 s). The depth buffer has 24 bits: with the near plane at 0.08 m
+it cannot tell two surfaces 4 cm apart from each other at 240 m. The test draws the views of the page twice, once with a much finer depth, and lists the
+materials that change places, with the worst view and the place in the scene. A few dozen pixels a kilometre away are normal, hundreds are a mistake. It also
+checks that the page's near plane cuts nothing off, and exits with 1 if it does. Run it after changing models, places or cameras.
+
+```powershell
 npm run test:graphics
 ```
 
@@ -59,6 +68,7 @@ simulation runs in slow motion, which says nothing about real performance.
 | `tests/pit.cjs` | the pit stop: once per visit, 2.1 s, speed limit, dashboard, back to the track, what cancels it |
 | `tests/gpu.cjs` | screenshots and frame rate of every chapter on the graphics card |
 | `tests/motion.cjs` | flicker and smearing in motion, frame by frame, on the graphics card |
+| `tests/depth.cjs` | surfaces too close together that flicker from far away, and whether the near plane cuts something off, on the graphics card |
 | `tests/graphics.cjs` | the graphics mode switch and its fallbacks, on the graphics card |
 | `tests/sound.cjs` | the car sound: button, loudness in every chapter, revs equal to the dashboard, chapter cuts. `3d` and `ultra` use the scene's camera, `file` opens `dist/index.html` from disk |
 | `tests/screenshots.cjs` | 3D screenshots of every chapter with the software renderer |

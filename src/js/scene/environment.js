@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { V3, download, makeRnd } from './util.js';
+import { V3, download, makeRnd, onTop } from './util.js';
 import { join, mergeByMaterial } from './merge.js';
 import { copies } from './pit-lane.js';
 import { CITY, FENCE, LANDMARKS, PEOPLE, RUNS, SCAFFOLD, SLOTS, STAND, place, placeCity, placeRun, seats } from './env-layout.js';
@@ -18,7 +18,7 @@ export async function loadEnvironment({ file, look, progress }) {
   try {
     const gltf = await download(p => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file, p), { progress });
     gltf.scene.updateMatrixWorld(true);
-    gltf.scene.traverse(o => { if (o.isMesh) for (const t of [o.material.map, o.material.emissiveMap]) if (t && /signs/.test(t.name)) t.anisotropy = 8; });   /* not the windows of the city: sharper from the side means more flicker */
+    gltf.scene.traverse(o => { if (!o.isMesh) return; if (o.material.name === 'M_Env_Sign') onTop(o.material); for (const t of [o.material.map, o.material.emissiveMap]) if (t && /signs/.test(t.name)) t.anisotropy = 8; });   /* not the windows of the city: sharper from the side means more flicker */
     return { models: new Map(gltf.scene.children.map(n => [n.name, n])), look };
   } catch (e) { console.warn('Models of the surroundings not loaded, using the built-in ones:', e.message); return null; }
 }
@@ -57,6 +57,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
     }), look.screens),
     marshal_post: picture(canvas(8, 8, (g, w, h) => { g.fillStyle = '#18c05a'; g.fillRect(0, 0, w, h); }), look.screens)
   };
+  Object.values(screens).forEach(onTop);
   const show = picture(canvas(1024, 256, (g, w, h) => {
     g.fillStyle = '#0b1140'; g.fillRect(0, 0, w, h);
     for (let k = 0; k < 8; k++) { g.fillStyle = ['#ff5a1f', '#2a62ff', '#c02a8c', '#12306e'][k % 4]; g.beginPath(); for (let y = 0; y <= h; y += 8) g.lineTo(k * 128 + 40 * Math.sin(y / h * 5) + y * 0.5, y); for (let y = h; y >= 0; y -= 8) g.lineTo(k * 128 + 62 + 40 * Math.sin(y / h * 5) + y * 0.5, y); g.fill(); }
@@ -83,7 +84,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
   many('mast', circuit.masts.map(m => place(TR, edges, { s: m.i * TR.stepC, [m.side > 0 ? 'L' : 'R']: 2.6 })), small);
   for (const name of ['start_gantry', 'timing_tower', 'bridge', 'screen', 'tv_tower', 'marshal_post']) for (const p of spots(name)) single(name, p);
   /* one board per distance: same model, another picture */
-  for (const n of [100, 200, 300]) { const map = T.boardT(n); map.flipY = false; screens.brake_board = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.75, 0.75, 0.75) }); for (const s of SLOTS.brake_board) if (s.n === n) single('brake_board', place(TR, edges, s)); }
+  for (const n of [100, 200, 300]) { const map = T.boardT(n); map.flipY = false; screens.brake_board = onTop(new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.75, 0.75, 0.75) })); for (const s of SLOTS.brake_board) if (s.n === n) single('brake_board', place(TR, edges, s)); }
   small.add(joined(once));
   /* the start lights hang under the new gantry */
   for (const m of circuit.gantryLamps.flat()) m.position.x += SLOTS.start_gantry[0].s - 0.13;
