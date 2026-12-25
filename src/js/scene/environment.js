@@ -42,8 +42,9 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
   /* flip: false for the UVs of a model, true for those of a ribbon */
   const picture = (c, level, flip = false) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.flipY = flip; return new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(level, level, level), toneMapped: false }); };
+  /* models with baked shade in their vertices bring a palette of their own: the loader copies the material for them */
   let palette = null, facade = null, sign = null;
-  for (const g of models.values()) g.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.name === 'M_Env_Palette') m.emissiveIntensity = look.glow * 6; if (m.name === 'M_Env_Palette') palette = m; if (m.name === 'M_Env_Facade') facade = m; if (m.name === 'M_Env_Sign') sign = m; });
+  for (const g of models.values()) g.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.name === 'M_Env_Palette') { m.emissiveIntensity = look.glow * 6; if (!palette || !m.vertexColors) palette = m; } if (m.name === 'M_Env_Facade') facade = m; if (m.name === 'M_Env_Sign') sign = m; });
   facade.emissiveIntensity = look.windows;
   const font = '"Barlow Condensed", Impact, sans-serif';
   const screens = {
@@ -82,7 +83,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
 
   pieces('fence_post', 480); pieces('barrier', 1000); pieces('tyre_stack', 1000); pieces('palm', 700);
   many('mast', circuit.masts.map(m => place(TR, edges, { s: m.i * TR.stepC, [m.side > 0 ? 'L' : 'R']: 2.6 })), small);
-  for (const name of ['start_gantry', 'timing_tower', 'bridge', 'screen', 'tv_tower', 'marshal_post']) for (const p of spots(name)) single(name, p);
+  for (const name of ['stand_end', 'start_gantry', 'timing_tower', 'bridge', 'screen', 'tv_tower', 'marshal_post']) for (const p of spots(name)) single(name, p);
   /* one board per distance: same model, another picture */
   for (const n of [100, 200, 300]) { const map = T.boardT(n); map.flipY = false; screens.brake_board = onTop(new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.75, 0.75, 0.75) })); for (const s of SLOTS.brake_board) if (s.n === n) single('brake_board', place(TR, edges, s)); }
   small.add(joined(once));
@@ -100,7 +101,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
   const figure = Object.fromEntries(models.get('fans').children.map(n => {
     const f = { pos: [], nor: [], uv: [], col: [], cloth: [], index: [] }, own = new V3(), turn = new THREE.Matrix3();
     let calm = null;   /* cloth has no place on the palette: it borrows one that does not glow */
-    n.traverse(o => { if (o.isMesh && o.material === palette && !calm) calm = [o.geometry.attributes.uv.getX(0), o.geometry.attributes.uv.getY(0)]; });
+    n.traverse(o => { if (o.isMesh && o.material.name === 'M_Env_Palette' && !calm) calm = [o.geometry.attributes.uv.getX(0), o.geometry.attributes.uv.getY(0)]; });
     n.traverse(o => {
       if (!o.isMesh) return;
       const g = o.geometry, { position, normal, uv } = g.attributes, first = f.pos.length / 3, cloth = o.material.name === 'M_Env_Cloth'; turn.getNormalMatrix(o.matrixWorld);

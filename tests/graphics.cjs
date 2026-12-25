@@ -70,16 +70,17 @@ const ready = (p, mode) => p.waitForFunction(m => window.F1 && F1.ready3d && F1.
       const { page: p } = await open(browser(opened, q => q.route('**/pit_lane.glb', r => r.abort())), { folder, query: '?gfx=ultra' }), s = await site(p);
       check('without its file: the built-in pit lane, still in ultra', s.mode === 'ultra' && !s.site, s);
     },
-    async surroundings(opened) {   // the surroundings from Blender: only when asked for, and never a reason to fail
-      const env = p => p.evaluate(() => ({ mode: F1.gfx.mode, env: !!F1.stage.env, people: F1.stage.env ? F1.stage.env.people : 0, files: performance.getEntriesByType('resource').map(r => r.name.split('/').pop()).filter(n => /^environment/.test(n) && n.endsWith('.glb')).join() }));
+    async surroundings(opened) {   // the surroundings from Blender: in both modes, with the grey boxes only when asked for, and never a reason to fail
+      const env = p => p.evaluate(() => ({ mode: F1.gfx.mode, env: !!F1.stage.env, people: F1.stage.env ? F1.stage.env.people : 0, stand: F1.stage.env ? F1.stage.env.parts.ranges.length : 0, files: performance.getEntriesByType('resource').map(r => r.name.split('/').pop()).filter(n => /^environment/.test(n) && n.endsWith('.glb')).join() }));
       for (const [mode, file] of [['classic', 'environment_lite.glb'], ['ultra', 'environment.glb']]) {
-        const { page: p, errors } = await open(browser(opened), { folder, query: `?env=mockup&gfx=${mode}` }), s = await env(p);
+        const { page: p, errors } = await open(browser(opened), { folder, query: `?gfx=${mode}` }), s = await env(p);
         check(`${mode}: the surroundings from their own file`, s.mode === mode && s.env && s.people > 10000 && s.files === file && !errors.length, { ...s, errors });
         await p.close();
       }
-      const { page: p } = await open(browser(opened), { folder }), s = await env(p);
-      check('without ?env=mockup: the built-in ones, nothing downloaded', !s.env && !s.files, s); await p.close();
-      const { page: q } = await open(browser(opened, x => x.route('**/environment.glb', r => r.abort())), { folder, query: '?env=mockup&gfx=ultra' }), u = await env(q);
+      const count = async query => { const { page: p } = await open(browser(opened), { folder, query }), s = await env(p); await p.close(); return s; };
+      const plain = await count(''), mockup = await count('?env=mockup');
+      check('?env=mockup adds the models that are not finished', mockup.env && mockup.stand > plain.stand, { plain, mockup });
+      const { page: q } = await open(browser(opened, x => x.route('**/environment.glb', r => r.abort())), { folder, query: '?gfx=ultra' }), u = await env(q);
       check('without their file: the built-in ones, still in ultra', u.mode === 'ultra' && !u.env, u);
     },
     async stuckPitLane(opened) {   // a file that never arrives must not keep the page from starting

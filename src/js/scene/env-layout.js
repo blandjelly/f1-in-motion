@@ -44,6 +44,7 @@ const boards = CORNERS.flatMap(([s, side]) => [100, 200, 300].map(n => ({ s: s -
 export const SLOTS = {
   stand_near: Array.from({ length: STAND.count }, (_, k) => ({ s: STAND.first + STAND.module * k, o: STAND.front })),
   stand_far: [],                          /* the same places as stand_near */
+  stand_end: [STAND.first - STAND.module / 2, STAND.first + STAND.module * (STAND.count - 0.5)].map(s => ({ s, o: STAND.front })),   /* the side walls of the row */
   fans: [],                               /* on the seats, see seats() */
   start_gantry: [{ s: 1.8, o: 0, yaw: 0 }],     /* next to a mast that stands beside the line */
   timing_tower: [{ s: 34, o: -22.2 }],
@@ -77,7 +78,7 @@ export const LANDMARKS = ['ferris_wheel', 'dome', 'hotel'];
 
 /* the chapters whose cameras (shots.js) judge a model, the most important first; with a number: the car is there, not where the chapter starts */
 export const VIEWS = {
-  stand_near: ['launch', 'start'], stand_far: ['start', 'finish'], start_gantry: [['reflex', 3790]], timing_tower: [['reflex', 3790]], bridge: ['straight', ['reflex', 3380]],
+  stand_near: ['launch', 'start'], stand_far: ['start', 'finish'], stand_end: ['start', 'finish'], start_gantry: [['reflex', 3790]], timing_tower: [['reflex', 3790]], bridge: ['straight', ['reflex', 3380]],
   fence_post: ['straight', 'power'], mast: ['straight', 'start'], barrier: ['reflex'], tyre_stack: [['reflex', 2500]], brake_board: ['reflex', 'braking'],
   marshal_post: ['straight', 'braking'], screen: ['reflex', 'straight'], scaffold_stand: ['braking', 'straight'], tv_tower: ['straight'], palm: ['straight'],
   city_block: ['straight'], city_slab: ['straight'], city_tower: ['straight'], city_spire: ['straight'], city_block_b: ['straight'], city_block_c: ['straight'], city_slab_b: ['straight'], city_slab_c: ['straight'], city_tower_b: ['straight'], city_tower_c: ['straight'], city_spire_b: ['straight'],
@@ -85,7 +86,7 @@ export const VIEWS = {
 };
 
 /* the models that are finished. The others are grey boxes, which show only with ?env=mockup in the address */
-export const READY = ['stand_near', 'stand_far', 'fans', 'fence_post', 'mast', 'barrier', 'tyre_stack', 'brake_board', ...Object.keys(CITY.mix)];
+export const READY = ['stand_near', 'stand_far', 'stand_end', 'fans', 'fence_post', 'mast', 'barrier', 'tyre_stack', 'brake_board', ...Object.keys(CITY.mix)];
 
 /* ---------- from slots to the scene ---------- TR: F1.track, edges: trackEdges(TR) */
 /* a place on the circuit's map, with the heading of the track there */

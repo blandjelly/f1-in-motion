@@ -27,6 +27,7 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
       return { db: +(10 * Math.log10(e / n + 1e-12)).toFixed(1), peak: +peak.toFixed(2), bad }; };
     document.documentElement.style.scrollBehavior = 'auto';
   });
+  await p.evaluate(() => scrollTo(0, 20));   // the lights, and with them the revs, start with the first scroll
   await p.waitForFunction(() => F1.car.revs, null, { timeout: 20000 });
   await p.waitForTimeout(600);
   const grid = await p.evaluate(async () => ({ ...await __level(500), rpm: Math.round(F1.sound.drive.rpm) }));

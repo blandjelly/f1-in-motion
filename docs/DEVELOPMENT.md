@@ -38,6 +38,7 @@ browsers offer WebGPU only there. `index.html` also opens with a double click, b
 | `npm test` | builds and runs the `layout`, `interactions` and `model` tests in parallel (about 1 min) |
 | `npm run test:gpu` | screenshots and frame rate of every chapter on the real graphics card (~30 s); `-- ultra` for the ultra mode |
 | `npm run test:graphics` | the graphics mode switch and its fallbacks (~30 s) |
+| `npm run test:start` | the car waits on the grid until the visitor scrolls or starts the autopilot (~25 s) |
 | `npm run test:sound` | the car sound (~30 s) |
 | `npm run test:autopilot` | a full real-time autopilot run (~2.5 min) |
 | `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
@@ -63,8 +64,9 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 
 ## Surroundings under construction
 
-`?env=mockup` in the address shows the new stands, trackside and city from Blender, grey boxes for now; it goes together with `gfx=ultra`.
-Without it nothing changes and nothing more is downloaded. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#surroundings-envmockup).
+The main stand, crowd, city, fences, masts, barriers and braking boards from Blender are finished and show to everyone. `?env=mockup` in the
+address adds the models that are still grey boxes: start gantry, timing tower, bridges, screens, scaffold stands, marshal posts, TV towers,
+palms and landmarks; it goes together with `gfx=ultra`. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#surroundings).
 
 ## Repository layout
 
@@ -72,7 +74,7 @@ Without it nothing changes and nothing more is downloaded. How it works: [ARCHIT
 ├─ src/                       page source (edit this)
 │  ├─ index.html              all the HTML: top bar, 10 chapters, HUD; links to the CSS and the two scripts
 │  ├─ assets/                 f1_car.glb (full car model, ultra), f1_car_lite.glb (light one, classic);
-│  │                          pit_lane.glb, pit_crew.glb, environment.glb and their _lite versions in the same way
+│  │                          pit_lane.glb, pit_crew.glb, environment.glb, asphalt.webp and their _lite versions in the same way
 │  ├─ css/                    styles, in cascade order
 │  │  ├─ base.css             colour variables (:root), scale --s, backdrop, stage
 │  │  ├─ topbar.css           top bar, chapter menu, buttons (.ghost, .go)
@@ -115,11 +117,13 @@ Without it nothing changes and nothing more is downloaded. How it works: [ARCHIT
 | change the circuit and surroundings colours | materials `M` in `src/js/scene/materials.js` |
 | change the car's look | the Blender model, then [Car model](#car-model); its reflections in `tune` in `src/js/scene/index.js` (classic) and `src/js/ultra/index.js` |
 | change the night light in ultra | the values at the top of `src/js/ultra/night.js`; exposure in `src/js/ultra/stage.js`; colours in `src/js/ultra/post.js` |
-| change how the ground shines in ultra | `src/js/ultra/surfaces.js` |
+| change the asphalt: colour, shine, grain | both `ground()` in `src/js/scene/kit.js` and `asphalt()` in `src/js/ultra/surfaces.js` |
+| change the tyre marks | `src/js/scene/wear.js` |
+| change what is painted on the ground | `src/js/scene/markings.js`; the places of the grid: `GRID` in `src/js/scene/env-layout.js` |
 | change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |
 | change the car's sound | voices and levels at the top of `src/js/audio/f1-audio.js`; the synthesis in `src/js/audio/engine.worklet.js` |
 | move something in the pit lane | `src/js/scene/pit-layout.js` |
-| move something around the track (`?env=mockup`) | `src/js/scene/env-layout.js` |
+| move something around the track, release a finished model (`READY`) | `src/js/scene/env-layout.js` |
 | change the pit stop: speed, how long it takes | `LANE` in `src/js/sim/physics.js`; the way the car takes in `src/js/sim/pit-lane.js`; the camera in `pitShot()` in `src/js/scene/camera.js` |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |
 | add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |

@@ -32,7 +32,7 @@ function ground(T, { base, rough, smooth, worn, line, painted, fade }, more = {}
         vec4 w = ${worn ? 'texture2D(uWear, vWear)' : 'vec4(0.0, 0.2, 0.5, 0.0)'};
         float speck = grain.b - 0.5, bare = smoothstep(0.62, 0.82, grain.b * 0.55 + broad * 0.45 + w.r * 0.12);
         ${painted ? `diffuseColor.rgb = mix(diffuseColor.rgb * (0.8 + speck * 0.3), ${fade ? 'diffuseColor.rgb' : 'vec3(0.05)'}, bare * 0.8); ${fade ? 'diffuseColor.a *= 1.0 - 0.75 * bare;' : ''}`
-          : `diffuseColor.rgb = vec3(${base.map(f)}) * (0.72 + 0.56 * w.b) * (1.0 + speck * 1.1) * (0.88 + 0.24 * broad) * (1.0 + 0.6 * w.g);`}
+          : `diffuseColor.rgb = vec3(${base.map(f)}) * (0.72 + 0.56 * w.b) * (1.0 + speck * 1.1) * (0.88 + 0.24 * broad) * (1.0 + 0.42 * w.g);`}
         ${line ? `float side = abs((vWear.x - 0.5) * 20.48), px = fwidth(side);
         float edge = clamp((0.1 - abs(side - 6.85)) / px + 0.5, 0.0, 1.0) * min(1.0, 0.2 / px) * w.a;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.5, 0.48) * (0.85 + speck * 0.4), edge * (1.0 - 0.6 * bare));` : ''}
@@ -46,7 +46,7 @@ function ground(T, { base, rough, smooth, worn, line, painted, fade }, more = {}
 export const kit = {
   speedLines: 1,
   surfaces(M, T) {
-    M.asphalt = ground(T, { base: [0.036, 0.035, 0.035], rough: 0.92, smooth: 0.7, worn: true, line: true });
+    M.asphalt = ground(T, { base: [0.031, 0.032, 0.0345], rough: 0.92, smooth: 0.7, worn: true, line: true });
     M.runoff = ground(T, { base: [0.027, 0.0275, 0.03], rough: 0.95, smooth: 0.75, worn: true });
     M.kerb = ground(T, { base: [1, 1, 1], rough: 0.7, smooth: 0.6, worn: true, painted: true }, { map: T.kerbT });
     M.pitlane = ground(T, { base: [0.036, 0.04, 0.05], rough: 0.88, smooth: 0.7 });

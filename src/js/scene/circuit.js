@@ -88,7 +88,6 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
       for (const y of [5.8, 6.3]) { const m = new THREE.Mesh(lg, lampOff); m.position.set(-0.31, y, (c - 2) * 0.52); m.rotation.y = -Math.PI / 2; g.add(m); col.push(m); }
       gantryLamps.push(col);
     }
-    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 14), M.white); line.rotation.x = -Math.PI / 2; line.position.y = 0.012; g.add(line);
     scene.add(g);
   }
 

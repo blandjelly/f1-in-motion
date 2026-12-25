@@ -14,7 +14,6 @@ export function makeMaterials(T) {
     stand: new THREE.MeshStandardMaterial({ color: 0x2c2f37, roughness: 0.85, side: THREE.DoubleSide }),
     garage: new THREE.MeshStandardMaterial({ color: 0x15171c, emissive: 0xffffff, emissiveMap: garageT, emissiveIntensity: 1.1, side: THREE.DoubleSide }),
     roof: new THREE.MeshStandardMaterial({ color: 0x1f2228, roughness: 0.7, side: THREE.DoubleSide }),
-    white: new THREE.MeshBasicMaterial({ color: 0xe8e8e4 }),
     city: new THREE.MeshStandardMaterial({ color: 0x0c0f16, emissive: 0xffffff, emissiveMap: winT, emissiveIntensity: 1.25, roughness: 0.9 })
   };
   return M;

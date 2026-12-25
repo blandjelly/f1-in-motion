@@ -27,8 +27,8 @@ index.html
 ```
 
 1. `gfx.js` runs first and picks the mode (see [Graphics modes](#graphics-modes)). Then `main.js` runs: the `sim/` modules compute the circuit and the model, the
-   `ui/` modules attach their event handlers, and finally `main.js` starts the start-lights sequence and the
-   `requestAnimationFrame` loop.
+   `ui/` modules attach their event handlers, and finally `main.js` starts the `requestAnimationFrame` loop. The car stands on the grid: the start lights begin with the first scroll
+   or with the autopilot, and never before the 3D view is there or has failed (`loaded()` in `ui/start-lights.js`).
 2. `scene/world.js` reads the circuit (`F1.track`), the car state (`F1.car`) and the scroll position (`F1.view`) from
    `F1`, builds the scene and sets `F1.render(dt, t)`. The loop in `main.js` calls it every frame once it exists.
 3. The scene waits for the car model. In classic, if `assets/f1_car_lite.glb` cannot load (`file://`, blocked download) or
@@ -68,7 +68,7 @@ index.html
 | Three.js | 0.170, WebGL | 0.188, `WebGPURenderer` |
 | entry point | `scene/index.js` | `ultra/index.js` |
 | car model | `f1_car_lite.glb` | `f1_car.glb` |
-| surroundings, only with `?env=mockup` | `environment_lite.glb` | `environment.glb` |
+| surroundings | `environment_lite.glb`, `asphalt_lite.webp` | `environment.glb`, `asphalt.webp` |
 | pit lane and crew | `pit_lane_lite.glb`, `pit_crew_lite.glb` | `pit_lane.glb`, `pit_crew.glb` |
 | shaders | `scene/kit.js` (GLSL) | `ultra/kit.js` (TSL) |
 | lights | `scene/lights.js`: one key light that follows the car | `ultra/night.js`: every floodlight and LED board |
@@ -215,16 +215,19 @@ several modules write on an object, such as `ui` in `state.js`.
 | `util.js` | `V3`, `clamp`, `lerp`, `sstep`, `W3(x, y, h)` (circuit coordinates → Three.js world), `makeRnd(seed)`, `bbox`, `onTop(material)` for signs that lie on a board |
 | `kit.js` | the shaders: sky, airflow, light trail, x-ray outline, points. The comment at its top describes the interface shared with `ultra/kit.js` |
 | `stage.js` | classic renderer and environment lighting; shared: scene with fog, camera, `targetPR()` – a budget of ~5 million pixels for the 3D buffer |
-| `textures.js` | textures drawn on `<canvas>` (asphalt, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). The only image files are inside the car model |
-| `materials.js` | shared materials `M` for the circuit and its surroundings |
+| `textures.js` | textures drawn on `<canvas>` (concrete wall, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). Image files are only those inside the models and the grain of the asphalt |
+| `materials.js` | shared materials `M` for the circuit and its surroundings; those of the ground come from the kits' `surfaces()` |
+| `wear.js` | what the cars leave on the asphalt: one picture of the whole lap with rubber, dust, patches and the edge line, drawn from the racing line and the speeds of the model. Also loads the grain of the asphalt |
+| `markings.js` | what is painted on the ground: the grid, start line and chequered band, the circuit's name, run-off areas, corner numbers, pit exit, Straight Mode line. One mesh, one draw |
+| `ground.js` | the streets and dark blocks between the track and the skyline; one mesh |
 | `sky.js` | sky (shader), ground |
 | `lights.js` | the classic lights: hemisphere, key light with shadows, fill |
 | `merge.js` | joins still meshes with the same material into one, which saves draw calls |
-| `ribbons.js` | `strip()` – ribbons swept along the centre line; `add()` adds a mesh to the scene |
+| `ribbons.js` | `strip()` – ribbons swept along the centre line, each point with its place in the picture of `wear.js`; `add()` adds a mesh to the scene |
 | `edges.js` | where the kerbs, run-off and walls are along the lap; no imports, so the Blender tools use it too |
 | `circuit.js` | asphalt, run-off, kerbs, barriers with LED boards, floodlight masts, start gantry, braking boards. Returns where the masts and walls stand |
-| `trackside.js` | grandstand with crowd and camera flashes, pit lane and garages, distant city |
-| `environment.js` | under construction, only with `?env=mockup`: the surroundings from Blender models instead of the masts, gantry, boards, stand and city of the two modules above, which stay when the file does not load. See [Surroundings](#surroundings-envmockup) |
+| `trackside.js` | camera flashes, and the grandstand, crowd, pit lane, garages and distant city that show when the models do not load |
+| `environment.js` | the surroundings from Blender models instead of the masts, boards, stand and city of the two modules above, which stay when the file does not load. See [Surroundings](#surroundings) |
 | `env-layout.js` | where every model of the surroundings stands, the rows of seats, the city; plain data and pure functions, no imports, read by the Blender tools too |
 | `shots.js` | the cameras of the chapters that look at the car on the track, used by `camera.js` and by the Blender check renders |
 | `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it. Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature, moving flaps, rain light |
@@ -246,10 +249,11 @@ order in `world.js` decides which numbers each element gets, so changing it (or 
 middle) changes the textures and where objects are placed. Build new random elements at the end, or give them their
 own `makeRnd(…)`.
 
-### Surroundings (`?env=mockup`)
+### Surroundings
 
 `environment.js` loads one file per mode, `environment_lite.glb` or `environment.glb`, with one node per model, and places the copies from
-`env-layout.js`. So far the models are grey boxes at the right scale. What the wave 0 tests settled:
+`env-layout.js`. The finished models are listed there in `READY` and show to everyone; the others are still grey boxes and show only with
+`?env=mockup`. To release a model, add it to `READY`. What the tests settled:
 
 - **Draw calls are the limit in both modes**, not triangles: at half the resolution the page is not faster. Single things are joined by
   material, the city is two meshes, rows along the track come in long pieces. Merging leaves empty groups behind and three.js visits every
@@ -259,8 +263,24 @@ own `makeRnd(…)`.
 - **Near and far:** pieces of `STAND.group` modules switch between the detailed and the simple look `STAND.near` metres from the camera. Both
   stay in place and only `visible` changes: moving copies would leave wrong motion behind them in ultra.
 - **The fence mesh** is a see-through picture whose smaller versions average to an even veil, so it does not flicker in the distance.
+- **Baked shade:** the stand's models have it in the colours of their vertices. The loader gives such meshes a copy of the material, so
+  compare materials by name, not by object.
+- **The city** stands on square blocks (`BLOCKS`), with streets between them that `ground.js` draws. Every building shows another part of the
+  windows picture, so copies of a model do not look alike.
 - **Windows** are 4.8 m apart; smaller ones flicker in Straight. For the same reason their texture has no anisotropic filtering.
 - Ultra gets a simple copy of the large things for its reflections (`mirror`).
+
+### The ground
+
+Asphalt, run-off, kerbs, pit lane and paint are one shader with different settings: `ground()` in `scene/kit.js` and `asphalt()` in
+`ultra/surfaces.js`, with the same interface. It mixes three things:
+
+- the **grain**, a photographed asphalt repeated every 2.6 m, and once more at 17 m so that the repeat does not show;
+- the **wear picture** of `wear.js`. Tyre marks drawn into a picture cost no draw call, blend with each other and blur in the distance instead
+  of flickering. Rubber is only a little smoother than bare asphalt: a shiny patch catches a lamp for a frame or two, which looks like flicker;
+- the **paint** of `markings.js` or the kerb, which the grain shows through where it is worn off.
+
+The grain is "Asphalt032" from [ambientCG](https://ambientcg.com/view?id=Asphalt032), CC0. Without the file the ground is plain.
 
 ## Ultra mode (`src/js/ultra`)
 
