@@ -60,7 +60,7 @@ fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, html);
 fs.writeFileSync(path.join(root, 'dist', 'ultra.js'), ultra);
 /* the files the page loads by address: ..._lite.glb in classic, the others in ultra */
-const ASSETS = ['f1_car_lite.glb', 'f1_car.glb', 'pit_lane_lite.glb', 'pit_crew_lite.glb', 'pit_lane.glb', 'pit_crew.glb', 'environment_lite.glb', 'environment.glb', 'asphalt_lite.webp', 'asphalt.webp'];
+const ASSETS = ['f1_car_lite.glb', 'f1_car.glb', 'pit_lane_lite.glb', 'pit_crew_lite.glb', 'pit_lane.glb', 'pit_crew.glb', 'environment_lite.glb', 'environment.glb', 'asphalt_lite.webp', 'asphalt.webp', 'grime_lite.webp', 'grime.webp'];
 fs.mkdirSync(path.join(root, 'dist', 'assets'), { recursive: true });
 for (const f of ASSETS) fs.copyFileSync(path.join(src, 'assets', f), path.join(root, 'dist', 'assets', f));
 console.log(`dist/index.html  ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB, ultra.js  ${(Buffer.byteLength(ultra) / 1024).toFixed(0)} KB, assets: ${ASSETS.join(', ')}`);

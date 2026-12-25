@@ -4,7 +4,7 @@ import { startScene } from '../scene/world.js';
 import { loadCarModel } from '../scene/car-model.js';
 import { loadPitLane } from '../scene/pit-lane.js';
 import { loadEnvironment } from '../scene/environment.js';
-import { loadGrain } from '../scene/wear.js';
+import { loadGround } from '../scene/wear.js';
 import { createStage } from './stage.js';
 import { kit } from './kit.js';
 import { createNight } from './night.js';
@@ -36,6 +36,6 @@ startScene({
   loadCar,
   loadLane,
   loadEnv,
-  loadGrain: () => loadGrain('assets/asphalt.webp'),
+  loadSurface: () => loadGround({ grain: 'assets/asphalt.webp', grime: 'assets/grime.webp' }),
   createOutput: (renderer, scene, camera) => createOutput(renderer, scene, camera, night, stage.reflections)
 }).catch(err => { console.error(err); F1.no3d(); });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WIDE } from './wear.js';
+import { wearAt } from './wear.js';
 import { GRID } from './env-layout.js';
 
 /* ---------- what is painted on the ground ----------
@@ -99,7 +99,7 @@ export function buildMarkings(scene, TR, { T, kit, circuit, aniso }) {
         pos.push(p[0] + (q[0] - p[0]) * f + (m[0] + (w[0] - m[0]) * f) * o, y, -(p[1] + (q[1] - p[1]) * f + (m[1] + (w[1] - m[1]) * f) * o));
         const fo = (o - a) / (b - a), fs = k / n, x = how === 'drive' ? 1 - fo : how === 'side' ? fs : 0.5, z = how === 'drive' ? 1 - fs : how === 'side' ? 1 - fo : 0.5;
         uv.push((px + x * pw) / S, (py + z * ph) / S);
-        wear.push(o / WIDE + 0.5, s / lap); normal.push(0, 1, 0);
+        wear.push(...wearAt(TR, u, o)); normal.push(0, 1, 0);
       }
       if (joined) { const v = pos.length / 3 - 4; idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
       joined = true;
@@ -219,7 +219,7 @@ export function buildMarkings(scene, TR, { T, kit, circuit, aniso }) {
   }
 
   const geometry = new THREE.BufferGeometry();
-  for (const [name, array, size] of [['position', pos, 3], ['normal', normal, 3], ['uv', uv, 2], ['wear', wear, 2]]) geometry.setAttribute(name, new THREE.Float32BufferAttribute(array, size));
+  for (const [name, array, size] of [['position', pos, 3], ['normal', normal, 3], ['uv', uv, 2], ['wear', wear, 3]]) geometry.setAttribute(name, new THREE.Float32BufferAttribute(array, size));
   geometry.setIndex(idx);
   const mesh = new THREE.Mesh(geometry, kit.paint(map, T)); mesh.receiveShadow = true;
   scene.add(mesh);

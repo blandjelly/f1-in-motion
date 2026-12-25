@@ -68,7 +68,7 @@ index.html
 | Three.js | 0.170, WebGL | 0.188, `WebGPURenderer` |
 | entry point | `scene/index.js` | `ultra/index.js` |
 | car model | `f1_car_lite.glb` | `f1_car.glb` |
-| surroundings | `environment_lite.glb`, `asphalt_lite.webp` | `environment.glb`, `asphalt.webp` |
+| surroundings | `environment_lite.glb`, `asphalt_lite.webp`, `grime_lite.webp` | `environment.glb`, `asphalt.webp`, `grime.webp` |
 | pit lane and crew | `pit_lane_lite.glb`, `pit_crew_lite.glb` | `pit_lane.glb`, `pit_crew.glb` |
 | shaders | `scene/kit.js` (GLSL) | `ultra/kit.js` (TSL) |
 | lights | `scene/lights.js`: one key light that follows the car | `ultra/night.js`: every floodlight and LED board |
@@ -215,9 +215,9 @@ several modules write on an object, such as `ui` in `state.js`.
 | `util.js` | `V3`, `clamp`, `lerp`, `sstep`, `W3(x, y, h)` (circuit coordinates → Three.js world), `makeRnd(seed)`, `bbox`, `onTop(material)` for signs that lie on a board |
 | `kit.js` | the shaders: sky, airflow, light trail, x-ray outline, points. The comment at its top describes the interface shared with `ultra/kit.js` |
 | `stage.js` | classic renderer and environment lighting; shared: scene with fog, camera, `targetPR()` – a budget of ~5 million pixels for the 3D buffer |
-| `textures.js` | textures drawn on `<canvas>` (concrete wall, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). Image files are only those inside the models and the grain of the asphalt |
+| `textures.js` | textures drawn on `<canvas>` (concrete wall, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). Image files are only those inside the models and the two of the ground (`wear.js`) |
 | `materials.js` | shared materials `M` for the circuit and its surroundings; those of the ground come from the kits' `surfaces()` |
-| `wear.js` | what the cars leave on the asphalt: one picture of the whole lap with rubber, dust, patches and the edge line, drawn from the racing line and the speeds of the model. Also loads the grain of the asphalt |
+| `wear.js` | what the cars leave on the asphalt: one picture of the whole lap with rubber, dust, patches and the edge line, drawn from the racing line and the speeds of the model, and the rubber once more, smeared for a fast camera. `wearAt()` gives a place in it. Also loads the pictures of grain and grime |
 | `markings.js` | what is painted on the ground: the grid, start line and chequered band, the circuit's name, run-off areas, corner numbers, pit exit, Straight Mode line. One mesh, one draw |
 | `ground.js` | the streets and dark blocks between the track and the skyline; one mesh |
 | `sky.js` | sky (shader), ground |
@@ -273,14 +273,21 @@ own `makeRnd(…)`.
 ### The ground
 
 Asphalt, run-off, kerbs, pit lane and paint are one shader with different settings: `ground()` in `scene/kit.js` and `asphalt()` in
-`ultra/surfaces.js`, with the same interface. It mixes three things:
+`ultra/surfaces.js`, with the same interface. It mixes four things:
 
-- the **grain**, a photographed asphalt repeated every 2.6 m, and once more at 17 m so that the repeat does not show;
-- the **wear picture** of `wear.js`. Tyre marks drawn into a picture cost no draw call, blend with each other and blur in the distance instead
+- the **grain**, a photographed asphalt repeated every 2.6 m;
+- the **grime**, a picture made by `tools/ground-maps.mjs`: stains, cracks, and where paint chips off first. It is used three times: at 9 m, at 53 m for
+  large patches, and drawn out along the track for streaks. It changes the colour and, more important, the roughness: an even shine looks like plastic;
+- the **wear picture** of `wear.js`, which follows the racing line. Tyre marks drawn into a picture cost no draw call, blend with each other and blur in the distance instead
   of flickering. Rubber is only a little smoother than bare asphalt: a shiny patch catches a lamp for a frame or two, which looks like flicker;
-- the **paint** of `markings.js` or the kerb, which the grain shows through where it is worn off.
+- the **paint** of `markings.js` or the kerb, which is dirty, and chipped where the grime says so.
 
-The grain is "Asphalt032" from [ambientCG](https://ambientcg.com/view?id=Asphalt032), CC0. Without the file the ground is plain.
+**At speed** the ground must lose detail or it flickers. A camera at 83 m/s moves 1.4 m in a frame, so a stain is somewhere else every time, and
+tyre marks that cross the road at an angle swap places with their neighbours. `T.pace` (0..1, set in `world.js` from the speed of the camera)
+fades out everything that is not drawn out along the track and replaces the marks with a copy smeared about 4 m along the lap (`T.smear`).
+What a new layer of the ground does at speed: check with `npm run test:motion -- 4 ultra s=1040 v=75`.
+
+The grain is "Asphalt032" from [ambientCG](https://ambientcg.com/view?id=Asphalt032), CC0. Without the files the ground is plain.
 
 ## Ultra mode (`src/js/ultra`)
 
@@ -315,7 +322,7 @@ past without a jump. Everything that depends on brightness (`MAST_LIGHT`, `PIT`,
 moving object needs to be on layer 0 or to have both. An object that moves in its shader (not by its matrix) has no
 correct motion in the pre-pass, so it smears: use an `InstancedMesh`. Skinned meshes have correct motion and stay on layer 0.
 
-**Ground.** The shine of the ground may change only slowly along the track (`ground()` in `surfaces.js`). A patch a few metres
+**Ground.** At speed the shine of the ground may change only slowly along the track (`asphalt()` in `surfaces.js`). A patch a few metres
 long with low roughness catches the lamps and passes the onboard camera in a frame or two, which looks like flicker.
 
 **Speed.** Most of a frame goes to the processor, about 20 µs for each draw call, so joining meshes helps more than simpler
