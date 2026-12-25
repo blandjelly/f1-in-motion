@@ -52,6 +52,7 @@
     const tag = document.querySelector(`script[type="gfx/${gfx.mode}"]`), scene = document.createElement('script');
     scene.type = 'module';
     if (tag.src) scene.src = tag.src; else scene.textContent = tag.textContent;   /* the build puts the classic scene inline */
+    scene.onerror = () => window.F1.no3d();   /* Three.js did not load */
     document.body.append(scene);
     if (gfx.onMode) gfx.onMode();
   })();

@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { V3, download, makeRnd, onTop } from './util.js';
 import { join, mergeByMaterial } from './merge.js';
 import { copies } from './pit-lane.js';
+import { buildGround } from './ground.js';
 import { CITY, FENCE, LANDMARKS, PEOPLE, RUNS, SCAFFOLD, SLOTS, STAND, place, placeCity, placeRun, seats } from './env-layout.js';
 
 /* ---------- everything around the track, from Blender models ----------
@@ -12,7 +13,7 @@ import { CITY, FENCE, LANDMARKS, PEOPLE, RUNS, SCAFFOLD, SLOTS, STAND, place, pl
    One file per graphics mode (environment.glb, environment_lite.glb) with one node per model, named as in SLOTS of env-layout.js,
    which also says where the copies stand. Materials: M_Env_Palette holds all plain colours; the page draws the pictures for
    M_Env_Screen and M_Env_Show, gives M_Env_Lamp the brightness of the mode's floodlights and colours M_Env_Cloth person by person.
-   look: how bright the mode shows things that glow: { glow, windows, boards, screens, show, fence } */
+   look: how bright the mode shows things that glow: { glow, windows, boards, screens, show, fence, ground } */
 export async function loadEnvironment({ file, look, progress }) {
   if (window.F1.gfx.env !== 'mockup') return null;
   try {
@@ -23,7 +24,6 @@ export async function loadEnvironment({ file, look, progress }) {
   } catch (e) { console.warn('Models of the surroundings not loaded, using the built-in ones:', e.message); return null; }
 }
 
-const ERAS = 0.9;   /* the overview from far above: small things are hidden from here on */
 const FENCE_TILE = 0.5;
 /* the boards on the walls: 6 m each, the colours of the lamps in ultra/night.js. Pictures cut from the atlas of signs: x, y, width, height */
 const BRANDS = { heliova: [0, 228, 627, 178], vectrail: [417, 564, 687, 138], nimbryx: [0, 722, 728, 128], torvane: [728, 722, 728, 128] };
@@ -208,6 +208,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
   const skyline = new THREE.Group(); let wheel = null;
   for (const at of placeCity(rnd)) single(at.type, at, skyline);
   for (const n of LANDMARKS) for (const p of spots(n)) { const g = single(n, p, n === 'ferris_wheel' ? far : skyline); if (n === 'ferris_wheel') { single(n, p, mirror); g.traverse(o => { if (o.name === 'wheel') wheel = o; }); } }
+  far.add(buildGround(TR, { aniso, level: look.ground }));
   const city = joined(skyline); far.add(city); mirror.add(city.clone());
   many('stand_far', stands, mirror); for (const p of spots('screen')) single('screen', p, mirror); for (const p of spots('bridge')) single('bridge', p, mirror);
   mirror.updateMatrixWorld(true);
@@ -221,8 +222,6 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
       if (near === r.on && !warm) continue;
       r.on = near; r.near.visible = near; r.away.visible = warm || !near;
     }
-    small.visible = warm || wEra < ERAS; far.visible = warm || wEra < ERAS;
-    facade.emissiveIntensity = look.windows * (1 - wEra); show.color.setScalar(look.show * (1 - wEra));
     if (!F1.reduce) { if (wheel) wheel.rotation.z += dt * 0.03; show.map.offset.x = (show.map.offset.x + dt * 0.006) % 1; }
   }
   return { update, mirror, parts: { small, far, fence, ranges, boards, mesh, facade, palette }, people: count };

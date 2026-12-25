@@ -16,7 +16,7 @@ function loadCar(scene) {
   return loadCarModel('assets/f1_car.glb', tune, progress);
 }
 const loadLane = () => loadPitLane({ lane: 'assets/pit_lane.glb', crew: 'assets/pit_crew.glb', signal: 6, progress });
-const loadEnv = () => loadEnvironment({ file: 'assets/environment.glb', look: { glow: 0.5, windows: 1.6, boards: 3.2, screens: 2, show: 1.2, fence: 0.2 }, progress });
+const loadEnv = () => loadEnvironment({ file: 'assets/environment.glb', look: { glow: 0.5, windows: 1.6, boards: 3.2, screens: 2, show: 1.2, fence: 0.2, ground: 0.5 }, progress });
 
 /* all files together. Every report restarts the 20 s limit in main.js; some servers do not send the total size */
 const files = new Map();

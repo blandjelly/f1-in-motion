@@ -59,10 +59,13 @@ export const SLOTS = {
 
 /* the skyline: buildings in a ring around the circuit, higher towards the west, where the long straight points */
 export const CITY = {
-  count: 300, seed: 23, centre: [84, -449], from: 1050, to: 1950, clear: 130,      /* clear: metres kept free around the landmarks */
+  count: 300, seed: 23, centre: [84, -449], from: 1050, to: 2100, clear: 130,      /* clear: metres kept free around the landmarks */
   mix: { city_block: 0.4, city_slab: 0.25, city_tower: 0.25, city_spire: 0.1 },    /* shares; west gets more of the last two */
   scale: [0.8, 1.35]
 };
+/* the streets of the city (ground.js): square blocks with streets between them, turned a little against the start straight.
+   size: metres from one street to the next; clear: metres from the centre line of the track to the ring roads */
+export const BLOCKS = { size: 150, street: 22, turn: 0.14, centre: [84, -449], reach: 2250, clear: 82 };
 export const LANDMARKS = ['ferris_wheel', 'dome', 'hotel'];
 
 /* the chapters whose cameras (shots.js) judge a model, the most important first; with a number: the car is there, not where the chapter starts */
@@ -102,17 +105,19 @@ export function placeRun(TR, edges, { side, from, to, every, d }) {
   }
   return out;
 }
-/* every building: { type, x, y, z, yaw, k }, k being its size. rnd: numbers 0..1 of a sequence of its own */
+/* every building: { type, x, y, z, yaw, k }, k being its size; each stands on a block of its own. rnd: numbers 0..1 of a sequence of its own */
 export function placeCity(rnd) {
-  const { centre: [cx, cy], from, to, clear, mix, scale, count } = CITY, names = Object.keys(mix), out = [], keep = LANDMARKS.flatMap(n => SLOTS[n]);
-  while (out.length < count) {
-    const a = rnd() * PI * 2, r = from + rnd() * (to - from), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, west = Math.max(0, -Math.cos(a)) ** 2;
-    let u = rnd() * (1 + west), type = names[0]; const size = scale[0] + rnd() * (scale[1] - scale[0]) * (1 + 0.3 * west), yaw = Math.round(rnd() * 8) * PI / 8 + 0.1;
+  const { centre: [cx, cy], from, to, clear, mix, scale, count } = CITY, names = Object.keys(mix), out = [], taken = new Set(), { size: block, turn } = BLOCKS, cos = Math.cos(turn), sin = Math.sin(turn), keep = LANDMARKS.flatMap(n => SLOTS[n]);
+  for (let tries = 0; out.length < count && tries < 5000; tries++) {
+    const a = rnd() * PI * 2, r = from + rnd() * (to - from), u0 = Math.round((Math.cos(a) * cos + Math.sin(a) * sin) * r / block), v0 = Math.round((Math.sin(a) * cos - Math.cos(a) * sin) * r / block);
+    const x = cx + (u0 * cos - v0 * sin) * block, y = cy + (u0 * sin + v0 * cos) * block, west = Math.max(0, -Math.cos(a)) ** 2;
+    let u = rnd() * (1 + west), type = names[0]; const size = scale[0] + rnd() * (scale[1] - scale[0]) * (1 + 0.3 * west), yaw = Math.floor(rnd() * 4) * PI / 2 + turn;
     if (u > 1) u = 0.65 + rnd() * 0.35;
     for (const n of names) { type = n; if ((u -= mix[n]) < 0) break; }
+    if (taken.has(u0 + ' ' + v0) || Math.hypot(x - cx, y - cy) < from) continue;
     /* no building in front of a landmark or in it, seen from the circuit */
     if (keep.some(l => { const lx = l.x - cx, ly = l.y - cy, d = Math.hypot(lx, ly), side = Math.abs((x - cx) * ly - (y - cy) * lx) / d, along = ((x - cx) * lx + (y - cy) * ly) / d; return side < clear && along > 0 && along < d + clear; })) continue;
-    out.push({ type, x, y: 0, z: -y, yaw, k: size });
+    taken.add(u0 + ' ' + v0); out.push({ type, x, y: 0, z: -y, yaw, k: Math.min(size, 1.45) });
   }
   return out;
 }

@@ -1,7 +1,7 @@
 import { F1, $, $$, clamp } from '../core.js';
 import { car } from '../sim/physics.js';
 import { warp, pitStop, pitLeave } from '../sim/lookahead.js';
-import { skipStart } from './start-lights.js';
+import { skipStart, loaded } from './start-lights.js';
 import { AP, glideTo, dwellAt } from './autopilot.js';
 import { rxActive, rxAbort } from './reaction-game.js';
 
@@ -37,10 +37,11 @@ function scrollP() {
    the pit lane. Going back to Power before it is over cuts to the track again. A glide that only passes by starts nothing. */
 const PIT = secs.findIndex(s => s.id === 'pit');
 let pitArmed = true;
+const LAUNCH = secs.findIndex(s => s.id === 'launch');
 function pitChapter() {
   const away = view.ps - PIT, passing = AP.mode === 'glide' && Math.abs(AP.to - anchors[PIT]) > 8;
   if (Math.abs(away) > 0.8) pitArmed = true;
-  else if (pitArmed && Math.abs(away) < 0.55 && !passing) { pitArmed = false; skipStart(); pitStop(); }
+  else if (pitArmed && loaded() && Math.abs(away) < 0.55 && !passing) { pitArmed = false; skipStart(); pitStop(); }
   if (away < -0.62) pitLeave();
 }
 let activeCh = -1, settleK = -1, settleT = 0, firedK = -1;
@@ -53,7 +54,10 @@ function updateView(dt, now) {
   if (a !== activeCh) { activeCh = a; document.body.classList.toggle('cutaway', secs[a].classList.contains('wide') || secs[a].classList.contains('finish')); if (secs[a].id !== 'reflex' && rxActive()) rxAbort(); railBtns.forEach((b, i) => { b.classList.toggle('on', i === a); b.classList.toggle('past', i < a); if (i === a) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); }
   if (Math.abs(view.p - a) < 0.06) {
     if (settleK !== a) { settleK = a; settleT = now; }
-    else if (firedK !== a && now - settleT > 250 && (car.mode === 'race' || !secs[a].dataset.event)) { firedK = a; if (secs[a].dataset.event) warp(secs[a].dataset.event); }
+    else if (firedK !== a && now - settleT > 250 && loaded()) {
+      if (a > LAUNCH) skipStart();   /* whoever scrolls past the start does not wait for the lights in front of a parked car */
+      firedK = a; if (secs[a].dataset.event) warp(secs[a].dataset.event);
+    }
   } else settleK = -1;
   if (firedK >= 0 && Math.abs(view.p - firedK) > 0.6) firedK = -1;
 }

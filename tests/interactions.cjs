@@ -14,12 +14,10 @@ const { launch2d, open } = require('./_page.cjs');
   await p.mouse.wheel(0, 200); await p.waitForTimeout(300);
   say('Mouse wheel takes control:', await p.getAttribute('#auto', 'aria-pressed'), '|', await p.textContent('#toast'));
 
-  // A chapter cut waits until the car is racing
+  // Whoever goes past the start does not wait for the lights: the chapter starts the car and cuts to its place
   await p.evaluate(() => { window.__cuts = 0; new MutationObserver(() => { if (document.getElementById('cut').classList.contains('go')) __cuts++; }).observe(document.getElementById('cut'), { attributes: true }); });
-  await p.click('#rail button:nth-child(4)'); await p.waitForTimeout(3000);
+  await p.evaluate(() => F1.restart()); await p.click('#rail button:nth-child(4)'); await p.waitForTimeout(3500);
   say('Braking chapter before lights out: car', await p.evaluate(() => F1.car.mode), '| cuts', await p.evaluate(() => __cuts));
-  await p.waitForFunction(() => F1.car.mode === 'race', null, { timeout: 20000 }); await p.waitForTimeout(800);
-  say('after lights out: cuts', await p.evaluate(() => __cuts));
 
   // Reaction test
   await p.click('#rail button:nth-child(9)'); await p.waitForTimeout(3500);
