@@ -194,7 +194,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
     g.lineWidth = 15; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();   /* a cable; u runs up the fence */
   }));
   wire.wrapS = wire.wrapT = THREE.RepeatWrapping; wire.anisotropy = aniso;
-  const mesh = new THREE.MeshBasicMaterial({ map: wire, color: new THREE.Color(look.fence, look.fence, look.fence * 1.04), transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.MeshBasicMaterial({ map: wire, color: new THREE.Color(look.fence, look.fence, look.fence * 1.04), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });   /* otherwise three.js draws both sides one after the other and prepares the material again each time */
   const fence = [];
   for (const { side, from, to, d } of RUNS.fence_post) {
     const wall = side === 'L' ? edges.wallL : edges.lastR, sg = side === 'L' ? 1 : -1, a = Math.round(from / TR.stepC), b = Math.round(to / TR.stepC), BEND = 3.4;
