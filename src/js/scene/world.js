@@ -5,7 +5,7 @@
                       watchdog in this file lowers the quality
      kit              materials with shaders of their own, see kit.js
      loadEnv()        promise of the models around the track (loadEnvironment() in environment.js), or of null for those built in code
-     loadGrain()      promise of the grain of the asphalt (wear.js), or of null
+     loadSurface()    promise of the two pictures of the ground, see loadGround() in wear.js
      createLights({ scene, TR, M, circuit, car, pit, env })
                       { update({ dt, focus, index, ... }) }: the lights and everything that depends on them. circuit is the
                       result of buildCircuit(), pit of buildPit(), env of buildEnvironment() or null; update() is called every frame before output.render(),
@@ -22,7 +22,7 @@ import { V3, clamp, lerp, makeRnd, sstep } from './util.js';
 import { makeTextures } from './textures.js';
 import { makeMaterials } from './materials.js';
 import { addSky } from './sky.js';
-import { flatGrain, makeWear } from './wear.js';
+import { makeWear } from './wear.js';
 import { buildMarkings } from './markings.js';
 import { makeRibbons } from './ribbons.js';
 import { buildCircuit } from './circuit.js';
@@ -44,7 +44,7 @@ function measureRefresh() {
   return () => { on = false; gaps.sort((a, b) => a - b); return gaps.length > 20 ? 1000 / Math.max(1, gaps[gaps.length >> 2]) : 50; };
 }
 
-export async function startScene({ createStage, kit, createLights, loadCar, loadLane, loadEnv, loadGrain, createOutput }) {
+export async function startScene({ createStage, kit, createLights, loadCar, loadLane, loadEnv, loadSurface, createOutput }) {
   const refresh = measureRefresh();
   const TR = F1.track, car = F1.car, view = F1.view;
   /* one seeded sequence for the whole scene: keep the build order below, or the look changes */
@@ -52,10 +52,10 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   try { await document.fonts.ready; } catch (e) { /* fonts optional */ }
 
   const { renderer, scene, camera, aniso, quality, targetPR, minFps } = await createStage();
-  const [asset, lane, around, grain] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadGrain()]);
+  const [asset, lane, around, ground] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadSurface()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
-  const T = makeTextures(aniso, rnd); T.wear = makeWear(TR, F1.phys, aniso); T.grain = grain || flatGrain(); T.grain.anisotropy = aniso;
+  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.grain.anisotropy = T.grime.anisotropy = aniso;
   const M = kit.surfaces(makeMaterials(T), T);
   const { sky } = addSky(scene, M, kit);
   const ribbons = makeRibbons(scene, TR);
@@ -99,6 +99,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   /* ---------- per-frame update ---------- */
   const focus = new V3();
   let pitchS = 0, rollS = 0, warmX = null;
+  const eye = new THREE.Vector3(); let pace = 0;
   const render = (dt, t) => {
     perfWatch();
     const tr = F1.where();   /* on the track, or in the pit lane */
@@ -129,6 +130,10 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     rig.update(ps, n, view.sides, t, shake);
     /* the lights serve the car; around the pit stop they widen to the whole box (inPit: 0..1). index is the centre-line point next to it */
     const inPit = F1.pit.on ? sstep(-34, -12, F1.pit.d) * (1 - sstep(8, 26, F1.pit.d)) : 0;
+    /* how fast the camera travels, in m/s; a cut from one place to another is not a journey */
+    const went = eye.distanceTo(camera.position) / Math.max(dt, 1e-3); eye.copy(camera.position);
+    if (went < 130) pace += (went - pace) * Math.min(1, dt * 6);
+    T.pace.value = THREE.MathUtils.smoothstep(pace, 8, 40);
     lights.update({ dt, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights });
     if (env) env.update(dt, camera, wEra);
     sky.position.copy(camera.position);

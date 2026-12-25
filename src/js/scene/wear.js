@@ -3,28 +3,42 @@ import { clamp, lerp, makeRnd, sstep } from './util.js';
 import { GRID } from './env-layout.js';
 
 /* ---------- what the cars leave on the asphalt ----------
-   One picture of the whole lap, straightened out: across it WIDE metres around the centre line, along it the lap. Tyre marks are drawn
+   One picture of the whole lap, straightened out: across it WIDE metres around the racing line, along it the lap. It follows the racing
+   line and not the middle of the road, because one point of it is half a metre long but only a few centimetres wide: a mark that crosses
+   it at an angle falls apart into beads, which flicker at speed. Along the line the marks run almost straight through the picture. Tyre marks are drawn
    into it instead of lying on the road as bands of their own, so they cost no draw call, blend with each other and blur with distance
-   without a flicker. They follow the racing line the car really drives and the speeds the tyres allow there.
+   without a flicker. They follow the line the car really drives and the speeds the tyres allow there.
      red    rubber: the dark, smooth line, braking marks, bundles through the corners, wheelspin on the grid
      green  dust: the lighter asphalt beside the line
      blue   how light this stretch was laid, 0.5 is average; patches and seams
      alpha  the white line at the edge, 1 where it is painted
-   Every ribbon carries its place in this picture in the attribute `wear` (ribbons.js); the kits' surfaces() read it. */
-export const WIDE = 20.48;
-const W = 256, H = 8192, PX = WIDE / W;
+   Everything on the ground carries the attribute `wear` = wearAt(): its place in this picture, then metres to the left of the centre line.
+   The kits' surfaces() read it. */
+export const WIDE = 30.72;
+const W = 512, H = 8192, PX = WIDE / W;
 
-/* the grain of the asphalt, a photographed one (CC0, ambientCG "Asphalt032"): red and green the slope, blue how light. Without the file
-   (file://, a failed download) a flat grey takes its place. One repeat is 2.6 m wide */
-export async function loadGrain(file) {
-  try { const t = await new THREE.TextureLoader().loadAsync(file); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; } catch (e) { console.warn('Grain of the asphalt not loaded'); return null; }
+/* the racing line in metres to the left of the centre line, for every point of it */
+let line = null;
+export const racingLine = ({ C, R, nrm }) => (line ||= C.map((p, i) => (R[i][0] - p[0]) * nrm[i][0] + (R[i][1] - p[1]) * nrm[i][1]));
+/* `wear` for the place u (in points of the centre line, with fractions) and o, metres to the left */
+export function wearAt(TR, u, o) {
+  const l = racingLine(TR), n = l.length, i = Math.floor(u), f = u - i, a = l[((i % n) + n) % n], b = l[(((i + 1) % n) + n) % n];
+  return [(o - a * (1 - f) - b * f) / WIDE + 0.5, u / n, o];
 }
-export function flatGrain() { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; }
+
+/* the two pictures of the ground that repeat. Without the file (file://, a failed download) a flat colour takes the place of either.
+     grain   a photographed asphalt (CC0, ambientCG "Asphalt032"): red and green the slope, blue how light
+     grime   stains, cracks and where paint chips off, made by tools/ground-maps.mjs, described there */
+export const loadGround = async ({ grain, grime }) => ({ grain: await picture(grain) || flat(128, 128, 128), grime: await picture(grime) || flat(128, 0, 128) });
+async function picture(file) {
+  try { const t = await new THREE.TextureLoader().loadAsync(file); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; } catch (e) { console.warn(`Picture of the ground not loaded: ${file}`); return null; }
+}
+/* linear although it is one pixel: WebGPU gives a picture without a filter no sampler, and the shader of the ground needs one */
+function flat(r, g, b) { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; }
 
 export function makeWear(TR, { PH, kL, kD }, aniso) {
-  const { N, C, R, nrm, kap, stepC, pit } = TR, rnd = makeRnd(97), rubber = new Float32Array(W * H), dust = new Float32Array(W * H), tint = new Float32Array(W * H).fill(0.5);
+  const { N, kap, stepC, pit } = TR, line = racingLine(TR), rnd = makeRnd(97), rubber = new Float32Array(W * H), dust = new Float32Array(W * H), tint = new Float32Array(W * H).fill(0.5);
   const wrap = i => ((i % N) + N) % N, between = (a, s) => { const u = s / stepC, i = Math.floor(u), f = u - i; return lerp(a[wrap(i)], a[wrap(i + 1)], f); };
-  const line = C.map((p, i) => (R[i][0] - p[0]) * nrm[i][0] + (R[i][1] - p[1]) * nrm[i][1]);
 
   /* the speed on a flying lap: what the corner allows, then no more than the brakes and the engine can do */
   const v = kap.map(k => { const a = Math.abs(k) - PH.mu * kL; return a > 0 ? Math.min(95, Math.sqrt(PH.mu * PH.g / a)) : 95; }), acc = new Float64Array(N);
@@ -40,7 +54,7 @@ export function makeWear(TR, { PH, kL, kD }, aniso) {
     const y0 = Math.ceil(s0 / stepC / N * H), y1 = Math.min(y0 + H - 1, Math.floor(s1 / stepC / N * H));
     for (let y = y0; y <= y1; y++) {
       const s = y / H * N * stepC, a = dark((s - s0) / (s1 - s0), s); if (a < 0.004) continue;
-      const x = (at(s) + WIDE / 2) / PX - 0.5, h = half / PX, row = (((y % H) + H) % H) * W;
+      const x = (at(s) - on(s) + WIDE / 2) / PX - 0.5, h = half / PX, row = (((y % H) + H) % H) * W;
       for (let i = Math.max(0, Math.floor(x - h - 1)); i <= Math.min(W - 1, Math.ceil(x + h + 1)); i++) { const e = a * (1 - sstep(h * 0.55, h + 0.8, Math.abs(i - x))); if (e > 0) into[row + i] += (1 - into[row + i]) * e; }
     }
   }
@@ -68,7 +82,7 @@ export function makeWear(TR, { PH, kL, kD }, aniso) {
     let apex = a; for (let s = a; s < b; s += stepC) if (Math.abs(between(kap, s)) > Math.abs(between(kap, apex))) apex = s;
     const inside = Math.sign(between(kap, apex)), tight = clamp(Math.abs(between(kap, apex)) * 45, 0.25, 1), before = clamp((apex - a) * 1.2, 18, 90), after = clamp((b - apex) * 1.3, 22, 110);
     for (let k = 0; k < 15; k++) {
-      const wide = 0.15 + rnd() * 1.9, out = rnd() * 2.1, miss = rnd() ** 2 * 0.7, dark = (0.2 + rnd() * 0.36) * (0.6 + 0.4 * tight), s0 = apex - before * (0.35 + rnd() * 0.65), s1 = apex + after * (0.3 + rnd() * 0.7);
+      const wide = 0.15 + rnd() * 1.9, out = rnd() * 2.1, miss = rnd() ** 2 * 0.7, dark = (0.34 + rnd() * 0.46) * (0.7 + 0.3 * tight), s0 = apex - before * (0.35 + rnd() * 0.65), s1 = apex + after * (0.3 + rnd() * 0.7);
       const at = s => on(s) - inside * (miss + (s < apex ? wide * ((apex - s) / before) ** 1.4 : out * ((s - apex) / after) ** 1.3));
       for (const w of [-inside * WHEEL, inside * WHEEL]) mark(s0, s1, s => at(s) + w, 0.19, t => dark * (w * inside < 0 ? 1 : 0.55) * sstep(0, 0.18, t) * (1 - sstep(0.6, 1, t)));
     }
@@ -81,20 +95,36 @@ export function makeWear(TR, { PH, kL, kD }, aniso) {
     for (const w of [-0.76, 0.76]) mark(s0 + lap, s1 + lap, q => x + w + slip * ((q - s0 - lap) / (s1 - s0)) ** 2, 0.23, t => (turnNo ? 0.35 : 0.72) * sstep(0, 0.04, t) * (1 - t) ** 0.8);
   }
 
-  /* dust gathers where nobody drives; the asphalt was laid in stretches and has a seam along the middle */
+  /* dust gathers where nobody drives; the asphalt was laid in stretches; the seams between its lanes are in the shader */
   const grey = wave(150, 0.2), cloudy = wave(26, 0.7);
   for (let y = 0; y < H; y++) {
     const s = y / H * lap, o = on(s), g = 0.5 + 0.1 * Math.round(grey(s) * 2.4) / 2.4, c = cloudy(s);
-    for (let i = 0; i < W; i++) { const x = (i + 0.5) * PX - WIDE / 2, d = Math.abs(x - o); dust[y * W + i] = sstep(2.4, 6.4, d + c * 0.7) * (Math.abs(x) < 7.2 ? 1 : 0.6); tint[y * W + i] = g; }
+    for (let i = 0; i < W; i++) { const d = Math.abs((i + 0.5) * PX - WIDE / 2), x = (i + 0.5) * PX - WIDE / 2 + o; dust[y * W + i] = sstep(2.4, 6.4, d + c * 0.7) * (Math.abs(x) < 7.2 ? 1 : 0.6); tint[y * W + i] = g; }
   }
-  for (const [o, dark] of [[0.03, 0.3], [3.6, 0.15], [-3.4, 0.15]]) mark(0, lap, () => o, 0.07, () => dark, dust);
-  for (let k = 0; k < 26; k++) { const s0 = rnd() * lap, long = 3 + rnd() * 22, o = (rnd() - 0.5) * 10, half = 0.6 + rnd() * 1.3, by = rnd() < 0.5 ? 0.38 : 0.6; for (let y = Math.round(s0 / lap * H); y < (s0 + long) / lap * H; y++) for (let i = Math.round((o - half + WIDE / 2) / PX); i < (o + half + WIDE / 2) / PX; i++) tint[(y % H) * W + i] = by; }
+  for (let k = 0; k < 26; k++) { const s0 = rnd() * lap, long = 3 + rnd() * 22, o = (rnd() - 0.5) * 10, half = 0.6 + rnd() * 1.3, by = rnd() < 0.5 ? 0.38 : 0.6; for (let y = Math.round(s0 / lap * H); y < (s0 + long) / lap * H; y++) { const x = o - on(y / H * lap) + WIDE / 2; for (let i = Math.round((x - half) / PX); i < (x + half) / PX; i++) tint[(y % H) * W + i] = by; } }
+
+  /* one more softening along the lap, for the marks that leave the line at an angle */
+  const before = rubber.slice((H - 1) * W), first = rubber.slice(0, W);
+  for (let y = 0; y < H; y++) for (let x = 0, k = y * W; x < W; x++, k++) { const own = rubber[k], next = y < H - 1 ? rubber[k + W] : first[x]; rubber[k] = (before[x] + 2 * own + next) / 4; before[x] = own; }
 
   const data = new Uint8Array(W * H * 4);
   for (let y = 0; y < H; y++) {
-    const i = Math.floor(y / H * N), open = i >= pit.from - 6 && i <= pit.to + 4;   /* no edge line where the pit lane joins the track */
-    for (let x = 0; x < W; x++) { const k = y * W + x, edge = Math.min(1, x / 6, (W - 1 - x) / 6); data[k * 4] = rubber[k] * edge * 255; data[k * 4 + 1] = dust[k] * 255; data[k * 4 + 2] = tint[k] * 255; data[k * 4 + 3] = open && x < W / 2 ? 0 : 255; }
+    const i = Math.floor(y / H * N), open = i >= pit.from - 6 && i <= pit.to + 4, middle = (WIDE / 2 - on(y / H * lap)) / PX;   /* no edge line where the pit lane joins the track */
+    for (let x = 0; x < W; x++) { const k = y * W + x, edge = Math.min(1, x / 6, (W - 1 - x) / 6); data[k * 4] = rubber[k] * edge * 255; data[k * 4 + 1] = dust[k] * 255; data[k * 4 + 2] = tint[k] * 255; data[k * 4 + 3] = open && x < middle ? 0 : 255; }
   }
-  const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true;
-  return t;
+  const picture = (px, h, format) => { const t = new THREE.DataTexture(px, W, h, format); t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; };
+
+  /* the rubber once more, smeared about 4 m along the lap: what a camera at speed sees. Marks that cross the road at an angle move sideways
+     by their own width in every frame there, and flicker unless they melt together. The marks along the line stay as they are */
+  const REACH = 3, column = new Float32Array(H), smeared = new Uint8Array(W * H / 2);
+  for (let x = 0; x < W; x++) {
+    const edge = Math.min(1, x / 6, (W - 1 - x) / 6); let from = column.map((_, y) => rubber[y * W + x] * edge), to = new Float32Array(H);
+    for (let pass = 0; pass < 3; pass++) {
+      let sum = 0; for (let j = -REACH; j <= REACH; j++) sum += from[(j + H) % H];
+      for (let y = 0; y < H; y++) { to[y] = sum / (2 * REACH + 1); sum += from[(y + REACH + 1) % H] - from[(y - REACH + H) % H]; }
+      [from, to] = [to, from];
+    }
+    for (let y = 0; y < H / 2; y++) smeared[y * W + x] = Math.max(0, from[y * 2] + from[y * 2 + 1]) / 2 * 255;
+  }
+  return { wear: picture(data, H, THREE.RGBAFormat), smear: picture(smeared, H / 2, THREE.RedFormat) };
 }

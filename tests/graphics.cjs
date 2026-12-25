@@ -83,6 +83,14 @@ const ready = (p, mode) => p.waitForFunction(m => window.F1 && F1.ready3d && F1.
       const { page: q } = await open(browser(opened, x => x.route('**/environment.glb', r => r.abort())), { folder, query: '?gfx=ultra' }), u = await env(q);
       check('without their file: the built-in ones, still in ultra', u.mode === 'ultra' && !u.env, u);
     },
+    async ground(opened) {   // the pictures of the ground: without them it is plain, not gone
+      for (const mode of ['classic', 'ultra']) {
+        const { page: p, errors } = await open(browser(opened, q => q.route(/(asphalt|grime)\w*\.webp/, r => r.abort())), { folder, query: `?gfx=${mode}` });
+        await p.waitForTimeout(800); const own = errors.filter(e => !/Failed to load resource|ERR_FAILED/.test(e)), now = await p.evaluate(() => F1.gfx.mode);
+        check(`${mode}: the ground without its pictures`, now === mode && !own.length, { now, own: own.slice(0, 2) });
+        await p.close();
+      }
+    },
     async stuckPitLane(opened) {   // a file that never arrives must not keep the page from starting
       const t = Date.now(), { page: p } = await open(browser(opened, q => q.route('**/pit_lane_lite.glb', () => {})), { folder }), took = (Date.now() - t) / 1000;
       const s = await p.evaluate(() => ({ mode: F1.gfx.mode, site: !!F1.stage.pit.site, car: !!F1.stage.car.setXray }));

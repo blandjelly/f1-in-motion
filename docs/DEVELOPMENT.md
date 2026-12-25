@@ -74,7 +74,7 @@ palms and landmarks; it goes together with `gfx=ultra`. How it works: [ARCHITECT
 ├─ src/                       page source (edit this)
 │  ├─ index.html              all the HTML: top bar, 10 chapters, HUD; links to the CSS and the two scripts
 │  ├─ assets/                 f1_car.glb (full car model, ultra), f1_car_lite.glb (light one, classic);
-│  │                          pit_lane.glb, pit_crew.glb, environment.glb, asphalt.webp and their _lite versions in the same way
+│  │                          pit_lane.glb, pit_crew.glb, environment.glb, asphalt.webp, grime.webp and their _lite versions in the same way
 │  ├─ css/                    styles, in cascade order
 │  │  ├─ base.css             colour variables (:root), scale --s, backdrop, stage
 │  │  ├─ topbar.css           top bar, chapter menu, buttons (.ghost, .go)
@@ -95,6 +95,7 @@ palms and landmarks; it goes together with `gfx=ultra`. How it works: [ARCHITECT
 ├─ tools/
 │  ├─ build.mjs               src/ → dist/index.html, dist/ultra.js, dist/assets/
 │  ├─ car-lite.mjs            f1_car.glb → f1_car_lite.glb
+│  ├─ ground-maps.mjs         draws grime.webp and grime_lite.webp: stains, cracks, chipped paint
 │  ├─ pit-pack.mjs            pit lane models from Blender → pit_lane.glb, pit_crew.glb and the _lite ones
 │  └─ serve.mjs               small static file server with no dependencies
 ├─ tests/                     Playwright tests (serve and open dist/)
@@ -118,6 +119,7 @@ palms and landmarks; it goes together with `gfx=ultra`. How it works: [ARCHITECT
 | change the car's look | the Blender model, then [Car model](#car-model); its reflections in `tune` in `src/js/scene/index.js` (classic) and `src/js/ultra/index.js` |
 | change the night light in ultra | the values at the top of `src/js/ultra/night.js`; exposure in `src/js/ultra/stage.js`; colours in `src/js/ultra/post.js` |
 | change the asphalt: colour, shine, grain | both `ground()` in `src/js/scene/kit.js` and `asphalt()` in `src/js/ultra/surfaces.js` |
+| change the stains, cracks or chipped paint | `tools/ground-maps.mjs`, then `node tools/ground-maps.mjs`; how strong they are: the two shaders above |
 | change the tyre marks | `src/js/scene/wear.js` |
 | change what is painted on the ground | `src/js/scene/markings.js`; the places of the grid: `GRID` in `src/js/scene/env-layout.js` |
 | change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |

@@ -1,7 +1,7 @@
 /* ---------- surfaces of the circuit in the ultra mode ----------
    They answer to real lamps, so what the classic mode paints as glowing or evenly lit is lit here by night.js. */
 import * as THREE from 'three/webgpu';
-import { attribute, cameraViewMatrix, fwidth, mix, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraViewMatrix, float, fwidth, mix, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 
 /* Most lamps cast no shadow, so their light would leak under a car. underCar darkens the ground beneath the
    car: x, z, cos and sin of its heading. */
@@ -15,29 +15,39 @@ const open = () => {
   return smoothstep(1.7, 2.9, along).oneMinus().mul(smoothstep(0.45, 1.05, across).oneMinus()).mul(0.92).oneMinus();
 };
 
-/* the ground, as described at ground() in js/scene/kit.js. The streaks along the track are gone from here: the picture of tyre marks has
-   them. What made them calm still holds: the rubber is only a little smoother than the rest, and evenly so */
-function asphalt(T, { base, rough, smooth, worn, line, map, fade }, more = {}) {
-  const m = new THREE.MeshStandardNodeMaterial(more), lit = open(), at = positionWorld.xz, grain = texture(T.grain, at.div(2.6)).rgb, broad = texture(T.grain, at.yx.div(17)).b;
-  const place = attribute('wear', 'vec2'), w = worn ? texture(T.wear, place) : vec4(0, 0.2, 0.5, 0), speck = grain.b.sub(0.5), bare = smoothstep(0.62, 0.82, grain.b.mul(0.55).add(broad.mul(0.45)).add(w.r.mul(0.12)));
-  let color, alpha = 1;
-  if (map) {
-    const paint = texture(map); color = paint.rgb.mul(speck.mul(0.3).add(0.68)); if (!fade) color = mix(color, vec3(0.05), bare.mul(0.8));
-    if (fade) alpha = paint.a.mul(bare.mul(0.75).oneMinus());
-  } else color = vec3(...base).mul(w.b.mul(0.56).add(0.72)).mul(speck.mul(1.1).add(1)).mul(broad.mul(0.24).add(0.88)).mul(w.g.mul(0.42).add(1));
-  if (line) {
-    const side = place.x.sub(0.5).mul(20.48).abs(), px = fwidth(side), edge = side.sub(6.85).abs().oneMinus().sub(0.9).div(px).add(0.5).clamp(0, 1).mul(px.reciprocal().mul(0.2).min(1)).mul(w.a);
-    color = mix(color, vec3(0.42, 0.42, 0.4).mul(speck.mul(0.4).add(0.85)), edge.mul(bare.mul(0.6).oneMinus()));
+/* the ground, as described at ground() in js/scene/kit.js. What keeps it calm: rubber is only a little smoother than
+   the rest, and at speed only what is drawn out along the track may change the shine */
+function asphalt(T, { base = [0, 0, 0], rough, smooth, worn, line, map, fade }, more = {}) {
+  const m = new THREE.MeshStandardNodeMaterial(more), lit = open(), pace = uniform(0).onRenderUpdate(() => T.pace.value), at = positionWorld.xz, place = attribute('wear', 'vec3');
+  const stripe = (off, half) => { const px = fwidth(off); return float(half).sub(off.abs()).div(px).add(0.5).clamp(0, 1).mul(px.reciprocal().mul(2 * half).min(1)); };
+  const grain = texture(T.grain, at.div(2.6)).rgb, grime = mix(texture(T.grime, at.div(9)).rgb, vec3(0.5, 0, 0.5), pace), broad = texture(T.grime, at.yx.div(53)).bias(4).r, streak = texture(T.grime, vec2(place.z.div(4.5), place.y.mul(10))).r;
+  const own = texture(T.wear, place.xy), w = worn ? vec4(mix(own.r, texture(T.smear, place.xy).r, pace), own.gba) : vec4(0, 0.3, 0.5, 0), speck = grain.b.sub(0.5), dirt = float(0.95).sub(streak.mul(0.5)).sub(grime.r.mul(0.45)).clamp(0, 1);
+  const firm = float(0.97).sub(broad.mul(broad).mul(0.1)).sub(w.r.mul(0.22)), chip = smoothstep(firm.sub(0.05), firm.add(0.05), grime.b.add(speck.mul(0.6)));
+  const dust = w.g.mul(smoothstep(0.45, 0.95, streak.add(grime.r).mul(0.5))), oil = smoothstep(0.93, 0.99, grime.r).mul(smoothstep(0.6, 0.85, broad)), crack = grime.g.mul(w.r.mul(-0.8).add(1)).mul(smoothstep(0.45, 0.8, broad));
+
+  let road = vec3(...base).mul(w.b.mul(0.56).add(0.72)).mul(speck.mul(1.7).add(1)).mul(streak.mul(0.28).add(0.86)).mul(broad.mul(0.18).add(0.91)).mul(grime.r.mul(0.16).add(0.92)).mul(w.g.mul(0.42).add(1));
+  road = mix(road, vec3(0.062, 0.058, 0.052).mul(speck.add(1)), dust.mul(0.25)).mul(oil.mul(-0.35).add(1)).mul(crack.mul(-0.6).add(1));
+  if (line) road = road.mul(stripe(place.z.sub(0.03), 0.03).mul(0.32).add(stripe(place.z.sub(3.6), 0.025).add(stripe(place.z.add(3.4), 0.025)).mul(0.2)).mul(pace.mul(0.75).oneMinus()).oneMinus());
+  let shine = float(rough).add(streak.sub(0.5).mul(0.14)).add(grime.r.sub(0.5).mul(0.1)).add(w.g.mul(0.06)).sub(smoothstep(0.52, 0.72, grain.b).mul(0.12));
+  shine = mix(mix(shine, 0.58, oil.mul(0.8)), 0.52, crack.mul(0.7));
+
+  let color = road, alpha = 1, bump = float(0.85);
+  if (map || line) {
+    const paint = map ? texture(map) : vec4(0.48, 0.48, 0.455, 1), coat = mix(paint.rgb.mul(map ? 0.8 : 1).mul(dirt.mul(-0.42).add(1)).mul(speck.mul(0.35).add(1)), vec3(0.05, 0.047, 0.042), dirt.mul(0.22)).mul(crack.mul(-0.45).add(1));
+    const there = chip.mul(-0.9).add(1).mul(line ? stripe(place.z.abs().sub(6.85), 0.1).mul(w.a) : 1), on = fade ? float(1) : there;
+    if (fade) { color = coat; alpha = paint.a.mul(there); } else color = mix(map ? vec3(0.075, 0.072, 0.068).mul(speck.mul(1.5).add(1)) : road, coat, on);
+    shine = mix(shine, dirt.mul(0.4).add(0.45).add(speck.mul(0.3)), on); bump = mix(bump, 0.5, on);
   }
-  m.colorNode = vec4(mix(color, vec3(0.009), w.r.mul(map ? 0.7 : 0.84)).mul(lit), alpha);
-  m.aoNode = lit; m.roughnessNode = mix(rough, smooth, w.r);
-  m.normalNode = cameraViewMatrix.transformDirection(normalWorldGeometry.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5).negate()).mul(w.r.mul(-0.4).add(0.6))).normalize());
+  color = mix(color, vec3(0.005).mul(speck.mul(1.2).add(1)), map ? w.r.mul(0.72) : w.r.mul(1.15).min(1).mul(0.9));
+  m.colorNode = vec4(color.mul(lit), alpha);
+  m.aoNode = lit; m.roughnessNode = mix(shine, streak.sub(0.5).mul(0.08).add(smooth), w.r).add(smoothstep(0.01, 0.2, fwidth(at).length()).mul(0.08)).clamp(0.3, 1);
+  m.normalNode = cameraViewMatrix.transformDirection(normalWorldGeometry.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5).negate()).mul(bump).mul(w.r.mul(-0.5).add(1))).normalize());
   return m;
 }
 export const paint = (map, T) => asphalt(T, { rough: 0.55, smooth: 0.44, worn: true, map, fade: true }, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 });
 
 export function surfaces(M, T) {
-  M.asphalt = asphalt(T, { base: [0.031, 0.033, 0.037], rough: 0.66, smooth: 0.42, worn: true, line: true });
+  M.asphalt = asphalt(T, { base: [0.035, 0.037, 0.041], rough: 0.72, smooth: 0.42, worn: true, line: true });
   M.runoff = asphalt(T, { base: [0.026, 0.0285, 0.034], rough: 0.8, smooth: 0.5, worn: true });
   M.kerb = asphalt(T, { rough: 0.55, smooth: 0.44, worn: true, map: T.kerbT }); M.kerb.userData.map = T.kerbT;
   M.pitlane = asphalt(T, { base: [0.068, 0.075, 0.09], rough: 0.54, smooth: 0.42 });
