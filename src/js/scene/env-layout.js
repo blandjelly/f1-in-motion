@@ -22,6 +22,11 @@ export const STAND = {
 export const SCAFFOLD = { module: 24, tiers: [{ rows: 9, d: 0.8, h: 2.2, dd: 0.8, dh: 0.4 }], aisle: 1.2, seat: 0.5 };
 export const PEOPLE = { taken: 0.86, empty: 0.1, up: 0.16, variants: 4 };   /* shares: of the seats taken, of the blocks of seats that stay nearly empty, of the people on their feet; different modules full of people */
 
+/* the starting grid. slot(k): where the front line of the k-th box is, metres along the lap (negative: before the start line), and its
+   middle, metres left of the centre line. The first is around the page's car, which starts 8 m before the line; its nose is 2.9 m ahead of
+   that. rear: from the front line back to the rear wheels */
+export const GRID = { count: 20, every: 8, width: 2.7, rear: 4.75, slot: k => ({ s: -4.9 - 8 * k, o: k % 2 ? 3.7 : -4.87 }) };
+
 /* rows of equal things that follow the walls: side, from and to in metres along the centre line, every: metres between two along
    the wall itself, d: metres behind it. The debris fence stays off the pit wall */
 export const RUNS = {

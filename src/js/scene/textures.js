@@ -10,13 +10,7 @@ export function makeTextures(aniso, rnd) {
     if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
-  const asphaltT = tex(256, 512, (g, w, h) => {
-    g.fillStyle = '#2b2d32'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 12000; i++) { const v = 26 + rnd() * 52 | 0; g.fillStyle = `rgba(${v},${v},${v + 5},${(0.3 + rnd() * 0.5).toFixed(2)})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 1.6, 1 + rnd() * 1.6); }
-    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(0,0,0,${(0.05 + rnd() * 0.08).toFixed(2)})`; g.fillRect(rnd() * w, rnd() * h, 6 + rnd() * 30, 30 + rnd() * 120); }
-    g.fillStyle = '#c9c8c3'; g.fillRect(4, 0, 6, h); g.fillRect(w - 10, 0, 6, h);
-  });
-  asphaltT.wrapS = THREE.ClampToEdgeWrapping;
+  for (let i = 0; i < 72000 + 5 * 26; i++) rnd();   /* the numbers of a picture that is gone: what comes after keeps its look */
   const kerbT = tex(16, 64, (g, w, h) => { g.fillStyle = '#d42419'; g.fillRect(0, 0, w, h / 2); g.fillStyle = '#d3d2cd'; g.fillRect(0, h / 2, w, h / 2); });
   const ledT = tex(512, 32, (g, w, h) => {
     g.fillStyle = '#07080b'; g.fillRect(0, 0, w, h);
@@ -47,5 +41,5 @@ export function makeTextures(aniso, rnd) {
   const numT = tex(256, 160, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.font = 'italic 800 150px "Barlow Condensed", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('07', w / 2, h / 2 + 6); }, false);
   const glowT = tex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,120,90,.6)'); gr.addColorStop(1, 'rgba(255,40,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
   const boardT = n => tex(128, 192, (g, w, h) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = '800 82px "Barlow Condensed", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), w / 2, h / 2 + 4); g.strokeStyle = '#111'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12); }, false);
-  return { asphaltT, kerbT, ledT, winT, grassT, weaveT, garageT, numT, glowT, boardT };
+  return { kerbT, ledT, winT, grassT, weaveT, garageT, numT, glowT, boardT };
 }

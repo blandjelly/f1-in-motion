@@ -26,7 +26,7 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
       if (dil[a] && !dil[(a - 1 + N) % N]) {
         let e = a; while (dil[(e + 1) % N]) e++;
         const end = e >= a ? e : e + N;
-        kerbs.push(strip(7, 8.6, 0.025, 0.025, a, end, 4), strip(-8.6, -7, 0.025, 0.025, a, end, 4));
+        for (const [o0, o1, y0, y1] of [[6.96, 7.18, 0, 0.035], [7.18, 8.3, 0.035, 0.055], [8.3, 8.6, 0.055, -0.012]]) kerbs.push(strip(o0, o1, y0, y1, a, end, 4), strip(-o1, -o0, y1, y0, a, end, 4));   /* up from the road, and down behind */
       }
     }
     add(join(kerbs), M.kerb, true);
