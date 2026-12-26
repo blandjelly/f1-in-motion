@@ -282,10 +282,11 @@ own `makeRnd(…)`.
 | timing tower | the lap and the order; neighbours change places from lap to lap |
 | start gantry | the circuit's name, the lap, the lap time |
 | bridges | the circuit's name and a speed trap |
-| marshal posts | red while the start lights are on, flashing green when the race begins, then green |
-| dome | slow bands of light with the car's number |
+| marshal posts | red while the start lights are on, flashing green for 6 s when the race begins, then a faint glow: a bright panel draws the eye away from the car |
+| dome | four scenes in turn, 7 s each: running bands, the car's number, rising rings, bars that follow the revs. The race comes first: start lights, a green wave, a chequered flag for 8 s after the line |
 
-A canvas is drawn again only when the camera is near, a few times a second, and never two in one frame. Drawing is cheap, reading pixels back
+A canvas is drawn again only when it is near and in front of the camera, a few times a second (the dome 20 times, also in Eras), and never two in one frame.
+The dome's picture goes round it three times, so a scene has to fit together at its left and right edge. Drawing is cheap, reading pixels back
 (`getImageData`) is not: the logos are cut out of the atlas once and kept.
 
 ### Glare and haze
