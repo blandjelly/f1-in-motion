@@ -1,6 +1,8 @@
 /* ---------- the parts of the scene with shaders of their own, for the classic mode (WebGL, GLSL) ----------
    js/ultra/kit.js has the same functions for WebGPU; the scene modules only use this interface:
-     sky()          material of the sky dome
+     sky(clouds)    material of the sky dome; clouds: see cloudPicture() in sky.js, may be missing
+     air(scene)     haze in all materials with fog, see sky.js; call it before the first of them is drawn
+     glows(points)  { object, set(alpha) }           soft lights of a few pixels, the same size from any distance
      flow()         { material, set(time, alpha) }   airflow lines; attribute u: position along the line, 0..1
      trail(L)       { material, set(s, alpha) }      light trail behind the car at distance s on a lap of L metres;
                                                      attribute sv: distance along the lap
@@ -13,9 +15,13 @@
                     T.wear, T.smear, T.grain and T.grime are the pictures of wear.js; ribbons carry the attribute `wear`.
                     T.pace.value: 0 for a slow camera, 1 for a fast one. What it would only see for a frame fades out */
 import * as THREE from 'three';
+import { AIR, SKY } from './sky.js';
 
 const PROJECT = 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);';
 const glowing = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+/* the colour of the sky in a direction (world axes, length 1), also that of the haze in front of it; see sky.js */
+const v3 = a => `vec3(${a.map(x => x.toFixed(4)).join(', ')})`;
+const HEAVEN = `vec3 heaven(vec3 d){ float h = max(d.y, 0.0); vec3 c = mix(${v3(SKY.low)} * (1.0 - ${SKY.west.toFixed(2)} * d.x), ${v3(SKY.mid)}, smoothstep(-0.02, 0.13, h)); return mix(c, ${v3(SKY.top)}, smoothstep(0.12, 0.65, h)); }`;
 
 /* the ground: grain, stains and cracks everywhere, and where `worn`, the marks of the tyres and dust.
    line: the white line along the edge, and the seams between the lanes of asphalt; painted: the colour comes from the map, dirty and chipped,
@@ -66,14 +72,38 @@ export const kit = {
     M.kerb = ground(T, { rough: 0.7, smooth: 0.6, worn: true, painted: true }, { map: T.kerbT });
     M.pitlane = ground(T, { base: [0.036, 0.04, 0.05], rough: 0.88, smooth: 0.7 });
     M.apron = ground(T, { base: [0.1, 0.105, 0.115], rough: 0.92, smooth: 0.7 });   /* concrete beside the pit lane */
+    /* light in the air under a floodlight: strongest at the lamp and in the middle of the cone, gone at its rim and close to the camera */
+    M.beam = new THREE.ShaderMaterial({
+      ...glowing,
+      vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vUp; void main(){ mat4 m = modelViewMatrix * instanceMatrix; vec4 p = m * vec4(position, 1.0); vN = mat3(m) * normal; vV = -p.xyz; vUp = uv.y; gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'varying vec3 vN; varying vec3 vV; varying float vUp; void main(){ float d = length(vV), f = abs(dot(normalize(vN), vV / d)); gl_FragColor = vec4(vec3(1.0, 0.93, 0.82), 0.1 * f * f * vUp * vUp * vUp * smoothstep(6.0, 40.0, d) * exp(-d / 500.0)); }'
+    });
     return M;
   },
   paint: (map, T) => ground(T, { rough: 0.7, smooth: 0.6, worn: true, painted: true, fade: true }, { map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 }),
-  sky: () => new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
-    vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); ${PROJECT} }`,
-    fragmentShader: 'varying vec3 vP; void main(){ float h = vP.y; vec3 hor = vec3(0.20, 0.12, 0.10); vec3 mid = vec3(0.035, 0.05, 0.11); vec3 top = vec3(0.006, 0.01, 0.028); vec3 c = mix(hor, mid, smoothstep(-0.02, 0.12, h)); c = mix(c, top, smoothstep(0.12, 0.65, h)); gl_FragColor = vec4(c, 1.0); }'
+  sky: clouds => new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, uniforms: { tClouds: { value: clouds } },
+    vertexShader: `varying vec3 vP; void main(){ vP = position; ${PROJECT} }`,
+    fragmentShader: `varying vec3 vP; uniform sampler2D tClouds; ${HEAVEN} void main(){ vec3 d = normalize(vP), c = heaven(d); ${clouds ? `vec2 at = d.xz / (max(d.y, 0.0) + 0.12); c += ${v3(SKY.cloud)} * texture2D(tClouds, at * 0.16).r * texture2D(tClouds, at.yx * 0.043).r * smoothstep(0.02, 0.2, d.y) * smoothstep(1.0, 0.25, d.y);` : ''} gl_FragColor = vec4(c, 1.0); }`
   }),
+  /* the pieces every built-in material takes its fog from */
+  air() {
+    const C = THREE.ShaderChunk;
+    C.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vAir;\n#endif';
+    C.fog_vertex = '#ifdef USE_FOG\n vAir = mvPosition.xyz;\n#endif';
+    C.fog_pars_fragment = `#ifdef USE_FOG\n uniform vec3 fogColor; uniform float fogDensity; varying vec3 vAir; ${HEAVEN}\n#endif`;
+    C.fog_fragment = `#ifdef USE_FOG
+      vec3 airWay = vAir * mat3(viewMatrix); float airLong = length(airWay), airUp = airWay.y / ${AIR.layer.toFixed(1)}; airUp = abs(airUp) < 0.001 ? 0.001 : airUp;
+      float airThick = fogDensity * max(airLong - ${AIR.from.toFixed(1)}, 0.0) * exp(-max(cameraPosition.y, 0.0) / ${AIR.layer.toFixed(1)}) * (1.0 - exp(-airUp)) / airUp;
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, heaven(airWay / airLong), 1.0 - exp(-airThick));\n#endif`;
+  },
+  glows(points) {
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 32;
+    const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); for (let k = 0; k <= 8; k++) r.addColorStop(k / 8, `rgba(255,255,255,${(1 - (k / 8) ** 2) ** 5 * 0.75 + (1 - k / 8) ** 2 * 0.25})`); g.fillStyle = r; g.fillRect(0, 0, 32, 32);
+    const material = new THREE.PointsMaterial({ size: 11, sizeAttenuation: false, map: new THREE.CanvasTexture(c), color: new THREE.Color(1.5, 1.36, 1.12), fog: false, ...glowing });
+    const object = new THREE.Points(new THREE.BufferGeometry().setFromPoints(points), material); object.frustumCulled = false;
+    return { object, set(a) { material.opacity = a; object.visible = a > 0.01 || !window.F1.ready3d; } };
+  },
   flow() {
     const material = new THREE.ShaderMaterial({
       ...glowing, uniforms: { uT: { value: 0 }, uA: { value: 0 } },
@@ -104,7 +134,7 @@ export const kit = {
     const g = new THREE.BufferGeometry(), at = [['position', positions]];
     if (colors) at.push(['color', colors]);
     for (const [name, array] of at) g.setAttribute(name, new THREE.BufferAttribute(array, 3));
-    const material = new THREE.PointsMaterial({ size, color, opacity, vertexColors: !!colors, ...(additive ? glowing : {}) });
+    const material = new THREE.PointsMaterial({ size, color, opacity, vertexColors: !!colors, ...(additive ? { ...glowing, fog: false } : {}) });
     const object = new THREE.Points(g, material); object.frustumCulled = false;
     return { object, material, touch() { for (const [name] of at) g.attributes[name].needsUpdate = true; } };
   }

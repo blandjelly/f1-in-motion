@@ -1,5 +1,6 @@
 /* ---------- renderer, scene, camera and image-based lighting of the classic mode ---------- */
 import * as THREE from 'three';
+import { AIR } from './sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 /* pixel ratio of the 3D buffer: a budget of about 5 million pixels. perfWatch() in world.js lowers quality.prCut when the
@@ -11,7 +12,7 @@ export function makeQuality() {
 /* fog and camera, shared with the ultra mode */
 export function makeScene() {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x0b0e18, 0.0011);
+  scene.fog = new THREE.FogExp2(0x0b0e18, AIR.density);   /* only its density counts: air() of the kits draws the haze */
   return { scene, camera: new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.08, 12000) };
 }
 

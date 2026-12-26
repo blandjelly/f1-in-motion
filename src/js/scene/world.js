@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import { V3, clamp, lerp, makeRnd, sstep } from './util.js';
 import { makeTextures } from './textures.js';
 import { makeMaterials } from './materials.js';
-import { addSky } from './sky.js';
+import { AIR, addSky, cloudPicture } from './sky.js';
 import { makeWear } from './wear.js';
 import { buildMarkings } from './markings.js';
 import { makeRibbons } from './ribbons.js';
@@ -55,9 +55,10 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const [asset, lane, around, ground] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadSurface()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
-  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.grain.anisotropy = T.grime.anisotropy = aniso;
+  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
   const M = kit.surfaces(makeMaterials(T), T);
-  const { sky } = addSky(scene, M, kit);
+  kit.air(scene);
+  const { sky } = addSky(scene, M, kit, T);
   const ribbons = makeRibbons(scene, TR);
   const circuit = buildCircuit(scene, TR, M, T, ribbons), { gantryLamps, lampOn, lampOff } = circuit;
   buildMarkings(scene, TR, { T, kit, ribbons, circuit, aniso });
@@ -68,6 +69,9 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const fx = buildEffects(scene, carRoot, TR, T, rnd, mainCar.air, kit);
   const pit = buildPit(scene, TR, mainCar, F1, lane && { ...lane, ribbons, trackside, M });
   const env = around && buildEnvironment(scene, TR, around, { circuit, trackside, ribbons, M, T, aniso, F1 });
+  /* From high up a lamp or a board on the wall is a fraction of a pixel: as bright as from close by it would be hit in one frame and missed in
+     the next. So they are toned down there, and every mast gets a soft light of a few pixels, which stays calm */
+  const masts = kit.glows(circuit.masts.map(m => m.p)), lampLevel = M.lamp.color.clone(); scene.add(masts.object);
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig;
   const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env });
@@ -119,7 +123,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     const wLaunch = w(1), wStr = w(2), wCor = w(4), wPow = w(5), wEra = w(7), wOnb = w(8);
     fx.update(dt, t, car, { wLaunch, wStr, wCor, wEra, wOnb }, Fw);
     if (mainCar.setXray) mainCar.setXray(warmX ?? (F1.pit.on ? 0 : wPow), dt, car.ers);
-    scene.fog.density = lerp(0.0011, 0.00028, wEra);
+    scene.fog.density = AIR.density * lerp(1, 0.22, wEra);
     trackside.updateCity(wEra);
     carRoot.position.y = pit.update(dt, camera);
     trackside.updateFlashes(dt);
@@ -135,7 +139,9 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     if (went < 130) pace += (went - pace) * Math.min(1, dt * 6);
     T.pace.value = THREE.MathUtils.smoothstep(pace, 8, 40);
     lights.update({ dt, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights });
-    if (env) env.update(dt, camera, wEra);
+    const high = sstep(40, 500, camera.position.y);
+    M.lamp.color.copy(lampLevel).multiplyScalar(lerp(1, 0.015, high)); masts.set(sstep(0.5, 1, high));
+    if (env) env.update(dt, camera, high);
     sky.position.copy(camera.position);
     output.render(dt);
   };

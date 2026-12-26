@@ -32,7 +32,7 @@ export function createReflections(renderer) {
         [M.garage, plain(texture(M.garage.emissiveMap).rgb.mul(1.1), both)], [M.city, plain(texture(M.city.emissiveMap).rgb.mul(1.25))]
       ]);
       const parts = new Map();   /* one mesh per material */
-      scene.fog = world.fog;
+      scene.fog = world.fog; scene.fogNode = world.fogNode;
       world.updateMatrixWorld();
       world.traverse(o => {
         const look = o.isMesh && looks.get(o.material);

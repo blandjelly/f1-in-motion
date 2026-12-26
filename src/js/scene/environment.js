@@ -5,13 +5,14 @@ import { V3, download, makeRnd, onTop } from './util.js';
 import { join, mergeByMaterial } from './merge.js';
 import { copies } from './pit-lane.js';
 import { buildGround } from './ground.js';
+import { makeScreens } from './screens.js';
 import { CITY, FENCE, LANDMARKS, PEOPLE, READY, RUNS, SCAFFOLD, SLOTS, STAND, place, placeCity, placeRun, seats } from './env-layout.js';
 
 /* ---------- everything around the track, from Blender models ----------
    They replace the ones built in code (circuit.js and trackside.js), which stay when the file does not load. Models that are still grey
    boxes show only with ?env=mockup in the address, see READY in env-layout.js.
    One file per graphics mode (environment.glb, environment_lite.glb) with one node per model, named as in SLOTS of env-layout.js,
-   which also says where the copies stand. Materials: M_Env_Palette holds all plain colours; the page draws the pictures for
+   which also says where the copies stand. Materials: M_Env_Palette holds all plain colours; screens.js draws the pictures for
    M_Env_Screen and M_Env_Show, gives M_Env_Lamp the brightness of the mode's floodlights and colours M_Env_Cloth person by person.
    look: how bright the mode shows things that glow: { glow, windows, boards, screens, show, fence, ground } */
 export async function loadEnvironment({ file, look, progress }) {
@@ -46,25 +47,9 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
   let palette = null, facade = null, sign = null;
   for (const g of models.values()) g.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.name === 'M_Env_Palette') { m.emissiveIntensity = look.glow * 6; if (!palette || !m.vertexColors) palette = m; } if (m.name === 'M_Env_Facade') facade = m; if (m.name === 'M_Env_Sign') sign = m; });
   facade.emissiveIntensity = look.windows;
-  const font = '"Barlow Condensed", Impact, sans-serif';
-  const screens = {
-    screen: picture(canvas(1024, 576, (g, w, h) => {
-      const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#0b1e46'); gr.addColorStop(1, '#173a86'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#ff5a1f'; g.fillRect(0, h - 90, w, 90); g.fillStyle = '#fff'; g.font = `italic 800 190px ${font}`; g.fillText('27', 60, 230); g.font = `800 150px ${font}`; g.fillText('342 km/h', 330, 330); g.font = `700 64px ${font}`; g.fillText('LAP 12   1:04.874', 60, h - 24);
-    }), look.screens),
-    timing_tower: picture(canvas(128, 1088, (g, w, h) => {
-      g.fillStyle = '#05070a'; g.fillRect(0, 0, w, h); g.textBaseline = 'middle'; g.font = `800 62px ${font}`; g.fillStyle = '#ff5a1f'; g.fillText('LAP', 22, 40); g.fillStyle = '#fff'; g.fillText('12', 40, 104);
-      [27, 4, 63, 16, 81, 1, 44, 14, 55, 23, 10, 31, 22, 18].forEach((n, k) => { g.fillStyle = '#7f8da3'; g.fillText(k + 1, 8, 190 + k * 64); g.fillStyle = k ? '#ffd27a' : '#ff5a1f'; g.fillText(n, 70, 190 + k * 64); });
-    }), look.screens),
-    marshal_post: picture(canvas(8, 8, (g, w, h) => { g.fillStyle = '#18c05a'; g.fillRect(0, 0, w, h); }), look.screens)
-  };
-  Object.values(screens).forEach(onTop);
-  const show = picture(canvas(1024, 256, (g, w, h) => {
-    g.fillStyle = '#0b1140'; g.fillRect(0, 0, w, h);
-    for (let k = 0; k < 8; k++) { g.fillStyle = ['#ff5a1f', '#2a62ff', '#c02a8c', '#12306e'][k % 4]; g.beginPath(); for (let y = 0; y <= h; y += 8) g.lineTo(k * 128 + 40 * Math.sin(y / h * 5) + y * 0.5, y); for (let y = h; y >= 0; y -= 8) g.lineTo(k * 128 + 62 + 40 * Math.sin(y / h * 5) + y * 0.5, y); g.fill(); }
-    g.globalCompositeOperation = 'copy'; g.filter = 'blur(6px)'; g.drawImage(g.canvas, 0, 0);
-  }), look.show);
-  show.map.wrapS = THREE.RepeatWrapping; show.map.repeat.set(2, 1);
+  /* a brand from the atlas of signs in one colour: its light parts are the stencil. Kept, because the live boards draw them many times */
+  const cut = {}, stencil = (brand, ink) => cut[brand + ink] || (cut[brand + ink] = trim(brand, ink)), trim = (brand, ink) => { const atlas = sign.map.image, [x, y, w, h] = BRANDS[brand], full = atlas.width / 2048; return canvas(w, h, c => { c.drawImage(atlas, x * full, y * full, w * full, h * full, 0, 0, w, h); const d = c.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) d.data[i + 3] = Math.max(0, Math.min(255, (d.data[i] - 60) * 2)); c.putImageData(d, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = ink; c.fillRect(0, 0, w, h); }); };
+  const live = makeScreens({ TR, F1, look, aniso, logo: (g, brand, x, y, h, ink) => { const w = h * BRANDS[brand][2] / BRANDS[brand][3]; g.drawImage(stencil(brand, ink), x - w / 2, y - h / 2, w, h); return w; } }), screens = live.materials, show = live.show;
   const dressed = name => (material, own) => ({ M_Env_Screen: screens[name], M_Env_Lamp: M.lamp, M_Env_Show: show }[material] || own);
 
   /* ---- placing ---- */
@@ -83,7 +68,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
 
   pieces('fence_post', 480); pieces('barrier', 1000); pieces('tyre_stack', 1000); pieces('palm', 700);
   many('mast', circuit.masts.map(m => place(TR, edges, { s: m.i * TR.stepC, [m.side > 0 ? 'L' : 'R']: 2.6 })), small);
-  for (const name of ['stand_end', 'start_gantry', 'timing_tower', 'bridge', 'screen', 'tv_tower', 'marshal_post']) for (const p of spots(name)) single(name, p);
+  for (const name of ['stand_end', 'start_gantry', 'timing_tower', 'bridge', 'screen', 'tv_tower', 'marshal_post', 'vehicle']) { const at = spots(name); live.stand(name, at); for (const p of at) single(name, p); }
   /* one board per distance: same model, another picture */
   for (const n of [100, 200, 300]) { const map = T.boardT(n); map.flipY = false; screens.brake_board = onTop(new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.75, 0.75, 0.75) })); for (const s of SLOTS.brake_board) if (s.n === n) single('brake_board', place(TR, edges, s)); }
   small.add(joined(once));
@@ -142,13 +127,13 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
     }
     return { near: bake(near), away: bake(away), phones, count: near.length };
   }
-  const heads = [], v = new V3();
+  const heads = [], v = new V3(), folk = []; let seen = true;   /* folk: the people, who are not drawn in the view from high above */
   /* two of the variants per piece of a stand, other two in the next */
   function crowd(modules, variants, first, root) {
     const near = new THREE.Group(), away = new THREE.Group(); root.add(near, away); let count = 0;
     for (const turn of [0, 1]) {
       const own = variants[(first + turn) % variants.length], at = modules.filter((_, k) => k % 2 === turn); if (!at.length) continue;
-      many('fans', at, near, own.near); many('fans', at, away, own.away); count += own.count * at.length;
+      folk.push(many('fans', at, near, own.near).group, many('fans', at, away, own.away).group); count += own.count * at.length;
       for (const p of at) { const m = matrixOf(p); for (const h of own.phones) heads.push(...v.copy(h).applyMatrix4(m)); }
     }
     return { near, away, count };
@@ -170,12 +155,11 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
 
   /* ---- boards on the walls, 6 m per picture ---- */
   const boards = picture(canvas(4096, 64, (g, w, h) => {
-    const atlas = sign.map.image, all = [['#ff3a1c', 'heliova', '#fff'], ['#0b0d12', 'nimbryx', '#fff'], ['#eceef1', 'vectrail', '#0b1e46'], ['#2f6fff', 'torvane', '#fff']];
+    const all = [['#ff3a1c', 'heliova', '#fff'], ['#0b0d12', 'nimbryx', '#fff'], ['#eceef1', 'vectrail', '#0b1e46'], ['#2f6fff', 'torvane', '#fff']];
     all.forEach(([back, brand, ink], k) => {
-      const x0 = k * w / 4, [x, y, bw, bh] = BRANDS[brand], full = atlas.width / 2048, tall = h * 0.72, wide = Math.min(tall * bw / bh, w / 9);
+      const x0 = k * w / 4, [, , bw, bh] = BRANDS[brand], tall = h * 0.72, wide = Math.min(tall * bw / bh, w / 9);
       g.fillStyle = '#07080b'; g.fillRect(x0, 0, w / 4, h); g.fillStyle = back; g.fillRect(x0 + 8, 2, w / 4 - 16, h - 4);
-      /* the light parts of the sign as a stencil in one colour */
-      const ghost = canvas(bw, bh, c => { c.drawImage(atlas, x * full, y * full, bw * full, bh * full, 0, 0, bw, bh); const d = c.getImageData(0, 0, bw, bh); for (let i = 0; i < d.data.length; i += 4) d.data[i + 3] = Math.max(0, Math.min(255, (d.data[i] - 60) * 2)); c.putImageData(d, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = ink; c.fillRect(0, 0, bw, bh); });
+      const ghost = stencil(brand, ink);
       for (const f of [0.27, 0.73]) g.drawImage(ghost, x0 + w / 4 * f - wide / 2, (h - tall) / 2, wide, tall);
     });
   }), look.boards, true);
@@ -220,15 +204,18 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
   mirror.updateMatrixWorld(true);
   for (const g of [small, far]) { g.updateMatrixWorld(true); g.traverse(o => { if (o !== wheel) o.matrixAutoUpdate = false; }); }   /* nothing here moves but the wheel */
 
-  /* camera: where the picture is taken from; wEra: 0..1 in the overview of Eras */
-  function update(dt, camera, wEra) {
+  /* camera: where the picture is taken from; high: 0..1, far above the track, where the boards are thinner than a pixel */
+  function update(dt, camera, high) {
+    for (const m of [boards, facing]) m.color.setScalar(look.boards * (1 - 0.97 * high));
     const p = camera.position, warm = !F1.ready3d;   /* while loading everything is on, so that all shaders get built */
     for (const r of ranges) {
       const d = Math.max(0, p.distanceTo(r.mid) - r.half), near = warm || d < STAND.near * (r.on ? 1.08 : 1);
       if (near === r.on && !warm) continue;
       r.on = near; r.near.visible = near; r.away.visible = warm || !near;
     }
-    if (!F1.reduce) { if (wheel) wheel.rotation.z += dt * 0.03; show.map.offset.x = (show.map.offset.x + dt * 0.006) % 1; }
+    if (!F1.reduce) { if (wheel) wheel.rotation.z += dt * 0.03; }
+    live.update(dt, camera);
+    if (high < 1 !== seen) { seen = high < 1; for (const o of folk) o.visible = seen; }
   }
-  return { update, mirror, parts: { small, far, fence, ranges, boards, mesh, facade, palette }, people: count };
+  return { update, mirror, parts: { small, far, fence, ranges, boards, mesh, facade, palette, live }, people: count };
 }
