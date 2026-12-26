@@ -3,17 +3,17 @@
    reflections   screen-space reflections (SSR), one random ray per pixel, cleaned up over time and by a filter; the main
                  pass uses them in place of the reflection map wherever the reflected thing is on the screen
    main pass     the lit scene, then haze around the lamps
-   finish        temporal antialiasing, motion blur, bloom, tone mapping and grading */
+   finish        temporal antialiasing, motion blur, glare of the lens, tone mapping and grading */
 import * as THREE from 'three/webgpu';
 import { Fn, Loop, atan, builtinIndirectSpecularContext, dot, float, interleavedGradientNoise, max, metalness, mix, mrt, normalView, packNormalToOctahedral, pass, perspectiveDepthToViewZ,
   renderOutput, roughness, rtt, sample, screenCoordinate, screenUV, select, smoothstep, sqrt, uniform, uniformArray, unpackOctahedralToNormal, uv, vec2, vec3, vec4, velocity, velocityViewZ } from 'three/tsl';
-import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
 import { temporalReproject } from 'three/addons/tsl/display/TemporalReprojectNode.js';
 import { recurrentDenoise } from 'three/addons/tsl/display/RecurrentDenoiseNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { REAL, STAND_IN } from './stand-ins.js';
+import { glare } from './glare.js';
 
 const HAZE_N = 16, HAZE = 0.0001, SHUTTER = 1 / 125, TAPS = 16;
 
@@ -45,17 +45,24 @@ export function createOutput(renderer, scene, camera, night, reflections) {
   /* ---- haze: light scattered towards the camera along the view ray, summed exactly for each of the nearest lamps ---- */
   const view = { inv: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), near: uniform(0.1), far: uniform(1000) };
   const lamps = uniformArray(Array.from({ length: HAZE_N }, () => new THREE.Vector4()), 'vec4');
+  const aims = uniformArray(Array.from({ length: HAZE_N }, () => new THREE.Vector4()), 'vec4');
   const haze = Fn(() => {
     const ndc = vec2(uv().x, uv().y.oneMinus()).mul(2).sub(1), p = view.inv.mul(vec4(ndc, D.sample(uv()).r, 1)), local = p.xyz.div(p.w);
     const far = local.length().min(400).toVar(), dir = view.world.mul(vec4(local.normalize(), 0)).xyz.toVar(), sum = float(0).toVar();
     Loop(HAZE_N, ({ i }) => {
       const lamp = lamps.element(i), q = lamp.xyz.sub(view.eye), along = dot(q, dir), c = sqrt(max(dot(q, q).sub(along.mul(along)), 0.4));
-      sum.addAssign(lamp.w.mul(atan(far.sub(along).div(c)).add(atan(along.div(c)))).div(c));
+      /* a floodlight shines down on the track, so the air glows under it much more than above: seen where the ray passes closest */
+      const under = dir.mul(along.clamp(0, far)).sub(q), cone = mix(0.14, 1, smoothstep(-0.35, 0.9, under.dot(aims.element(i).xyz).div(under.length().max(0.01))));
+      sum.addAssign(lamp.w.mul(cone).mul(atan(far.sub(along).div(c)).add(atan(along.div(c)))).div(c));
     });
     return vec3(1, 0.93, 0.83).mul(sum);
   });
   const lit = main.getTextureNode('output');
   const smooth = traa(vec4(lit.rgb.add(haze()), 1), D, motion, camera);
+  /* The camera is shifted by a part of a pixel in every frame, and the frames together make smooth edges. High above the track walls and
+     kerbs are thinner than a pixel: they would be hit in one frame and missed in the next. Smaller shifts there: STEADY times */
+  const STEADY = 5, shift = smooth.setViewOffset; let steadier = 1;
+  smooth.setViewOffset = function (w, h) { shift.call(this, w * steadier, h * steadier); };
 
   /* ---- motion blur along each pixel's own path during the exposure. Only what lies at the same distance or moves the
           same way takes part, so the car and the background racing past it do not smear into each other ---- */
@@ -74,8 +81,8 @@ export function createOutput(renderer, scene, camera, night, reflections) {
   });
   const picture = rtt(blurred());
 
-  /* ---- bloom, tone mapping, grading and a little grain, which also hides steps in the dark sky ---- */
-  const glow = bloom(picture, 0.25, 0.65, 1.2);
+  /* ---- glare (glare.js), tone mapping, grading and a little grain, which also hides steps in the dark sky ---- */
+  const glow = glare(picture);
   const graded = Fn(() => {
     const c = renderOutput(vec4(picture.rgb.add(glow.rgb), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb.toVar();
     const light = dot(c, vec3(0.2126, 0.7152, 0.0722)).toVar();
@@ -91,7 +98,7 @@ export function createOutput(renderer, scene, camera, night, reflections) {
     near.length = 0;
     for (const l of night.lamps) if (l.power > 1000) near.push({ l, d: l.p.distanceTo(eye) });
     near.sort((a, b) => a.d - b.d);
-    for (let i = 0; i < HAZE_N; i++) { const { l, d } = near[i]; lamps.array[i].set(l.p.x, l.p.y, l.p.z, l.power * HAZE / (4 * Math.PI) * THREE.MathUtils.smoothstep(420 - d, 0, 160)); }
+    for (let i = 0; i < HAZE_N; i++) { const { l, d } = near[i]; lamps.array[i].set(l.p.x, l.p.y, l.p.z, l.power * HAZE / (4 * Math.PI) * THREE.MathUtils.smoothstep(420 - d, 0, 160)); aims.array[i].set(l.dir.x, l.dir.y, l.dir.z, 0); }
   }
 
   let level = 0;
@@ -102,6 +109,7 @@ export function createOutput(renderer, scene, camera, night, reflections) {
       view.inv.value.copy(camera.projectionMatrixInverse); view.world.value.copy(camera.matrixWorld); view.near.value = camera.near; view.far.value = camera.far;
       view.eye.value.copy(eye.setFromMatrixPosition(camera.matrixWorld));
       setHaze();
+      steadier = THREE.MathUtils.lerp(1, STEADY, THREE.MathUtils.smoothstep(eye.y, 300, 1200));
       uShutter.value = window.F1.reduce || dt <= 0 ? 0 : Math.min(1, SHUTTER / dt);
       pipeline.render();
     },

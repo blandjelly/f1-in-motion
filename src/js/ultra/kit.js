@@ -1,20 +1,37 @@
 /* ---------- the parts of the scene with shaders of their own, for the ultra mode (WebGPU, TSL) ----------
    The same interface and look as js/scene/kit.js, where it is described. */
 import * as THREE from 'three/webgpu';
-import { attribute, exp, float, fract, instancedBufferAttribute, max, mix, mod, normalView, positionLocal, positionViewDirection, smoothstep, uniform, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cameraWorldMatrix, exp, float, fog, fract, instancedBufferAttribute, max, mix, mod, normalView, positionLocal, positionView, positionViewDirection, select, smoothstep, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { AIR, SKY } from '../scene/sky.js';
 import { paint, surfaces } from './surfaces.js';
 
 const glowing = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+/* the colour of the sky in a direction (world axes, length 1), also that of the haze in front of it; see scene/sky.js. LEVEL: against the classic mode */
+const LEVEL = 0.45, heaven = d => { const h = d.y.max(0); return mix(mix(vec3(...SKY.low).mul(d.x.mul(-SKY.west).add(1)), vec3(...SKY.mid), smoothstep(-0.02, 0.13, h)), vec3(...SKY.top), smoothstep(0.12, 0.65, h)).mul(LEVEL); };
 
 export const kit = {
   speedLines: 0,   /* motion blur does this job */
   surfaces,
   paint,
-  sky() {
-    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }), h = positionLocal.normalize().y;
-    const low = mix(vec3(0.20, 0.12, 0.10), vec3(0.035, 0.05, 0.11), smoothstep(-0.02, 0.12, h));
-    m.colorNode = mix(low, vec3(0.006, 0.01, 0.028), smoothstep(0.12, 0.65, h)).mul(0.45);
+  sky(clouds) {
+    const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }), d = positionLocal.normalize();
+    let c = heaven(d);
+    if (clouds) { const at = d.xz.div(d.y.max(0).add(0.12)); c = c.add(vec3(...SKY.cloud).mul(texture(clouds, at.mul(0.16)).r).mul(texture(clouds, at.yx.mul(0.043)).r).mul(smoothstep(0.02, 0.2, d.y)).mul(smoothstep(0.25, 1, d.y).oneMinus()).mul(LEVEL)); }
+    m.colorNode = c;
     return m;
+  },
+  air(scene) {
+    const way = cameraWorldMatrix.mul(vec4(positionView, 0)).xyz, long = way.length(), up = way.y.div(AIR.layer), safe = select(up.abs().lessThan(0.001), 0.001, up), density = uniform(0).onRenderUpdate(() => scene.fog.density);
+    const thick = density.mul(long.sub(AIR.from).max(0)).mul(cameraPosition.y.max(0).div(-AIR.layer).exp()).mul(safe.negate().exp().oneMinus().div(safe));
+    scene.fogNode = fog(heaven(way.div(long)), thick.negate().exp().oneMinus());
+  },
+  glows(points) {
+    const uA = uniform(0), material = new THREE.PointsNodeMaterial({ size: 11, sizeAttenuation: false, fog: false, ...glowing }), n = points.length;
+    material.positionNode = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(points.flatMap(p => p.toArray())), 3));
+    const r = uv().sub(0.5).length().mul(2).min(1), edge = r.mul(r).oneMinus(), wide = r.oneMinus();
+    material.colorNode = vec3(2.6, 2.35, 1.9); material.opacityNode = edge.pow(5).mul(0.75).add(wide.mul(wide).mul(0.25)).mul(uA);
+    const object = new THREE.Sprite(material); object.count = n; object.frustumCulled = false;
+    return { object, set(a) { uA.value = a; object.visible = a > 0.01 || !window.F1.ready3d; } };
   },
   flow() {
     const uT = uniform(0), uA = uniform(0), u = attribute('u', 'float'), d = fract(u.mul(5).sub(uT)), tail = d.oneMinus();
@@ -50,7 +67,7 @@ export const kit = {
       if (colors) for (let i = 0; i < n; i++) { c.setRGB(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]); object.setColorAt(i, c.lerp(grey.setScalar(c.g), 0.35).multiplyScalar(0.7)); }   /* the colours are made for unlit points */
       return { object, material, touch };
     }
-    const material = new THREE.PointsNodeMaterial({ size, color, opacity, ...glowing });
+    const material = new THREE.PointsNodeMaterial({ size, color, opacity, fog: false, ...glowing });
     const at = [positions, colors].filter(Boolean).map(a => new THREE.InstancedBufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage));
     material.positionNode = instancedBufferAttribute(at[0]);
     if (colors) material.colorNode = instancedBufferAttribute(at[1]);

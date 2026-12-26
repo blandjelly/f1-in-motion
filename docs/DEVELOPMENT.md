@@ -64,9 +64,8 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 
 ## Surroundings under construction
 
-The main stand, crowd, city, fences, masts, barriers and braking boards from Blender are finished and show to everyone. `?env=mockup` in the
-address adds the models that are still grey boxes: start gantry, timing tower, bridges, screens, scaffold stands, marshal posts, TV towers,
-palms and landmarks; it goes together with `gfx=ultra`. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#surroundings).
+All models of the surroundings are finished and show to everyone. `?env=mockup` in the address adds those left out of `READY` in
+`env-layout.js`, for the next model that starts as a grey box; it goes together with `gfx=ultra`. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#surroundings).
 
 ## Repository layout
 
@@ -125,6 +124,8 @@ palms and landmarks; it goes together with `gfx=ultra`. How it works: [ARCHITECT
 | change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |
 | change the car's sound | voices and levels at the top of `src/js/audio/f1-audio.js`; the synthesis in `src/js/audio/engine.worklet.js` |
 | move something in the pit lane | `src/js/scene/pit-layout.js` |
+| change what the screens around the track show | `src/js/scene/screens.js` |
+| change the glow of lamps, the rays, the haze, the sky | `LOOK` in `src/js/scene/post.js` and `src/js/ultra/glare.js`; `AIR` and `SKY` in `src/js/scene/sky.js` |
 | move something around the track, release a finished model (`READY`) | `src/js/scene/env-layout.js` |
 | change the pit stop: speed, how long it takes | `LANE` in `src/js/sim/physics.js`; the way the car takes in `src/js/sim/pit-lane.js`; the camera in `pitShot()` in `src/js/scene/camera.js` |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |

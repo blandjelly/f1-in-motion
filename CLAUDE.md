@@ -42,8 +42,11 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - The pit lane comes from models (`scene/pit-lane.js`, `crew.js`, `hoses.js`); when a file fails, `pit.js` and `trackside.js` build a simpler one in code. Keep both working. Every model has a full and a light version with the same nodes, places and clips: change them together. Positions live only in `scene/pit-layout.js`, which Blender reads too: plain data, no imports.
 - The crew's clips fit the times in `scene/pit.js` and the places in `CREW` exactly: change them only together with `../track model/lib/crew.py`.
 - Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`. Skinned meshes are fine; they stay on layer 0.
-- Surroundings from Blender (`scene/environment.js`, models `environment.glb`): the finished ones, listed in `READY` in `scene/env-layout.js`, show to everyone, the grey boxes only with `?env=mockup`; the ones built in code in `circuit.js` and `trackside.js` stay as the fallback. Positions live only in `scene/env-layout.js`, the chapters' cameras in `scene/shots.js`, both read by Blender: plain data, no imports. After changing them run `python "../track model/lib/pit.py" layout --check`.
+- Surroundings from Blender (`scene/environment.js`, models `environment.glb`): all finished; a new grey box stays out of `READY` in `scene/env-layout.js` and shows only with `?env=mockup`; the ones built in code in `circuit.js` and `trackside.js` stay as the fallback. Positions live only in `scene/env-layout.js`, the chapters' cameras in `scene/shots.js`, both read by Blender: plain data, no imports. After changing them run `python "../track model/lib/pit.py" layout --check`.
 - A sign, screen or decal on a board flickers from far away unless its material goes through `onTop()` (`scene/util.js`). Layers inside one material cannot use it: they need a real gap or no layer at all. Check with `npm run test:depth -- src env=mockup`.
+- Live screens (`scene/screens.js`) show the page's own car: draw a canvas only when it can be read, and never read pixels back while the page runs.
+- The glare is our own in both modes (numbers in `scene/glare.js`): its alpha channel is the brightness of white lamps only, do not use it for anything else. The haze has the colour of the sky (`scene/sky.js`).
+- In a TSL `Node` class never name a field `w`, `h`, `x`, `r`…: those are setters of the shader language.
 - The ground is one shader in both kits. Tyre marks go into the picture of `scene/wear.js`, paint into the one mesh of `scene/markings.js`: no separate bands on the road, they flicker and cost draw calls. Detail that is not drawn out along the track must fade with `T.pace` (camera speed), or it flickers at speed.
 - The start lights begin with the first scroll or the autopilot, never by themselves and never before the page is loaded (`ui/start-lights.js`).
 - Draw calls are the limit in both modes, not triangles: merge by material, bake the crowd, leave no empty groups behind.
@@ -70,5 +73,5 @@ The commit author is set locally to the GitHub noreply address.
 2. Done: the ultra graphics mode on WebGPU with the full car model.
 3. Done: night lighting and post-processing for ultra (floodlights as real lights, reflections, temporal antialiasing, motion blur).
 4. Done: the pit lane from Blender models with an animated crew, and light versions of all of it for classic.
-5. In progress: grandstands, trackside and city (`../surroundings-plan.md`). Wave 1 is done: main stand, crowd, city, trackside kit, asphalt and markings. Wave 2, the landmarks and the rest, is still grey boxes behind `?env=mockup`.
+5. In progress: grandstands, trackside and city (`../surroundings-plan.md`). All models are done, with live screens, glare and haze. Still to do: fireworks, together with a new ending sequence.
 6. Later: publishing.
