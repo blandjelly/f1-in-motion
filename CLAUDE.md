@@ -18,7 +18,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - `npm test`: build + `layout`, `interactions`, `model`, `pit` tests, run in parallel (~1 min)
 - `npm run test:gpu`: screenshots and fps of every chapter on the real graphics card (~30 s), from `dist/` or, with `-- src`, from `src/`
 - `npm run test:gpu -- ultra`: the same in the ultra graphics mode; `npm run test:graphics`: the mode switch and its fallbacks
-- `npm run test:motion -- <chapter> [ultra] [env=mockup]`: consecutive frames of a chapter, finds flicker
+- `npm run test:motion -- <chapter id> [ultra] [env=mockup]`: consecutive frames of a chapter, finds flicker
 - `npm run test:depth -- src env=mockup`: finds surfaces that lie too close together and flicker from far away
 - `npm run test:start`: the car waits on the grid until the visitor scrolls or starts the autopilot
 - `npm run test:sound`: the car sound (`-- 3d`, `-- ultra`, `-- file` for the other ways to run the page)
@@ -52,7 +52,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - The start lights begin with the first scroll or the autopilot, never by themselves and never before the page is loaded (`ui/start-lights.js`).
 - Draw calls are the limit in both modes, not triangles: merge by material, bake the crowd, leave no empty groups behind.
 - The build order in `scene/world.js` fixes the seeded `rnd()` sequence: add new random elements at the end.
-- The chapter number (order of `<section>` in `<main>`) ties together `pose()` and the blends in `scene/camera.js`, the `w(k)` weights in `scene/world.js`, `RIDE` in `ui/sound.js`, `ui/hud.js` and `tests/depth.cjs`.
+- Ask for a chapter by its `id` (`F1.view.ids`, `chapter(id)` in `ui/scroll.js`), never by its number: the order is decided in `index.html` alone. What belongs to single chapters is listed in docs/ARCHITECTURE.md.
 - CSS dimensions always as `calc(Npx*var(--s))`.
 - Changing `PH` in `sim/physics.js` → `npm run test:model` and fix the numbers in the chapter texts.
 - Changing the page content → update `<meta name="claude:search">` in `src/index.html`.

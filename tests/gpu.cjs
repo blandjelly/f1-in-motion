@@ -4,7 +4,7 @@
 //   src      test src/ instead of dist/ (no build needed)
 //   ultra    the ultra graphics mode instead of the classic one
 //   name     prefix of the pictures, to keep a "before" next to an "after"
-//   only     chapter numbers, from 0
+//   only     chapters by their id, e.g. only=straight,pit
 //   env      ?env= in the address: "mockup" for the surroundings under construction
 //   at       keep the car at this place of the lap (metres), so that two versions are measured on the same picture; a list like `only`
 //   cpu      a processor this many times slower, closer to a laptop's
@@ -35,7 +35,7 @@ function countDraws() {
   const ids = await p.evaluate(() => [...document.querySelectorAll('main .ch')].map(s => s.id));
   if (arg('cpu')) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +arg('cpu') });
   if (arg('do')) await p.evaluate(arg('do'));
-  const only = arg('only') ? arg('only').split(',').map(Number) : ids.map((_, i) => i);
+  const only = arg('only') ? arg('only').split(',').map(id => { if (!ids.includes(id)) throw new Error(`no chapter ${id}: ${ids.join(', ')}`); return ids.indexOf(id); }) : ids.map((_, i) => i);
   for (const i of only) {
     await p.evaluate(i => { const s = document.querySelectorAll('main .ch'); s[i].scrollIntoView({ block: i === s.length - 1 ? 'start' : 'center' }); F1.view.ps = i; }, i);
     if (i) await p.evaluate(() => { F1.car.mode = 'race'; });   // do not wait for the start lights

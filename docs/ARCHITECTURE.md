@@ -47,7 +47,7 @@ index.html
 | `F1.track` | `sim/track.js` | scene (circuit geometry), tests |
 | `F1.phys` | `sim/physics.js` | console |
 | `F1.car` | `sim/physics.js` | scene (position, pitch/roll, brake disc temperatures, ERS), tests |
-| `F1.view` (`p`, `ps`, `n`, `sides`) | `ui/scroll.js` | scene (camera, effect weights) |
+| `F1.view` (`p`, `ps`, `n`, `ids`, `sides`) | `ui/scroll.js` | scene (camera, effect weights) |
 | `F1.lights`, `F1.lightsOut` | `ui/start-lights.js` | scene (start gantry), autopilot |
 | `F1.uiS` | `ui/scroll.js` (`uiScale()`) | launch chart, scene (`fitEras()`) |
 | `F1.reduce` | `core.js` | scene (no camera shake), ultra (no motion blur) |
@@ -102,17 +102,22 @@ Each chapter is a `<section class="ch" …>` inside `<main>` in `src/index.html`
 | `data-event="straight"` / `"brake"` / `"corner"` | a broadcast-style cut: on entering the chapter the simulation fast-forwards to that moment of the lap |
 | `class="ch wide"` | wide panel (Eras); the HUD is hidden |
 
-The chapter number (its order in `<main>`, from 0) is used in several places:
+The order of the chapters is the order of the sections in `index.html` and nothing else: the code asks for a chapter by its `id`
+(`F1.view.ids` holds them in order, `chapter(id)` in `ui/scroll.js` gives the place). What belongs to single chapters:
 
-- `scene/camera.js`, `pose(k, …)`: `case 0` … `case 8`, with the default orbiting camera for Finish;
-- `scene/world.js`, effect weights: `w(1)` Launch (streaks), `w(2)` Straight (streaks, sparks, shake), `w(4)` Corners
-  (airflow), `w(5)` Power (x-ray), `w(7)` Eras (racing-line trail, overhead view), `w(8)` Reflexes (cockpit
-  camera); the lights and reflections follow the car and widen to the whole box around the pit stop;
-- `ui/scroll.js` finds Pit stop by its `id`; `ui/sound.js` and `scene/camera.js` (blends 5 → 6 and 6 → 7) use its number;
-- `ui/hud.js`: the "Next braking zone / corner" predictions only run in chapters 2–4;
-- `tests/depth.cjs`: which chapters follow the car, Pit stop, and the steps between chapters.
+- `scene/camera.js`, `pose(id, …)`: one `case` per chapter, with the orbiting camera of Finish as the default; the crane shot leads into
+  Eras from whatever comes before it, and the chapter before Pit stop does not get the picture back while the car is in the pit lane;
+- `scene/world.js`, effect weights: `w('launch')` (streaks), `w('straight')` (streaks, sparks, shake), `w('corners')` (airflow),
+  `w('power')` (x-ray), `w('eras')` (racing-line trail, overhead view), `w('reflex')` (cockpit camera); the lights and reflections follow
+  the car and widen to the whole box around the pit stop;
+- `ui/scroll.js`: Pit stop, and the chapters after Launch, which do not wait for the start lights; `ui/autopilot.js` and
+  `ui/start-lights.js`: Launch after the start;
+- `ui/sound.js`: `RIDE`, for a camera that does not travel with the car; `ui/hud.js`: `PREDICTS`, the chapters with the
+  "Next braking zone / corner" lines;
+- `tests/depth.cjs`: which chapters follow the car, and Pit stop.
 
-**When adding or reordering a chapter, update these numbers too.**
+The chapters next to each other still matter for the picture: the camera moves in a straight line from one shot to the next, so check the
+new pairs after reordering (`npm run test:depth` looks at the steps between them).
 
 ## Page logic (`src/js`)
 
@@ -241,7 +246,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
 | `crew.js` | the crew with skeletons: one mechanic cloned 16 times, three clips per role (waiting, the stop by the clock of `F1.pit`, afterwards), and the helmets, wheel guns and wheels that follow the bones |
 | `hoses.js` | the air hoses from the gantry to the wheel guns, a curve that follows the hands |
-| `camera.js` | `pose(k)` – the shot for chapter `k`; smooth blends between chapters, a crane shot from Pit stop to Eras; `pitShot()` follows the car through the pit stop; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel. `camera.near` is as far out as the car and the ground allow, because it decides how fine the depth is far away |
+| `camera.js` | `pose(id)` – the shot for a chapter; smooth blends between chapters, a crane shot from Pit stop to Eras; `pitShot()` follows the car through the pit stop; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel. `camera.near` is as far out as the car and the ground allow, because it decides how fine the depth is far away |
 | `glare.js` | the numbers of the glare, shared with `ultra/glare.js`. See [Glare and haze](#glare-and-haze) |
 | `post.js` | classic post-processing: 4x multisampling and the glare |
 | `index.js` | entry point of the classic mode, loads the light models of the car and the pit lane |
@@ -315,7 +320,7 @@ Asphalt, run-off, kerbs, pit lane and paint are one shader with different settin
 **At speed** the ground must lose detail or it flickers. A camera at 83 m/s moves 1.4 m in a frame, so a stain is somewhere else every time, and
 tyre marks that cross the road at an angle swap places with their neighbours. `T.pace` (0..1, set in `world.js` from the speed of the camera)
 fades out everything that is not drawn out along the track and replaces the marks with a copy smeared about 4 m along the lap (`T.smear`).
-What a new layer of the ground does at speed: check with `npm run test:motion -- 4 ultra s=1040 v=75`.
+What a new layer of the ground does at speed: check with `npm run test:motion -- corners ultra s=1040 v=75`.
 
 The grain is "Asphalt032" from [ambientCG](https://ambientcg.com/view?id=Asphalt032), CC0. Without the files the ground is plain.
 
@@ -396,5 +401,5 @@ The output is not minified, so the built page stays readable. A new CSS file onl
 - Import cycle in `ui/`: top level of a module uses only `core`, `state`, `sim/` (see above).
 - The 3D scene imports nothing from the page logic – it only reads `window.F1`. That keeps the page working without 3D.
 - Add new scene elements that use `rnd()` at the end of the build order.
-- When changing chapter numbers or order, update every place listed under [Chapters](#chapters).
+- When adding or renaming a chapter, go through the places listed under [Chapters](#chapters); a new order needs only `index.html`.
 - When changing the model in `sim/physics.js`, run `npm run test:model` and fix the numbers in the chapter texts.

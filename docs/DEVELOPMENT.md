@@ -44,7 +44,7 @@ browsers offer WebGPU only there. `index.html` also opens with a double click, b
 | `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
 | `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
 | `npm run pit:pack` | puts the pit lane models and those of the surroundings on the page (see [Pit lane models](#pit-lane-models)); `-- --env` only the surroundings |
-| `npm run test:motion -- 2 ultra` | looks for flicker in a chapter, frame by frame (~15 s) |
+| `npm run test:motion -- straight ultra` | looks for flicker in a chapter, frame by frame (~15 s) |
 | `npm run test:depth -- src env=mockup` | finds signs and boards that lie too close together and flicker from far away (~20 s) |
 
 An internet connection is needed: Three.js (0.170 for classic, 0.188 for ultra) loads from `cdn.jsdelivr.net` (through the
@@ -132,8 +132,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |
 | add a chapter | a new `<section>` in `src/index.html` + a `case` in `pose()` (+ `data-event` if needed) |
 
-When adding or reordering a chapter, mind the order: chapter `k` in `<main>` has camera `case k` in `pose()`, and the
-3D effects in `scene/world.js` are tied to chapter numbers (`w(1)`, `w(2)`…). Details in
+To reorder the chapters, move the `<section>`s: the code knows them by `id`, not by number. What is tied to single chapters is listed in
 [ARCHITECTURE.md](ARCHITECTURE.md#chapters).
 
 **When adding a new dimension in CSS, write it as `calc(Npx*var(--s))`**, or it will not scale on large monitors

@@ -37,7 +37,7 @@ map.innerHTML = [0, 1, 2].map(k => `<path id="ms${k}" d="${secPath(k)}" fill="no
   `<line x1="${mx(R[0][0])}" y1="${(+my(R[0][1]) - 6).toFixed(1)}" x2="${mx(R[0][0])}" y2="${(+my(R[0][1]) + 6).toFixed(1)}" stroke="#f3f1ec" stroke-width="2"/><circle id="mCar" r="5" fill="#ff2d1f" stroke="#fff" stroke-width="1.5"/>`;
 const mCar = $('#mCar'), mSecs = [0, 1, 2].map(k => $('#ms' + k));
 const LV = { bnext: $('#lvBnext'), cnext: $('#lvCnext'), ms: $('#lvMs'), kmh: $('#lvKmh'), aero: $('#lvAero'), bv: $('#lvBv'), bt: $('#lvBt'), bg: $('#lvBg'), lat: $('#lvLat'), peak: $('#lvPeak'), df: $('#lvDf'), soc: $('#lvSoc'), kw: $('#lvKw'), ersC: $('#lvErs'), light: $('#lvLight'), socBar: $('#lvSocBar'), pitT: $('#lvPitT'), tyre: $('#lvTyre'), pitV: $('#lvPitV') };
-const phaseEls = $$('#phases span');
+const phaseEls = $$('#phases span'), PREDICTS = ['straight', 'braking', 'corners'];   /* chapters during which the next braking zone and corner are worked out */
 let hudT = 0, predT = 0, shownBrake = null;
 const cssW = (el, x) => el.style.setProperty('--w', (clamp(x, 0, 1) * 100).toFixed(1) + '%');
 function hud(now) {
@@ -94,7 +94,7 @@ function hud(now) {
     LV.pitV.textContent = Math.round(pit.v * 3.6);
     phaseEls.forEach((el, k) => el.classList.toggle('on', pit.phase === k));
   }
-  if (now - predT > 300 && activeCh >= 2 && activeCh <= 4) {
+  if (now - predT > 300 && PREDICTS.includes(secs[activeCh]?.id)) {
     predT = now;
     if (car.mode !== 'race') { LV.bnext.textContent = LV.cnext.textContent = 'Waiting for the start.'; }
     else {

@@ -21,7 +21,7 @@ $env:F1_PAGE = "http://localhost:8080/"; node tests/interactions.cjs
 ## 3D on the real graphics card
 
 ```powershell
-npm run test:gpu -- 2560x1440 name=after only=2,6
+npm run test:gpu -- 2560x1440 name=after only=straight,pit
 ```
 
 `gpu.cjs` runs Chromium on the computer's graphics card without vsync, saves a picture of every chapter as
@@ -32,7 +32,7 @@ e.g. `"do=F1.stage.env.parts.live.update = () => {}"` for the live screens. Next
 one frame, all passes together. Any console error, or a car model that did not load, is listed on the last line.
 
 ```powershell
-npm run test:motion -- 2 ultra env=mockup s=1700 v=85 crop=0,300,1920,260
+npm run test:motion -- straight ultra env=mockup s=1700 v=85 crop=0,300,1920,260
 ```
 
 `motion.cjs` stops the page's clock and steps it at 60 frames per second, so it sees what a fast screen would show. It saves consecutive frames

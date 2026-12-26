@@ -119,8 +119,8 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     gantryLamps.forEach((col, c) => col.forEach(m => { m.material = F1.lights > c ? lampOn : lampOff; }));
 
     /* chapter weights: 1 while the chapter is on screen, fading to 0 between chapters */
-    const n = view.n, ps = clamp(view.ps, 0, n - 1), w = k => clamp(1 - Math.abs(ps - k) * 1.4, 0, 1);
-    const wLaunch = w(1), wStr = w(2), wCor = w(4), wPow = w(5), wEra = w(7), wOnb = w(8);
+    const n = view.n, ps = clamp(view.ps, 0, n - 1), w = id => { const k = view.ids.indexOf(id); return k < 0 ? 0 : clamp(1 - Math.abs(ps - k) * 1.4, 0, 1); };
+    const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex');
     fx.update(dt, t, car, { wLaunch, wStr, wCor, wEra, wOnb }, Fw);
     if (mainCar.setXray) mainCar.setXray(warmX ?? (F1.pit.on ? 0 : wPow), dt, car.ers);
     scene.fog.density = AIR.density * lerp(1, 0.22, wEra);
@@ -131,7 +131,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     /* camera */
     carRoot.updateMatrixWorld();
     const shake = F1.reduce ? 0 : (wStr * 0.7 + wOnb * 0.6 + wLaunch * 0.2) * (car.v / 90) ** 2;
-    rig.update(ps, n, view.sides, t, shake);
+    rig.update(ps, view, t, shake);
     /* the lights serve the car; around the pit stop they widen to the whole box (inPit: 0..1). index is the centre-line point next to it */
     const inPit = F1.pit.on ? sstep(-34, -12, F1.pit.d) * (1 - sstep(8, 26, F1.pit.d)) : 0;
     /* how fast the camera travels, in m/s; a cut from one place to another is not a journey */

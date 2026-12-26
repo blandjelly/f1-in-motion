@@ -8,9 +8,12 @@ import { rxActive, rxAbort } from './reaction-game.js';
 /* ---------- scroll → chapter position ---------- */
 const secs = $$('main .ch');
 const rail = $('#rail');
-rail.innerHTML = secs.map((s, i) => `<button type="button" data-i="${i}">${s.dataset.name}</button>`).join('');
+rail.innerHTML = secs.map((s, i) => `<button type="button" data-i="${i}" data-ch="${s.id}">${s.dataset.name}</button>`).join('');
 const railBtns = $$('#rail button');
-const view = F1.view = { p: 0, ps: 0, n: secs.length, sides: secs.map(s => (s.dataset.side === 'l' ? -1 : s.dataset.side === 'r' ? 1 : 0)) };
+/* p, ps: the chapter's place in the page, from 0, as it scrolls and smoothed; ids: the chapters in their order. Everything that belongs to one
+   chapter asks for it by its id, so the order can change in index.html alone */
+const view = F1.view = { p: 0, ps: 0, n: secs.length, ids: secs.map(s => s.id), sides: secs.map(s => (s.dataset.side === 'l' ? -1 : s.dataset.side === 'r' ? 1 : 0)) };
+const chapter = id => view.ids.indexOf(id);
 let centers = [], anchors = [], maxScroll = 0;
 function measure() {
   maxScroll = Math.max(0, document.documentElement.scrollHeight - innerHeight);
@@ -35,9 +38,9 @@ function scrollP() {
 }
 /* The pit stop happens once per visit: about halfway into the chapter, from either side, the picture cuts to the car coming down
    the pit lane. Going back to Power before it is over cuts to the track again. A glide that only passes by starts nothing. */
-const PIT = secs.findIndex(s => s.id === 'pit');
+const PIT = chapter('pit');
 let pitArmed = true;
-const LAUNCH = secs.findIndex(s => s.id === 'launch');
+const LAUNCH = chapter('launch');
 function pitChapter() {
   const away = view.ps - PIT, passing = AP.mode === 'glide' && Math.abs(AP.to - anchors[PIT]) > 8;
   if (Math.abs(away) > 0.8) pitArmed = true;
@@ -64,4 +67,4 @@ function updateView(dt, now) {
 /* chapter rail: jump to a chapter (autopilot keeps running from there if it was on) */
 railBtns.forEach(b => b.addEventListener('click', () => { const was = AP.on; measure(); const i = +b.dataset.i; if (was) { AP.mode = 'idle'; glideTo(anchors[i], () => dwellAt(i)); } else glideTo(anchors[i], null); }));
 
-export { secs, railBtns, view, anchors, measure, activeCh, updateView };
+export { secs, railBtns, view, chapter, anchors, measure, activeCh, updateView };

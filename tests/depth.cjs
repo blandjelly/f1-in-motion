@@ -65,20 +65,21 @@ async function setup() {
 (async () => {
   const every = +arg('every', 60), min = +arg('min', 6), b = await launchGpu(), env = arg('env', '');
   /* parts of the lap at the same time, each in its own page */
-  const views = [0, 1, 2, 3, 8, 9].flatMap(c => Array.from({ length: Math.ceil(3840 / every) }, (_, k) => [c, k * every])), jobs = [views.filter((_, i) => i % 3 === 0), views.filter((_, i) => i % 3 === 1), views.filter((_, i) => i % 3 === 2), 'pit', 'between', 'phone'], all = new Map(), bad = [], cut = [];
+  const views = ['start', 'launch', 'straight', 'braking', 'reflex', 'finish'].flatMap(c => Array.from({ length: Math.ceil(3840 / every) }, (_, k) => [c, k * every])), jobs = [views.filter((_, i) => i % 3 === 0), views.filter((_, i) => i % 3 === 1), views.filter((_, i) => i % 3 === 2), 'pit', 'between', 'phone'], all = new Map(), bad = [], cut = [];
   const note = (where, found) => { for (const [k, [n, at]] of Object.entries(found)) { const o = all.get(k) || { views: 0, most: 0 }; o.views++; if (n > o.most) { o.most = n; o.where = `${where}: ${at}`; } all.set(k, o); } };
   const look = async (p, where) => { const [n, near, at] = await p.evaluate(() => __cut()); if (n) cut.push([n, `${where}, near ${near.toFixed(2)} m, camera ${at}`]); };
   await Promise.all(jobs.map(async job => {
     const { page: p, errors } = await open(b, { ...(job === 'phone' ? { width: 390, height: 844 } : { width: 1920, height: 1080 }), folder: process.argv.includes('src') ? 'src' : 'dist', query: env && '?env=' + env, init: clock });
     await p.addStyleTag({ content: 'html{scroll-behavior:auto!important}' }); await p.evaluate(setup);
-    const go = c => p.evaluate(c => { document.querySelectorAll('main .ch')[c].scrollIntoView({ block: 'center' }); F1.view.ps = c; F1.car.mode = 'race'; }, c);
-    if (job === 'pit') { await go(6); await p.waitForTimeout(100); for (let t = 0; t < 14; t += 0.4) { note(`Pit stop, ${t.toFixed(1)} s`, await p.evaluate(min => { for (let i = 0; i < 24; i++) __step(1000 / 60); return __compare(min); }, min)); await look(p, `Pit stop, ${t.toFixed(1)} s`); } } else if (job === 'between' || job === 'phone') {
+    const go = c => p.evaluate(c => { document.getElementById(c).scrollIntoView({ block: 'center' }); F1.view.ps = F1.view.ids.indexOf(c); F1.car.mode = 'race'; }, c);
+    if (job === 'pit') { await go('pit'); await p.waitForTimeout(100); for (let t = 0; t < 14; t += 0.4) { note(`Pit stop, ${t.toFixed(1)} s`, await p.evaluate(min => { for (let i = 0; i < 24; i++) __step(1000 / 60); return __compare(min); }, min)); await look(p, `Pit stop, ${t.toFixed(1)} s`); } } else if (job === 'between' || job === 'phone') {
       await p.evaluate(() => __step(16)); await look(p, `${job}: the grid`);
-      for (let ps = 0; ps <= 9; ps += 0.25) for (const s of [300, 1900, 3300]) { await p.evaluate(([ps, s]) => { F1.car.mode = 'race'; F1.car.t = 10; F1.car.s = s; F1.view.ps = ps; for (let i = 0; i < 3; i++) { F1.view.ps = ps; __step(16); } }, [ps, s]); await look(p, `${job}: ${ps}, s ${s}`); }
-      if (job === 'phone') { await go(6); await p.waitForTimeout(100); for (let t = 0; t < 14; t += 0.8) { await p.evaluate(() => { for (let i = 0; i < 48; i++) __step(1000 / 60); }); await look(p, `phone: Pit stop, ${t.toFixed(1)} s`); } }
+      const last = await p.evaluate(() => F1.view.n - 1);
+      for (let ps = 0; ps <= last; ps += 0.25) for (const s of [300, 1900, 3300]) { await p.evaluate(([ps, s]) => { F1.car.mode = 'race'; F1.car.t = 10; F1.car.s = s; F1.view.ps = ps; for (let i = 0; i < 3; i++) { F1.view.ps = ps; __step(16); } }, [ps, s]); await look(p, `${job}: ${ps}, s ${s}`); }
+      if (job === 'phone') { await go('pit'); await p.waitForTimeout(100); for (let t = 0; t < 14; t += 0.8) { await p.evaluate(() => { for (let i = 0; i < 48; i++) __step(1000 / 60); }); await look(p, `phone: Pit stop, ${t.toFixed(1)} s`); } }
     } else {
-      let chapter = -1;
-      for (const [c, s] of job) { if (c !== chapter) { await go(chapter = c); await p.waitForTimeout(60); } note(`chapter ${c}, s ${s}`, await p.evaluate(([s, min]) => { F1.car.s = s; F1.car.v = 60; F1.car.t = 10; __step(16); __step(16); return __compare(min); }, [s, min])); await look(p, `chapter ${c}, s ${s}`); }
+      let chapter = '';
+      for (const [c, s] of job) { if (c !== chapter) { await go(chapter = c); await p.waitForTimeout(60); } note(`${c}, s ${s}`, await p.evaluate(([s, min]) => { F1.car.s = s; F1.car.v = 60; F1.car.t = 10; __step(16); __step(16); return __compare(min); }, [s, min])); await look(p, `${c}, s ${s}`); }
     }
     bad.push(...errors);
   }));
