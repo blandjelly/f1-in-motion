@@ -213,14 +213,14 @@ several modules write on an object, such as `ui` in `state.js`.
 | Module | Contents |
 |---|---|
 | `util.js` | `V3`, `clamp`, `lerp`, `sstep`, `W3(x, y, h)` (circuit coordinates → Three.js world), `makeRnd(seed)`, `bbox`, `onTop(material)` for signs that lie on a board |
-| `kit.js` | the shaders: sky, airflow, light trail, x-ray outline, points. The comment at its top describes the interface shared with `ultra/kit.js` |
+| `kit.js` | the shaders: sky, haze, airflow, light cones, glows of the masts, light trail, x-ray outline, points. The comment at its top describes the interface shared with `ultra/kit.js` |
 | `stage.js` | classic renderer and environment lighting; shared: scene with fog, camera, `targetPR()` – a budget of ~5 million pixels for the 3D buffer |
 | `textures.js` | textures drawn on `<canvas>` (concrete wall, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). Image files are only those inside the models and the two of the ground (`wear.js`) |
 | `materials.js` | shared materials `M` for the circuit and its surroundings; those of the ground come from the kits' `surfaces()` |
 | `wear.js` | what the cars leave on the asphalt: one picture of the whole lap with rubber, dust, patches and the edge line, drawn from the racing line and the speeds of the model, and the rubber once more, smeared for a fast camera. `wearAt()` gives a place in it. Also loads the pictures of grain and grime |
 | `markings.js` | what is painted on the ground: the grid, start line and chequered band, the circuit's name, run-off areas, corner numbers, pit exit, Straight Mode line. One mesh, one draw |
 | `ground.js` | the streets and dark blocks between the track and the skyline; one mesh |
-| `sky.js` | sky (shader), ground |
+| `sky.js` | the colours of the sky (`SKY`), the picture of its clouds, how thick the haze is (`AIR`), ground |
 | `lights.js` | the classic lights: hemisphere, key light with shadows, fill |
 | `merge.js` | joins still meshes with the same material into one, which saves draw calls |
 | `ribbons.js` | `strip()` – ribbons swept along the centre line, each point with its place in the picture of `wear.js`; `add()` adds a mesh to the scene |
@@ -228,6 +228,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `circuit.js` | asphalt, run-off, kerbs, barriers with LED boards, floodlight masts, start gantry, braking boards. Returns where the masts and walls stand |
 | `trackside.js` | camera flashes, and the grandstand, crowd, pit lane, garages and distant city that show when the models do not load |
 | `environment.js` | the surroundings from Blender models instead of the masts, boards, stand and city of the two modules above, which stay when the file does not load. See [Surroundings](#surroundings) |
+| `screens.js` | the live pictures on the screens around the track. See [Surroundings](#surroundings) |
 | `env-layout.js` | where every model of the surroundings stands, the rows of seats, the city; plain data and pure functions, no imports, read by the Blender tools too |
 | `shots.js` | the cameras of the chapters that look at the car on the track, used by `camera.js` and by the Blender check renders |
 | `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it. Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature, moving flaps, rain light |
@@ -240,7 +241,8 @@ several modules write on an object, such as `ui` in `state.js`.
 | `crew.js` | the crew with skeletons: one mechanic cloned 16 times, three clips per role (waiting, the stop by the clock of `F1.pit`, afterwards), and the helmets, wheel guns and wheels that follow the bones |
 | `hoses.js` | the air hoses from the gantry to the wheel guns, a curve that follows the hands |
 | `camera.js` | `pose(k)` – the shot for chapter `k`; smooth blends between chapters, a crane shot from Pit stop to Eras; `pitShot()` follows the car through the pit stop; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel. `camera.near` is as far out as the car and the ground allow, because it decides how fine the depth is far away |
-| `post.js` | classic post-processing: 4x multisampling and bloom (`UnrealBloomPass`) |
+| `glare.js` | the numbers of the glare, shared with `ultra/glare.js`. See [Glare and haze](#glare-and-haze) |
+| `post.js` | classic post-processing: 4x multisampling and the glare |
 | `index.js` | entry point of the classic mode, loads the light models of the car and the pit lane |
 | `world.js` | assembly, `resize()`, `perfWatch()` (if the page stays below the mode's limit for ~4 s, first asks the output to give up an effect with `degrade()`, then lowers the 3D resolution; the limit is 40 fps in classic and 54 in ultra, less on a screen under 60 Hz), `F1.render` |
 
@@ -252,8 +254,8 @@ own `makeRnd(…)`.
 ### Surroundings
 
 `environment.js` loads one file per mode, `environment_lite.glb` or `environment.glb`, with one node per model, and places the copies from
-`env-layout.js`. The finished models are listed there in `READY` and show to everyone; the others are still grey boxes and show only with
-`?env=mockup`. To release a model, add it to `READY`. What the tests settled:
+`env-layout.js`. All models are finished. A new one can start as a grey box: leave it out of `READY` there and it shows only with
+`?env=mockup`. What the tests settled:
 
 - **Draw calls are the limit in both modes**, not triangles: at half the resolution the page is not faster. Single things are joined by
   material, the city is two meshes, rows along the track come in long pieces. Merging leaves empty groups behind and three.js visits every
@@ -269,6 +271,32 @@ own `makeRnd(…)`.
   windows picture, so copies of a model do not look alike.
 - **Windows** are 4.8 m apart; smaller ones flicker in Straight. For the same reason their texture has no anisotropic filtering.
 - Ultra gets a simple copy of the large things for its reflections (`mirror`).
+- **High above the track** (Eras) single pixels of light flicker. There `world.js` hides the people, dims the boards and lamps, and draws every mast
+  as a soft point (`kit.glows`); ultra also makes the jitter of its antialiasing smaller (`STEADY` in `ultra/post.js`).
+
+**Live screens** (`screens.js`). Each is a canvas on one material, named after the model that wears it, and shows the page's own car (`F1.car`):
+
+| Screen | Shows |
+|---|---|
+| big screens (`screen`) | the lap with the car on it, speed, gear, lap, lap time |
+| timing tower | the lap and the order; neighbours change places from lap to lap |
+| start gantry | the circuit's name, the lap, the lap time |
+| bridges | the circuit's name and a speed trap |
+| marshal posts | red while the start lights are on, flashing green when the race begins, then green |
+| dome | slow bands of light with the car's number |
+
+A canvas is drawn again only when the camera is near, a few times a second, and never two in one frame. Drawing is cheap, reading pixels back
+(`getImageData`) is not: the logos are cut out of the atlas once and kept.
+
+### Glare and haze
+
+**Glare** is what a lens does with very bright light. The picture is made smaller seven times and added back from the smallest one up, so the glow falls off
+evenly; the bloom that comes with Three.js adds a few blurs of fixed size, which show as discs. The alpha channel carries only what is as bright as
+a floodlight and *white*: rays and lens ghosts come from it, so glowing brakes and red lights get none. Numbers for both modes are in `scene/glare.js`,
+strengths in `LOOK` in `scene/post.js` and `ultra/glare.js`.
+
+**Haze** takes the colour of the sky behind it, so buildings fade into the glow over the horizon instead of into one grey. It is thick near the ground and
+thin at the tops (`AIR` in `sky.js`). Classic changes the fog chunks of Three.js (`air()` in `scene/kit.js`), ultra sets `scene.fogNode`. In Eras it is thinner.
 
 ### The ground
 
@@ -303,6 +331,7 @@ The same scene as in classic, with physically based lighting and a picture built
 | `lighting.js` | clustered lighting that also works when the camera's picture is shifted aside (`setViewOffset`); Three.js 0.188 ignores the shift |
 | `reflections.js` | the surroundings as seen from the car, in a cube texture: what paint and ground reflect |
 | `stand-ins.js` | one simple mesh for each moving part of a car, for the shadows and the pre-pass |
+| `glare.js` | the glare of `scene/glare.js` in TSL |
 | `post.js` | the passes and the colours |
 
 **Lights.** All lamps are always in the scene; the clustered lighting works out which of them reach a part of the screen. Three
@@ -316,7 +345,7 @@ past without a jump. Everything that depends on brightness (`MAST_LIGHT`, `PIT`,
 2. the pre-pass: depth, normals, roughness and motion of all solid surfaces;
 3. screen-space reflections at half size, smoothed over time and space. Where a ray finds nothing, the cube texture is used;
 4. the picture itself, lit by all lamps and the reflections;
-5. haze around the lamps, temporal antialiasing, motion blur, bloom, tone mapping, colour grading and grain.
+5. haze around the lamps, temporal antialiasing, motion blur, glare, tone mapping, colour grading and grain.
 
 **Layers.** The main camera sees layer 0 and `REAL`; the shadow cameras and the pre-pass see layer 0 and `STAND_IN`. A new
 moving object needs to be on layer 0 or to have both. An object that moves in its shader (not by its matrix) has no

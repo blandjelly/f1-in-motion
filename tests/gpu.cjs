@@ -1,6 +1,6 @@
 // Every chapter on the real graphics card: a screenshot into tests/out/ and the frame rate without vsync.
 // Next to it: draw calls and thousands of triangles per frame, all passes together.
-// Usage: node tests/gpu.cjs [WxH] [src] [ultra] [name=label] [only=2,5] [cpu=4] [env=mockup] [at=1700]
+// Usage: node tests/gpu.cjs [WxH] [src] [ultra] [name=label] [only=2,5] [cpu=4] [env=mockup] [at=1700] [do=code]
 //   src      test src/ instead of dist/ (no build needed)
 //   ultra    the ultra graphics mode instead of the classic one
 //   name     prefix of the pictures, to keep a "before" next to an "after"
@@ -8,6 +8,7 @@
 //   env      ?env= in the address: "mockup" for the surroundings under construction
 //   at       keep the car at this place of the lap (metres), so that two versions are measured on the same picture; a list like `only`
 //   cpu      a processor this many times slower, closer to a laptop's
+//   do       JavaScript run before the measurements, to switch something off and see what it costs
 const path = require('path');
 const { launchGpu, open, sizes, OUT } = require('./_page.cjs');
 const ultra = process.argv.includes('ultra');
@@ -33,6 +34,7 @@ function countDraws() {
   await p.addStyleTag({ content: 'html{scroll-behavior:auto!important}' });
   const ids = await p.evaluate(() => [...document.querySelectorAll('main .ch')].map(s => s.id));
   if (arg('cpu')) await (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +arg('cpu') });
+  if (arg('do')) await p.evaluate(arg('do'));
   const only = arg('only') ? arg('only').split(',').map(Number) : ids.map((_, i) => i);
   for (const i of only) {
     await p.evaluate(i => { const s = document.querySelectorAll('main .ch'); s[i].scrollIntoView({ block: i === s.length - 1 ? 'start' : 'center' }); F1.view.ps = i; }, i);

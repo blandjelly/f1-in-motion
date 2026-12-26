@@ -1,6 +1,6 @@
 // The graphics mode switch on the real graphics card: classic by default, the button and the stored choice, and the way
 // back to classic when WebGPU, the graphics card or the car model is missing. Exits with 1 if any check fails.
-// Usage: node tests/graphics.cjs [src]
+// Usage: node tests/graphics.cjs [src] [only=surroundings,ground]      (all of it takes about 2 minutes)
 const { launchGpu, open } = require('./_page.cjs');
 const folder = process.argv.includes('src') ? 'src' : 'dist';
 let bad = 0;
@@ -70,7 +70,7 @@ const ready = (p, mode) => p.waitForFunction(m => window.F1 && F1.ready3d && F1.
       const { page: p } = await open(browser(opened, q => q.route('**/pit_lane.glb', r => r.abort())), { folder, query: '?gfx=ultra' }), s = await site(p);
       check('without its file: the built-in pit lane, still in ultra', s.mode === 'ultra' && !s.site, s);
     },
-    async surroundings(opened) {   // the surroundings from Blender: in both modes, with the grey boxes only when asked for, and never a reason to fail
+    async surroundings(opened) {   // the surroundings from Blender: in both modes, and never a reason to fail
       const env = p => p.evaluate(() => ({ mode: F1.gfx.mode, env: !!F1.stage.env, people: F1.stage.env ? F1.stage.env.people : 0, stand: F1.stage.env ? F1.stage.env.parts.ranges.length : 0, files: performance.getEntriesByType('resource').map(r => r.name.split('/').pop()).filter(n => /^environment/.test(n) && n.endsWith('.glb')).join() }));
       for (const [mode, file] of [['classic', 'environment_lite.glb'], ['ultra', 'environment.glb']]) {
         const { page: p, errors } = await open(browser(opened), { folder, query: `?gfx=${mode}` }), s = await env(p);
@@ -79,7 +79,7 @@ const ready = (p, mode) => p.waitForFunction(m => window.F1 && F1.ready3d && F1.
       }
       const count = async query => { const { page: p } = await open(browser(opened), { folder, query }), s = await env(p); await p.close(); return s; };
       const plain = await count(''), mockup = await count('?env=mockup');
-      check('?env=mockup adds the models that are not finished', mockup.env && mockup.stand > plain.stand, { plain, mockup });
+      check('?env=mockup takes nothing away', mockup.env && mockup.stand >= plain.stand, { plain, mockup });
       const { page: q } = await open(browser(opened, x => x.route('**/environment.glb', r => r.abort())), { folder, query: '?gfx=ultra' }), u = await env(q);
       check('without their file: the built-in ones, still in ultra', u.mode === 'ultra' && !u.env, u);
     },
@@ -103,7 +103,7 @@ const ready = (p, mode) => p.waitForFunction(m => window.F1 && F1.ready3d && F1.
     }
   };
   /* two at a time, and closed when done: a page left open keeps drawing without a frame limit and starves the others */
-  const queue = Object.entries(cases);
+  const only = (process.argv.find(a => a.startsWith('only=')) || '').slice(5).split(',').filter(Boolean), queue = Object.entries(cases).filter(([name]) => !only.length || only.includes(name));
   const worker = async () => {
     for (let c; (c = queue.shift());) {
       const opened = [];
