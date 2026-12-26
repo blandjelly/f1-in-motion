@@ -38,7 +38,7 @@ function countDraws() {
   const only = arg('only') ? arg('only').split(',').map(id => { if (!ids.includes(id)) throw new Error(`no chapter ${id}: ${ids.join(', ')}`); return ids.indexOf(id); }) : ids.map((_, i) => i);
   for (const i of only) {
     await p.evaluate(i => { const s = document.querySelectorAll('main .ch'); s[i].scrollIntoView({ block: i === s.length - 1 ? 'start' : 'center' }); F1.view.ps = i; }, i);
-    if (i) await p.evaluate(() => { F1.car.mode = 'race'; });   // do not wait for the start lights
+    if (!['start', 'reflex'].includes(ids[i])) await p.evaluate(() => { F1.car.mode = 'race'; });   // do not wait for the start lights
     if (ids[i] === 'pit') {   // the car stays in the box, up on its jacks, so every run measures the same picture
       await p.evaluate(() => { F1.pit.hold = true; });
       await p.waitForFunction(() => F1.pit.on && F1.pit.stat > 1.3, null, { timeout: 30000 });

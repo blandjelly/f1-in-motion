@@ -1,5 +1,5 @@
-// The lap model: lap times, top speed, peak g, braking zones, and where each chapter's cut lands
-// (Straight: full throttle about 1.5 s after the cut; Braking: about 2.2 s; Corners: above 4 g about 2 s).
+// The lap model: lap times, top speed, peak g, braking zones, and how long a visitor who scrolls to a chapter at any time of the lap waits for its
+// moment (Straight Mode, a big stop, more than 3.6 g), and how often the lap has to be fast-forwarded for that. Exits with 1 if somebody waits over 16 s.
 const { launch2d, open } = require('./_page.cjs');
 (async () => {
   const b = await launch2d();
@@ -13,26 +13,23 @@ const { launch2d, open } = require('./_page.cjs');
       if (c.lastLap && c.lastLap !== ll) { ll = c.lastLap; laps.push(ll.time.toFixed(3) + ' s'); }
     }
     const out = { laps, top: Math.round(c.top) + ' km/h', peakLateral: c.peakLat.toFixed(2) + ' g', peakBraking: c.peakBrk.toFixed(2) + ' g', bigStops: brakes.slice(0, 3),
-      longStraight: Math.round(F1.longStraight.s0) + ' m', bigStopsAt: F1.bigStops.map(Math.round), hardCorner: Math.round(F1.hardCorner.s0) + ' m, ' + F1.hardCorner.pk.toFixed(2) + ' g', cuts: {} };
-    for (const kind of ['straight', 'brake', 'corner']) {
-      const hits = [];
-      for (let n = 0; n < 8; n++) {
-        for (let k = 0; k < 250 + n * 613; k++) F1.simStep(0.01);
-        F1.warp(kind);
-        let t = 0, ev = null;
-        while (t < 6 && ev === null) {
-          F1.simStep(0.01); t += 0.01;
-          if (kind === 'brake' && c.brk > 0.3) ev = t;
-          if (kind === 'corner' && Math.abs(c.aT) / 9.81 > 4) ev = t;
-          if (kind === 'straight' && t > 0.3 && c.thr > 0.95 && c.brk < 0.01) ev = t;
-        }
-        hits.push(ev === null ? 'miss' : ev.toFixed(1) + ' s');
+      longStraight: Math.round(F1.longStraight.s0) + ' m', bigStopsAt: F1.bigStops.map(Math.round), arrivals: {} };
+    const MOMENT = { corners: () => Math.abs(c.aT) > 3.6 * 9.81, straight: () => c.aeroOpen, braking: () => c.brk > 0.3 && c.v > 75 };
+    for (const [id, now] of Object.entries(MOMENT)) {
+      const d = document.getElementById(id).dataset, waits = []; let jumps = 0;
+      for (let n = 0; n < 40; n++) {
+        for (let k = 0; k < 250 + n * 163; k++) F1.simStep(0.01);
+        if (F1.arrive(id, +(d.hand || d.from))) jumps++;
+        let t = 0; do { F1.simStep(0.02); t += 0.02; } while (t < 60 && (t < 2.5 || !now()));
+        waits.push(t);
       }
-      out.cuts[kind] = hits.join(', ');
+      waits.sort((x, y) => x - y); out.worst = Math.max(out.worst || 0, waits[39]);
+      out.arrivals[id] = `half wait under ${waits[20].toFixed(1)} s, all under ${waits[39].toFixed(1)} s, ${jumps} of 40 fast-forwarded`;
     }
     return out;
   });
   console.log(JSON.stringify(r, null, 2));
   console.log('errors:', errors.join(' | ') || 'none');
+  if (r.worst > 16) { console.log('FAILED: too long a wait'); process.exitCode = 1; }
   await b.close();
 })();

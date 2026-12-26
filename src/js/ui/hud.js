@@ -36,7 +36,7 @@ const secPath = k => { const a = Math.floor(N * k / 3), b = Math.floor(N * (k + 
 map.innerHTML = [0, 1, 2].map(k => `<path id="ms${k}" d="${secPath(k)}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`).join('') +
   `<line x1="${mx(R[0][0])}" y1="${(+my(R[0][1]) - 6).toFixed(1)}" x2="${mx(R[0][0])}" y2="${(+my(R[0][1]) + 6).toFixed(1)}" stroke="#f3f1ec" stroke-width="2"/><circle id="mCar" r="5" fill="#ff2d1f" stroke="#fff" stroke-width="1.5"/>`;
 const mCar = $('#mCar'), mSecs = [0, 1, 2].map(k => $('#ms' + k));
-const LV = { bnext: $('#lvBnext'), cnext: $('#lvCnext'), ms: $('#lvMs'), kmh: $('#lvKmh'), aero: $('#lvAero'), bv: $('#lvBv'), bt: $('#lvBt'), bg: $('#lvBg'), lat: $('#lvLat'), peak: $('#lvPeak'), df: $('#lvDf'), soc: $('#lvSoc'), kw: $('#lvKw'), ersC: $('#lvErs'), light: $('#lvLight'), socBar: $('#lvSocBar'), pitT: $('#lvPitT'), tyre: $('#lvTyre'), pitV: $('#lvPitV') };
+const LV = { snext: $('#lvSnext'), bnext: $('#lvBnext'), cnext: $('#lvCnext'), ms: $('#lvMs'), kmh: $('#lvKmh'), aero: $('#lvAero'), bv: $('#lvBv'), bt: $('#lvBt'), bg: $('#lvBg'), lat: $('#lvLat'), peak: $('#lvPeak'), df: $('#lvDf'), soc: $('#lvSoc'), kw: $('#lvKw'), ersC: $('#lvErs'), light: $('#lvLight'), socBar: $('#lvSocBar'), pitT: $('#lvPitT'), tyre: $('#lvTyre'), pitV: $('#lvPitV') };
 const phaseEls = $$('#phases span'), PREDICTS = ['straight', 'braking', 'corners'];   /* chapters during which the next braking zone and corner are worked out */
 let hudT = 0, predT = 0, shownBrake = null;
 const cssW = (el, x) => el.style.setProperty('--w', (clamp(x, 0, 1) * 100).toFixed(1) + '%');
@@ -96,9 +96,11 @@ function hud(now) {
   }
   if (now - predT > 300 && PREDICTS.includes(secs[activeCh]?.id)) {
     predT = now;
-    if (car.mode !== 'race') { LV.bnext.textContent = LV.cnext.textContent = 'Waiting for the start.'; }
+    if (car.mode !== 'race') { LV.snext.textContent = LV.bnext.textContent = LV.cnext.textContent = 'Waiting for the start.'; }
     else {
-      const b = car.brakeEv ? 0 : predict(EV.brake.test, 45), cNow = Math.abs(car.aT) > 3.9 * PH.g, c = cNow ? 0 : predict((s, v) => v * v * Math.abs(kAt(s)) > 3.9 * PH.g, 45);
+      const b = car.brakeEv ? 0 : predict(EV.braking, 45), cNow = Math.abs(car.aT) > 3.9 * PH.g, c = cNow ? 0 : predict((s, v) => v * v * Math.abs(kAt(s)) > 3.9 * PH.g, 45);
+      const o = car.aeroOpen ? 0 : predict(EV.straight, 45);
+      LV.snext.textContent = car.aeroOpen ? 'Straight Mode now: the flaps on both wings are open.' : isFinite(o) ? `Next Straight Mode in ${o.toFixed(1)} s.` : '';
       LV.bnext.textContent = car.brakeEv ? 'Braking now: watch the discs glow.' : isFinite(b) ? `Next big braking zone in ${b.toFixed(1)} s.` : '';
       LV.cnext.textContent = cNow ? 'Cornering at over 4 g right now.' : isFinite(c) ? `Next corner above 4 g in ${c.toFixed(1)} s.` : '';
     }

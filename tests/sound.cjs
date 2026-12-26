@@ -27,7 +27,7 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
       return { db: +(10 * Math.log10(e / n + 1e-12)).toFixed(1), peak: +peak.toFixed(2), bad }; };
     document.documentElement.style.scrollBehavior = 'auto';
   });
-  await p.evaluate(() => scrollTo(0, 20));   // the lights, and with them the revs, start with the first scroll
+  await p.evaluate(() => F1.restart());   // the lights, and with them the revs
   await p.waitForFunction(() => F1.car.revs, null, { timeout: 20000 });
   await p.waitForTimeout(600);
   const grid = await p.evaluate(async () => ({ ...await __level(500), rpm: Math.round(F1.sound.drive.rpm) }));
@@ -42,13 +42,13 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
     check(ids[i].padEnd(9), !r.bad && r.db > (['pit', 'eras'].includes(ids[i]) ? -80 : -50) && r.peak < 4 && (r.pitch === 1 || (three && ids[i] === 'pit')), JSON.stringify(r));
   }
 
-  await p.evaluate(() => F1.warp('straight'));   // out of the pit lane, or it would stay in first gear
+  await p.evaluate(() => F1.arrive('straight', 1470));   // out of the pit lane, or it would stay in first gear
   // revs and gears against the dashboard, for 5 s of driving; gear changes take a moment, so not every frame can match
   const drive = await p.evaluate(() => new Promise(done => { let n = 0, same = 0, gears = new Set(); const end = performance.now() + 5000;
     const f = () => { const d = F1.sound.drive, c = F1.car; n++; gears.add(d.gear); if (d.gear === c.gear && Math.abs(d.rpm - c.rpm) < 400) same++; if (performance.now() < end) requestAnimationFrame(f); else done({ same: +(same / n).toFixed(2), gears: [...gears].join(' ') }); }; f(); }));
   check('revs and gear follow the dashboard', drive.same > 0.8, JSON.stringify(drive));
   const cut = await p.evaluate(async () => { let resets = 0; const o = F1.sound.reset; F1.sound.reset = function (c) { resets++; return o.call(this, c); };
-    await new Promise(r => setTimeout(r, 1000)); const before = resets; F1.warp('brake'); await new Promise(r => setTimeout(r, 300)); F1.sound.reset = o; return { before, after: resets }; });
+    await new Promise(r => setTimeout(r, 1000)); const before = resets; F1.pitStop(); await new Promise(r => setTimeout(r, 300)); F1.sound.reset = o; return { before, after: resets }; });
   check('only a cut resets the sound', cut.before === 0 && cut.after === 1, JSON.stringify(cut));
 
   await p.click('#snd'); await p.waitForTimeout(500);

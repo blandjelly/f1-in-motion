@@ -14,13 +14,15 @@ const { launch2d, open, sizes } = require('./_page.cjs');
     // the top bar, with the longest texts it can show
     const bar = await p.evaluate(() => {
       const g = s => document.querySelector(s).getBoundingClientRect(), next = document.querySelector('#next'), was = next.textContent;
-      next.textContent = 'Next: Reflexes in 11 s';
+      next.textContent = 'Next: Pit stop in 111 s';
       const over = Math.max(g('.brand').right - g('#rail button').left, g('#rail button:last-child').right - g('.ctl').left, g('#auto').right - innerWidth);
       next.textContent = was;
       return over > 0 ? `top bar overlaps by ${Math.ceil(over)}px` : 'ok';
     });
     const out = [];
-    for (const id of ['launch', 'straight', 'braking', 'corners', 'power', 'pit', 'eras', 'reflex']) {
+    // the lines that only show after the reaction game and while the car drives
+    await p.evaluate(() => { const r = document.querySelector('#rxLaunch'); r.hidden = false; r.textContent = 'Your start: 0.105 s. Suspiciously quick. Lucky guess?'; F1.car.mode = 'race'; });
+    for (const id of ['reflex', 'launch', 'corners', 'straight', 'braking', 'power', 'pit', 'eras']) {
       await p.evaluate(id => { const s = document.getElementById(id); scrollTo(0, s.offsetTop + s.offsetHeight / 2 - innerHeight / 2); }, id);
       await p.waitForTimeout(250);
       const r = await p.evaluate(id => {

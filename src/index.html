@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Formula 1 in motion</title>
-<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops and seven decades of history. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game, a synthesised V6 hybrid car sound and an optional ultra graphics mode on WebGPU.">
+<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops and seven decades of history. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game that launches the car, a synthesised V6 hybrid car sound and an optional ultra graphics mode on WebGPU.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap">
@@ -38,12 +38,12 @@
 </header>
 
 <main>
-  <section class="ch hero" id="start" data-name="Start" data-side="l" data-dwell="7">
+  <section class="ch hero" id="start" data-name="Start" data-side="l">
     <h1>Formula 1 in motion</h1>
     <p class="lede">A Formula 1 car reaches 100 km/h in about 2.6 seconds, brakes at around 5 g and takes fast corners at up to 5 g. Below, an original car laps an original floodlit circuit in real time. Every number on the dashboard comes from a live model of grip, downforce, drag and power.</p>
     <div class="startrow">
       <div class="lights" id="lights" role="img" aria-label="Start lights"><span></span><span></span><span></span><span></span><span></span></div>
-      <p class="status" id="status" aria-live="polite">On the grid: scroll to start the lights</p>
+      <p class="status" id="status" aria-live="polite">On the grid: scroll on to the start</p>
     </div>
     <div class="cta">
       <button class="go big" type="button" data-auto aria-pressed="false">
@@ -55,7 +55,19 @@
     </div>
   </section>
 
-  <section class="ch" id="launch" data-name="Launch" data-side="l" data-dwell="11">
+  <section class="ch" id="reflex" data-name="Reflexes" data-side="l" data-dwell="25">
+    <div class="pan">
+      <h2>Lights out: test your reactions</h2>
+      <p>You are on the grid, and this start is yours. Five red lights come on one per second. After a random pause of up to about three seconds they all go out. Click the lights or press Space as soon as they go dark, and the car launches. Drivers typically react in about 0.2 seconds.</p>
+      <div class="rx">
+        <button class="rxpad" id="rxPad" type="button" aria-describedby="rxMsg"><span></span><span></span><span></span><span></span><span></span></button>
+        <p class="rxmsg" id="rxMsg" aria-live="polite">Click the lights to start</p>
+        <p class="rxsub" id="rxSub">Your best: none yet. Your time includes your screen and mouse delay.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="launch" data-name="Launch" data-side="l" data-dwell="37">
     <div class="pan">
       <h2>0 to 100 km/h in about 2.6 seconds</h2>
       <p>Off the line a Formula 1 car has more power than its rear tyres can use. Traction control is banned, so the driver feeds in roughly 1,000 horsepower with the right foot until speed builds enough downforce to hold the car down. Each shift of the eight-speed seamless gearbox takes a few milliseconds, with no gap in drive.</p>
@@ -66,50 +78,13 @@
       </div>
       <div class="live">
         <div class="lhead"><h3>Standing start of this page's car, from the live model</h3><button class="ghost sm" type="button" id="relaunch">Watch the start again</button></div>
+        <p class="note" id="rxLaunch" hidden></p>
         <div class="fig" id="launchFig"><svg id="launchSvg" role="img" aria-label="Speed against time for a standing start, with gear changes marked"></svg></div>
       </div>
     </div>
   </section>
 
-  <section class="ch" id="straight" data-name="Straight" data-side="r" data-event="straight" data-dwell="11">
-    <div class="pan">
-      <h2>340 km/h is almost a football pitch every second</h2>
-      <p>On the straights the fight moves from grip to air. Drag grows with the square of speed and the power needed to beat it with the cube, so the last few km/h are the most expensive. From 2011 to 2025 a driver chasing a rival could open a slot in the rear wing, called DRS. Since 2026 every car switches to Straight Mode on the straights: flaps on both wings open to shed drag, then close again in Corner Mode before the braking zone.</p>
-      <div class="live">
-        <h3>Live from the car</h3>
-        <div class="kv">
-          <div><b id="lvMs">0.0</b><span>metres per second</span></div>
-          <div><b id="lvKmh">0</b><span>km/h</span></div>
-          <div><span class="chip" id="lvAero">Corner Mode</span><span style="display:block;margin-top:6px">active aero</span></div>
-        </div>
-        <p class="note">The sparks are titanium skid blocks under the floor touching the track as the car runs low at speed.</p>
-      </div>
-      <div class="figs">
-        <div><b>372.6 km/h</b><span>highest official top speed (Montoya, Monza 2005)</span></div>
-        <div><b>264.7 km/h</b><span>fastest average lap (Verstappen, Monza 2025)</span></div>
-        <div><b>~55%</b><span>less drag targeted by the 2026 rules</span></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="ch" id="braking" data-name="Braking" data-side="l" data-event="brake" data-dwell="12">
-    <div class="pan">
-      <h2>From 330 to 60 km/h in about 3 seconds</h2>
-      <p>Braking is the most violent part of the lap. Downforce presses the tyres into the track, so the car stops hardest when it is fastest: around 5 g at the top of the braking zone, fading as speed and grip drop away. The carbon discs can run above 1,000 °C and each is drilled with more than a thousand cooling holes. Boards at 300, 200 and 100 metres count the driver in.</p>
-      <div class="live">
-        <h3>Last braking zone, live</h3>
-        <div class="kv">
-          <div><b id="lvBv">–</b><span>km/h, in → slowest</span></div>
-          <div><b id="lvBt">–</b><span>time and distance</span></div>
-          <div><b id="lvBg">–</b><span>peak deceleration</span></div>
-        </div>
-        <p class="note" id="lvBnext"></p>
-        <div class="temps" id="temps"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="ch" id="corners" data-name="Corners" data-side="r" data-event="corner" data-dwell="12">
+  <section class="ch" id="corners" data-name="Corners" data-side="r" data-from="2420" data-hand="3200" data-dwell="42">
     <div class="pan">
       <h2>Up to 5 g sideways, without lifting</h2>
       <p>Downforce grows with the square of speed. At around 200 km/h it can exceed the car's own weight, so in theory a Formula 1 car could drive along a ceiling. That turns intuition upside down: fast corners are often easier than slow ones, and the sweeping esses on this circuit are taken flat out. At 5 g the driver's head and helmet, about 7 kg at rest, pull sideways like 35 kg.</p>
@@ -126,7 +101,46 @@
     </div>
   </section>
 
-  <section class="ch" id="power" data-name="Power" data-side="l" data-dwell="12">
+  <section class="ch" id="straight" data-name="Straight" data-side="r" data-from="1470" data-dwell="51">
+    <div class="pan">
+      <h2>340 km/h is almost a football pitch every second</h2>
+      <p>On the straights the fight moves from grip to air. Drag grows with the square of speed and the power needed to beat it with the cube, so the last few km/h are the most expensive. From 2011 to 2025 a driver chasing a rival could open a slot in the rear wing, called DRS. Since 2026 every car switches to Straight Mode on the straights: flaps on both wings open to shed drag, then close again in Corner Mode before the braking zone.</p>
+      <div class="live">
+        <h3>Live from the car</h3>
+        <div class="kv">
+          <div><b id="lvMs">0.0</b><span>metres per second</span></div>
+          <div><b id="lvKmh">0</b><span>km/h</span></div>
+          <div><span class="chip" id="lvAero">Corner Mode</span><span style="display:block;margin-top:6px">active aero</span></div>
+        </div>
+        <p class="note" id="lvSnext"></p>
+        <p class="note">The sparks are titanium skid blocks under the floor touching the track as the car runs low at speed.</p>
+      </div>
+      <div class="figs">
+        <div><b>372.6 km/h</b><span>highest official top speed (Montoya, Monza 2005)</span></div>
+        <div><b>264.7 km/h</b><span>fastest average lap (Verstappen, Monza 2025)</span></div>
+        <div><b>~55%</b><span>less drag targeted by the 2026 rules</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="braking" data-name="Braking" data-side="l" data-from="1030" data-dwell="42">
+    <div class="pan">
+      <h2>From 330 to 60 km/h in about 3 seconds</h2>
+      <p>Braking is the most violent part of the lap. Downforce presses the tyres into the track, so the car stops hardest when it is fastest: around 5 g at the top of the braking zone, fading as speed and grip drop away. The carbon discs can run above 1,000 °C and each is drilled with more than a thousand cooling holes. Boards at 300, 200 and 100 metres count the driver in.</p>
+      <div class="live">
+        <h3>Last braking zone, live</h3>
+        <div class="kv">
+          <div><b id="lvBv">–</b><span>km/h, in → slowest</span></div>
+          <div><b id="lvBt">–</b><span>time and distance</span></div>
+          <div><b id="lvBg">–</b><span>peak deceleration</span></div>
+        </div>
+        <p class="note" id="lvBnext"></p>
+        <div class="temps" id="temps"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="power" data-name="Power" data-side="l" data-from="660" data-dwell="43">
     <div class="pan">
       <h2>Nearly half the power is electric</h2>
       <p>Every car since 2014 has used a 1.6-litre turbocharged V6 hybrid. Until 2025 the electric motor-generator added 120 kW; from 2026 it delivers up to 350 kW, close to the engine's roughly 400 kW, and the fuel is fully sustainable. The battery recharges under braking and is spent on the straights. In 2026 a flashing red rear light warns the driver behind when a car's electric boost is fading.</p>
@@ -148,7 +162,7 @@
     </div>
   </section>
 
-  <section class="ch" id="pit" data-name="Pit stop" data-side="r" data-dwell="12">
+  <section class="ch" id="pit" data-name="Pit stop" data-side="r" data-from="214" data-dwell="36">
     <div class="pan">
       <h2>Four new tyres in about two seconds</h2>
       <p>A pit stop is choreography for about 20 people: three per wheel, a jack at each end and two holding the car steady. The car arrives at the pit-lane speed limit, stops on its marks, rises, swaps all four wheels and drops back down. The fastest stop on record is McLaren's 1.80 seconds at the 2023 Qatar Grand Prix.</p>
@@ -167,7 +181,7 @@
     </div>
   </section>
 
-  <section class="ch wide" id="eras" data-glide="5200" data-name="Eras" data-side="r" data-dwell="14">
+  <section class="ch wide" id="eras" data-glide="5200" data-name="Eras" data-side="r" data-dwell="57">
     <div class="pan">
       <h2>Seven decades of getting faster</h2>
       <p class="intro">Each era found speed somewhere new: the engine, the air, the floor, the battery. Bars show rounded estimates of peak engine power.</p>
@@ -175,19 +189,7 @@
     </div>
   </section>
 
-  <section class="ch" id="reflex" data-name="Reflexes" data-side="l" data-dwell="9">
-    <div class="pan">
-      <h2>Lights out: test your reactions</h2>
-      <p>Five red lights come on one per second. After a random pause of up to about three seconds they all go out, and the race starts. Click the lights or press Space as soon as they go dark. Drivers typically react in about 0.2 seconds.</p>
-      <div class="rx">
-        <button class="rxpad" id="rxPad" type="button" aria-describedby="rxMsg"><span></span><span></span><span></span><span></span><span></span></button>
-        <p class="rxmsg" id="rxMsg" aria-live="polite">Click the lights to start</p>
-        <p class="rxsub" id="rxSub">Your best: none yet. Your time includes your screen and mouse delay.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="ch finish" id="finish" data-name="Finish" data-side="l" data-dwell="8">
+  <section class="ch finish" id="finish" data-name="Finish" data-side="l" data-dwell="27">
     <div class="pan">
       <h2>Chequered flag</h2>
       <p>That was one lap, but the car keeps going. Each lap the model varies grip slightly, and a sector turns purple on the timing screen when it beats the best so far.</p>

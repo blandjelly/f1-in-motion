@@ -5,8 +5,8 @@ import { lane } from './pit-lane.js';
 
 /* ---------- look-ahead: when is the next straight, braking zone or fast corner? ---------- */
 const kAt = s => { const [i, f] = idxAt(s); return lerp(kap[i], kap[(i + 1) % N], f); };
-/* time until the test next becomes true (a rising edge), no sooner than minT */
-function predict(test, maxT, minT = 0) {
+/* time until the test next becomes true (a rising edge), no sooner than minT; with `now` it may also be true all the time already */
+function predict(test, maxT, minT = 0, now = false) {
   if (car.mode !== 'race') return Infinity;
   let s = car.s, v = car.v, t = 0, prev = true;
   const h = 0.02;
@@ -17,7 +17,7 @@ function predict(test, maxT, minT = 0) {
     if (nv > lim) nv = Math.max(lim, v0 - aBrk(v0) * h);
     s += (v0 + nv) / 2 * h; v = nv; t += h;
     const hit = test(s, v, (nv - v0) / h);
-    if (hit && !prev && t >= minT) return t;
+    if (hit && (now || !prev) && t >= minT) return t;
     prev = hit;
   }
   return Infinity;
@@ -56,53 +56,42 @@ const BRKZ = (() => {
   return out;
 })();
 F1.bigStops = BRKZ;
-/* where the hardest corner taken without braking begins (falls back to the hardest corner of all) */
-const CORZ = (() => {
-  const h = 0.02, segs = [];
-  let s = 0, v = envAt(0), z = null;
-  while (s < L * 2) {
-    const v0 = v, lim = envAt(s + v0 * h);
-    let nv = v0 + aAcc(v0) * h;
-    if (nv > lim) nv = Math.max(lim, v0 - aBrk(v0) * h);
-    const a = (nv - v0) / h;
-    s += (v0 + nv) / 2 * h; v = nv;
-    if (s < L) continue;
-    const gl = v * v * Math.abs(kAt(s)) / PH.g;
-    if (gl > 3.6) { if (!z) z = { s0: s - L, pk: gl, brk: false }; z.pk = Math.max(z.pk, gl); if (a < -15) z.brk = true; }
-    else if (z && gl < 2.5) { segs.push(z); z = null; }
-  }
-  const flat = segs.filter(x => !x.brk), pick = (flat.length ? flat : segs).sort((x, y) => y.pk - x.pk)[0];
-  return pick || { s0: 0, pk: 0 };
-})();
-F1.hardCorner = CORZ;
+/* the moment each of these chapters is about, as a test for predict() */
 const EV = {
-  straight: { test: s => ((s - STR.s0) % L + L) % L < 12, lead: 1.1 },
-  brake: { test: s => BRKZ.some(b => ((s - b) % L + L) % L < 12), lead: 2.2 },
-  corner: { test: s => ((s - CORZ.s0) % L + L) % L < 12, lead: 2.0 }
+  straight: (s, v, a) => v > 58 && a > aAcc(v) * 0.9 && Math.abs(kAt(s)) < 1 / 650 && envAt(s + 140) > v * 0.98,   /* Straight Mode, as in physics.js */
+  braking: s => BRKZ.some(b => ((s - b) % L + L) % L < 12),
+  corners: (s, v) => v * v * Math.abs(kAt(s)) > 3.6 * PH.g
 };
-/* a broadcast-style cut: fast-forward the live lap to just before the chapter's moment */
+const passing = place => s => ((s - place) % L + L) % L < 12;
+/* time until the car next drives past a place of the lap, no sooner than minT */
+const timeTo = (place, minT = 0) => predict(passing(place), 160, minT);
+/* a broadcast-style cut: fast-forward the live lap under a short dark wipe */
 const cutEl = $('#cut');
 const flash = () => { if (!reduce) { cutEl.classList.remove('go'); void cutEl.offsetWidth; cutEl.classList.add('go'); } };
 function skip(t) { while (t > 1e-6) { const h = Math.min(0.02, t); simStep(h); t -= h; } }
-function warp(kind) {
-  const e = EV[kind];
-  if (!e) return;
+/* A visitor who scrolls comes to a chapter at any moment of the lap. If what it is about happens soon, the car drives on. If not, and if it pays,
+   the lap is fast-forwarded to `lead` seconds before the place given for the chapter. */
+const SOON = 12, SETTLED = 2.5;   /* seconds: how long the visitor may wait, and until the camera has arrived */
+function arrive(id, place, lead = 1) {
+  if (!EV[id] || car.mode !== 'race') return false;
   pitOut();
-  const tEv = predict(e.test, 140, e.lead + 1.5);
-  if (!isFinite(tEv)) return;
-  skip(tEv - e.lead);
-  flash();
+  const wait = predict(EV[id], 140, SETTLED, true);
+  if (wait < SOON) return false;
+  const there = timeTo(place, lead), then = predict(EV[id], 280, there + 1, true) - there;
+  if (!isFinite(there) || wait < then + 5) return false;
+  skip(there - lead); flash();
+  return true;
 }
-F1.warp = warp;
-/* the Pit stop chapter: fast-forward to the next time the car passes the garages, but in the pit lane */
+F1.arrive = arrive;
+/* the Pit stop chapter: fast-forward to the next time the car passes the garages, but in the pit lane. A car that has just passed them, as on
+   autopilot, goes in at once */
 const LANE_S = lane.at(LANE.from).s;
 function pitStop() {
   if (pit.on) return;
-  const t = predict(s => ((s - LANE_S) % L + L) % L < 12, 140);
-  if (!isFinite(t)) return;
-  skip(t); pitIn(); flash();
+  if (((car.s - LANE_S) % L + L) % L > 150) { const t = timeTo(LANE_S); if (!isFinite(t)) return; skip(t); }
+  pitIn(); flash();
 }
 function pitLeave() { if (pit.on) { pitOut(); flash(); } }
 F1.pitStop = pitStop;
 
-export { kAt, predict, STR, BRKZ, CORZ, EV, warp, pitStop, pitLeave };
+export { kAt, predict, timeTo, EV, arrive, flash, pitStop, pitLeave };

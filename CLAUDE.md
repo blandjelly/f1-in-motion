@@ -15,12 +15,12 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 ## Commands
 
 - `npm run dev`: serves `src/` at http://localhost:8080
-- `npm test`: build + `layout`, `interactions`, `model`, `pit` tests, run in parallel (~1 min)
+- `npm test`: build + `layout`, `interactions`, `model`, `pit`, `autopilot` tests, run in parallel (~1.5 min)
 - `npm run test:gpu`: screenshots and fps of every chapter on the real graphics card (~30 s), from `dist/` or, with `-- src`, from `src/`
 - `npm run test:gpu -- ultra`: the same in the ultra graphics mode; `npm run test:graphics`: the mode switch and its fallbacks
 - `npm run test:motion -- <chapter id> [ultra] [env=mockup]`: consecutive frames of a chapter, finds flicker
 - `npm run test:depth -- src env=mockup`: finds surfaces that lie too close together and flicker from far away
-- `npm run test:start`: the car waits on the grid until the visitor scrolls or starts the autopilot
+- `npm run test:start`: the car waits on the grid until the visitor comes to Launch or the autopilot starts the lights
 - `npm run test:sound`: the car sound (`-- 3d`, `-- ultra`, `-- file` for the other ways to run the page)
 - `npm run build`: `dist/index.html` (CSS and classic JS inside) + `dist/ultra.js` + `dist/assets/` (the models)
 - `npm run car:lite`: rebuilds `src/assets/f1_car_lite.glb` from `f1_car.glb`
@@ -29,7 +29,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 ## Rules
 
 - Edit only `src/`. `dist/` is generated and not committed.
-- After code changes run `npm test` and read the output: apart from `layout` and `pit`, the tests do not check results themselves.
+- After code changes run `npm test` and read the output: apart from `layout`, `pit` and `autopilot`, the tests do not check results themselves.
 - `src/js/ui/*` import each other in a cycle: top-level code may use only `core`, `state`, `sim/`; the rest only inside functions.
 - The 3D scene (`src/js/scene/`) imports nothing from the page logic, it only reads `window.F1`. The page must work without 3D.
 - Values written by several modules live in `state.js`, not in an exported `let`.
@@ -49,10 +49,10 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - The glare is our own in both modes (numbers in `scene/glare.js`): its alpha channel is the brightness of white lamps only, do not use it for anything else. The haze has the colour of the sky (`scene/sky.js`).
 - In a TSL `Node` class never name a field `w`, `h`, `x`, `r`…: those are setters of the shader language.
 - The ground is one shader in both kits. Tyre marks go into the picture of `scene/wear.js`, paint into the one mesh of `scene/markings.js`: no separate bands on the road, they flicker and cost draw calls. Detail that is not drawn out along the track must fade with `T.pace` (camera speed), or it flickers at speed.
-- The start lights begin with the first scroll or the autopilot, never by themselves and never before the page is loaded (`ui/start-lights.js`).
+- The start lights begin in Reflexes (the visitor's click or the autopilot) or on coming to Launch, never by themselves and never before the page is loaded (`ui/start-lights.js`).
 - Draw calls are the limit in both modes, not triangles: merge by material, bake the crowd, leave no empty groups behind.
 - The build order in `scene/world.js` fixes the seeded `rnd()` sequence: add new random elements at the end.
-- Ask for a chapter by its `id` (`F1.view.ids`, `chapter(id)` in `ui/scroll.js`), never by its number: the order is decided in `index.html` alone. What belongs to single chapters is listed in docs/ARCHITECTURE.md.
+- Ask for a chapter by its `id` (`F1.view.ids`, `chapter(id)` in `ui/scroll.js`), never by its number: the order is decided in `index.html` alone, together with `data-from` and `data-dwell` (run `npm run test:autopilot` after changing them). What belongs to single chapters is listed in docs/ARCHITECTURE.md.
 - CSS dimensions always as `calc(Npx*var(--s))`.
 - Changing `PH` in `sim/physics.js` → `npm run test:model` and fix the numbers in the chapter texts.
 - Changing the page content → update `<meta name="claude:search">` in `src/index.html`.
@@ -75,5 +75,5 @@ The commit author is set locally to the GitHub noreply address.
 3. Done: night lighting and post-processing for ultra (floodlights as real lights, reflections, temporal antialiasing, motion blur).
 4. Done: the pit lane from Blender models with an animated crew, and light versions of all of it for classic.
 5. Done: grandstands, trackside, city and landmarks (`../surroundings-plan.md`), with live screens, glare, sky and haze.
-6. Next: a new order of the chapters with smoother transitions and a new ending, then fireworks. The user plans it in a separate chat.
+6. In progress: a new order of the chapters without jumps (`../chapters-plan.md`), then a new ending and fireworks.
 7. Later: publishing.
