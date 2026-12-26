@@ -38,9 +38,9 @@ browsers offer WebGPU only there. `index.html` also opens with a double click, b
 | `npm test` | builds and runs the `layout`, `interactions` and `model` tests in parallel (about 1 min) |
 | `npm run test:gpu` | screenshots and frame rate of every chapter on the real graphics card (~30 s); `-- ultra` for the ultra mode |
 | `npm run test:graphics` | the graphics mode switch and its fallbacks (~30 s) |
-| `npm run test:start` | the car waits on the grid until the visitor scrolls or starts the autopilot (~25 s) |
+| `npm run test:start` | the car waits on the grid until the visitor comes to Launch or the autopilot starts the lights (~40 s) |
 | `npm run test:sound` | the car sound (~30 s) |
-| `npm run test:autopilot` | a full real-time autopilot run (~2.5 min) |
+| `npm run test:autopilot` | the whole autopilot run on a clock of its own (~30 s) |
 | `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
 | `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
 | `npm run pit:pack` | puts the pit lane models and those of the surroundings on the page (see [Pit lane models](#pit-lane-models)); `-- --env` only the surroundings |
@@ -109,7 +109,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 |---|---|
 | change a chapter's text | `src/index.html`, the matching `<section id="…">` |
 | add an era to the history | the `ERAS` array in `src/js/ui/eras.js` |
-| change how long autopilot stays on a chapter | the section's `data-dwell` attribute in `src/index.html` |
+| change how long autopilot stays on a chapter, or where on the lap a chapter begins | the section's `data-dwell` and `data-from` in `src/index.html`, then `npm run test:autopilot` |
 | change the car's performance | the `PH` object in `src/js/sim/physics.js`; then `npm run test:model` and fix the numbers in the texts |
 | change the circuit's shape | the `SEGS` array in `src/js/sim/track.js` |
 | change a chapter's camera shot | `SHOTS` in `src/js/scene/shots.js`; how the camera moves: `pose()` in `src/js/scene/camera.js` |
@@ -130,7 +130,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | change the pit stop: speed, how long it takes | `LANE` in `src/js/sim/physics.js`; the way the car takes in `src/js/sim/pit-lane.js`; the camera in `pitShot()` in `src/js/scene/camera.js` |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |
 | add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |
-| add a chapter | a new `<section>` in `src/index.html` + a `case` in `pose()` (+ `data-event` if needed) |
+| add a chapter | a new `<section>` in `src/index.html` + a `case` in `pose()` (+ `data-from` if it needs a place of the lap) |
 
 To reorder the chapters, move the `<section>`s: the code knows them by `id`, not by number. What is tied to single chapters is listed in
 [ARCHITECTURE.md](ARCHITECTURE.md#chapters).

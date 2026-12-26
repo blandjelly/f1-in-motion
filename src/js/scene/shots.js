@@ -11,6 +11,6 @@ export const SHOTS = {
   braking: { p: [6.4, 2.6, 0.55], t: [-0.2, 0, 0.35], fov: 38, at: 2200, side: -1 },
   corners: { p: [-8.2, 0, 5.4], t: [5, 0, 0.2], fov: 50, at: 1060, side: 1 },
   power: { p: [0.4, -6.4, 2.7], t: [-0.5, 0, 0.4], fov: 38, at: 1370, side: -1 },
-  reflex: { p: [-0.36, 0, 1.27], t: [14, 0, 0.62], fov: 72, at: 460, side: -1 },   /* about where the driver's eyes are; the page takes them from the car model */
+  reflex: { p: [-0.36, 0, 1.27], t: [14, 0, 0.62], fov: 72, at: -8, side: -1, grid: 1.9 },   /* about where the driver's eyes are; the page takes them from the car model. grid: height of the target on the grid, where the start lights have to be in the picture */
   finish: { p: [-10, -6, 4.2], t: [0, 0, 0.5], fov: 38, at: 360, side: -1 }      /* one moment of the turn around the car */
 };

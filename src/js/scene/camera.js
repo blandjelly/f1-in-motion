@@ -59,6 +59,22 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
     da.divideScalar(A).lerp(db.divideScalar(B), f).addScaledVector(Up, 0.9 * Math.sin(Math.PI * f ** 0.75)).normalize();
     a.t.lerp(b.t, (D - A) / (B - A)); a.p.copy(a.t).addScaledVector(da, D);
   }
+  /* Between two shots that travel with the car: around it, never through it. The angle, the distance and the height change separately, and at
+     the car's side the way is narrower than a circle, so that the camera keeps clear of the walls. Returns how far it goes round, 0..1 */
+  function around(a, b, f) {
+    const at = p => { da.copy(p).sub(P); return [da.dot(Fw), da.dot(Lw), da.y]; }, [f0, l0, h0] = at(a), [f1, l1, h1] = at(b);
+    const a0 = Math.atan2(l0, f0), turn = Math.atan2(l1, f1) - a0, by = Math.atan2(Math.sin(turn), Math.cos(turn)), ang = a0 + by * f, far = Math.abs(by) / Math.PI;
+    const d = lerp(Math.hypot(f0, l0), Math.hypot(f1, l1), f) * (1 - 0.3 * Math.sin(Math.PI * f) * far);
+    rel(a, Math.cos(ang) * d, Math.sin(ang) * d, lerp(h0, h1, f));
+    return far;
+  }
+  /* Into the cockpit and out of it: first around the car to a place behind and above it, then forward over the engine cover (f from 0, outside, to 1) */
+  const VIA = { p: new V3(), t: new V3() };
+  function cockpit(out, eye, f) {
+    const g = sstep(0, 0.68, f), k = sstep(0.36, 1, f);
+    rel(VIA.p, -5, 0, 2.5).lerp(eye.p, k); rel(VIA.t, 6, 0, 0.8).lerp(eye.t, k);
+    around(out.p, VIA.p, g); out.t.lerp(VIA.t, g);
+  }
   function pose(id, o, t) {
     o.sh = SHIFT; o.sv = 0;
     switch (id) {
@@ -76,7 +92,7 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
       case 'power': still(o, SHOTS.power); break;
       case 'pit': pitShot(o); break;
       case 'eras': o.p.copy(ERA.p); o.t.copy(OVER.t); o.fov = 45; o.sh = ERA.sh; o.sv = ERA.sv; break;
-      case 'reflex': mainCar.body.updateMatrixWorld(); o.p.set(...mainCar.onboard.p); mainCar.body.localToWorld(o.p); o.t.set(...mainCar.onboard.t); mainCar.body.localToWorld(o.t); o.fov = 72; break;
+      case 'reflex': mainCar.body.updateMatrixWorld(); o.p.set(...mainCar.onboard.p); mainCar.body.localToWorld(o.p); o.t.set(...mainCar.onboard.t); o.t.y = lerp(SHOTS.reflex.grid, o.t.y, car.mode === 'grid' ? 0 : sstep(0, 2.5, car.t)); mainCar.body.localToWorld(o.t); o.fov = 72; break;
       default: {   /* finish */
         const a = t * 0.16; o.p.copy(P).addScaledVector(Fw, Math.cos(a) * 12).addScaledVector(Lw, Math.sin(a) * 12).addScaledVector(Up, 4.2); rel(o.t, 0, 0, 0.5); o.fov = 38; }
     }
@@ -88,13 +104,22 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
      sides[k] is -1/1 for a panel on the left/right, so the car is shifted to the other side */
   function update(ps, { n, ids, sides }, t, shake) {   /* shake: 0..1, camera vibration at speed */
     const i = Math.min(Math.floor(ps), n - 1), id = ids[i], next = ids[i + 1], up = next === 'eras';   /* up: from the car to the overview */
-    let f = up ? sstep(0.02, 0.98, ps - i) : sstep(0.15, 0.85, ps - i);
+    let f = up || id === 'eras' ? sstep(0.02, 0.98, ps - i) : sstep(0.15, 0.85, ps - i);
     /* once the car is in the pit lane, the picture has cut to it: no way back towards the shot of Power until it is out */
     cutIn = F1.pit.on ? 1 : F1.pit.gone > 100 ? 0 : Math.max(0, cutIn - Math.max(0, t - tLast) / 1.5); tLast = t;
     if (next === 'pit') f = Math.max(f, sstep(0, 1, cutIn));
     pose(id, PA, t);
     let offX = sides[i] * PA.sh, offY = PA.sv;
-    if (f > 0.0001 && i + 1 < n) { pose(next, PB, t); if (up) crane(PA, PB, f); else { PA.p.lerp(PB.p, f); PA.t.lerp(PB.t, f); } PA.fov = lerp(PA.fov, PB.fov, f); offX = lerp(offX, sides[i + 1] * PB.sh, f); offY = lerp(offY, PB.sv, f); }
+    if (f > 0.0001 && i + 1 < n) {
+      pose(next, PB, t);
+      if (up) crane(PA, PB, f);
+      else if (id === 'eras') { crane(PB, PA, 1 - f); PA.p.copy(PB.p); PA.t.copy(PB.t); }
+      else if (next === 'reflex') cockpit(PA, PB, f);
+      else if (id === 'reflex') { cockpit(PB, PA, 1 - f); PA.p.copy(PB.p); PA.t.copy(PB.t); }
+      else if (next === 'pit' || id === 'pit') { PA.p.lerp(PB.p, f); PA.t.lerp(PB.t, f); }
+      else { const far = around(PA.p, PB.p, f); PA.t.lerp(PB.t, f).lerp(rel(Q.t, 0, 0, 0.45), 0.8 * far * Math.sin(Math.PI * f)); }   /* on the way it looks at the car, or the car would leave the picture */
+      PA.fov = lerp(PA.fov, PB.fov, f); offX = lerp(offX, sides[i + 1] * PB.sh, f); offY = lerp(offY, PB.sv, f);
+    }
     /* test shots: F1.shot = { p: [x, y, z], t: [x, y, z], fov } in car axes (nose +x) replaces the chapter's camera */
     const shot = F1.shot;
     if (shot) { rel(PA.p, shot.p[0], -shot.p[2], shot.p[1]); rel(PA.t, shot.t[0], -shot.t[2], shot.t[1]); PA.fov = shot.fov || 35; offX = offY = 0; }

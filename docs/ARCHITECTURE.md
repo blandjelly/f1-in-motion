@@ -27,8 +27,8 @@ index.html
 ```
 
 1. `gfx.js` runs first and picks the mode (see [Graphics modes](#graphics-modes)). Then `main.js` runs: the `sim/` modules compute the circuit and the model, the
-   `ui/` modules attach their event handlers, and finally `main.js` starts the `requestAnimationFrame` loop. The car stands on the grid: the start lights begin with the first scroll
-   or with the autopilot, and never before the 3D view is there or has failed (`loaded()` in `ui/start-lights.js`).
+   `ui/` modules attach their event handlers, and finally `main.js` starts the `requestAnimationFrame` loop. The car stands on the grid: the start lights begin in Reflexes (a click or
+   the autopilot) or on coming to Launch, and never before the 3D view is there or has failed (`loaded()` in `ui/start-lights.js`).
 2. `scene/world.js` reads the circuit (`F1.track`), the car state (`F1.car`) and the scroll position (`F1.view`) from
    `F1`, builds the scene and sets `F1.render(dt, t)`. The loop in `main.js` calls it every frame once it exists.
 3. The scene waits for the car model. In classic, if `assets/f1_car_lite.glb` cannot load (`file://`, blocked download) or
@@ -58,7 +58,7 @@ index.html
 | `F1.sound` | `ui/sound.js` | console, tests |
 | `F1.shot` (`p`, `t`, `fov`, in car axes) | console, tests | `scene/camera.js`: replaces the chapter's camera |
 | `F1.no3d`, `F1.loading`, `F1.onReady` | `main.js`, `ui/start-lights.js` | scene |
-| `F1.simStep`, `F1.warp`, `F1.pitStop`, `F1.restart`, `F1.longStraight`, `F1.bigStops`, `F1.hardCorner`, `F1.launchData` | `sim/` and `ui/` modules | tests, console |
+| `F1.simStep`, `F1.arrive`, `F1.pitStop`, `F1.restart`, `F1.longStraight`, `F1.bigStops`, `F1.launchData` | `sim/` and `ui/` modules | tests, console |
 
 ## Graphics modes
 
@@ -94,30 +94,53 @@ Each chapter is a `<section class="ch" …>` inside `<main>` in `src/index.html`
 
 | Attribute | Meaning |
 |---|---|
-| `id` | technical name (`start`, `launch`, `straight`, `braking`, `corners`, `power`, `pit`, `eras`, `reflex`, `finish`) |
+| `id` | technical name (`start`, `reflex`, `launch`, `corners`, `straight`, `braking`, `power`, `pit`, `eras`, `finish`) |
 | `data-name` | label in the top menu (generated in `ui/scroll.js`) |
 | `data-side="l"` / `"r"` | which side the panel is on; the camera shifts the car to the other side |
-| `data-dwell="11"` | how many seconds autopilot stays on the chapter |
+| `data-dwell="42"` | how many seconds autopilot stays at least: the time to read the text |
+| `data-from="2420"` | where the car is (metres of the lap) when the chapter begins on autopilot; without it any place will do |
+| `data-hand="3200"` | the same for a visitor who scrolls, when it differs |
 | `data-glide="5200"` | how many milliseconds autopilot takes to scroll to the chapter, instead of a time worked out from the distance |
-| `data-event="straight"` / `"brake"` / `"corner"` | a broadcast-style cut: on entering the chapter the simulation fast-forwards to that moment of the lap |
 | `class="ch wide"` | wide panel (Eras); the HUD is hidden |
 
 The order of the chapters is the order of the sections in `index.html` and nothing else: the code asks for a chapter by its `id`
 (`F1.view.ids` holds them in order, `chapter(id)` in `ui/scroll.js` gives the place). What belongs to single chapters:
 
 - `scene/camera.js`, `pose(id, …)`: one `case` per chapter, with the orbiting camera of Finish as the default; the crane shot leads into
-  Eras from whatever comes before it, and the chapter before Pit stop does not get the picture back while the car is in the pit lane;
+  Eras and out of it, `cockpit()` into Reflexes and out of it, and the chapter before Pit stop does not get the picture back while the car is in the pit lane;
 - `scene/world.js`, effect weights: `w('launch')` (streaks), `w('straight')` (streaks, sparks, shake), `w('corners')` (airflow),
   `w('power')` (x-ray), `w('eras')` (racing-line trail, overhead view), `w('reflex')` (cockpit camera); the lights and reflections follow
   the car and widen to the whole box around the pit stop;
-- `ui/scroll.js`: Pit stop, and the chapters after Launch, which do not wait for the start lights; `ui/autopilot.js` and
-  `ui/start-lights.js`: Launch after the start;
+- `ui/scroll.js`: Pit stop, Launch, which starts the lights when the car still waits, and the chapters after it, which do not wait for them;
+  `ui/autopilot.js`, `ui/start-lights.js` and `ui/reaction-game.js`: Reflexes and Launch around the start;
+- `sim/lookahead.js`: `EV`, the moment that Corners, Straight and Braking are about;
 - `ui/sound.js`: `RIDE`, for a camera that does not travel with the car; `ui/hud.js`: `PREDICTS`, the chapters with the
-  "Next braking zone / corner" lines;
+  "Next Straight Mode / braking zone / corner" lines;
 - `tests/depth.cjs`: which chapters follow the car, and Pit stop.
 
-The chapters next to each other still matter for the picture: the camera moves in a straight line from one shot to the next, so check the
-new pairs after reordering (`npm run test:depth` looks at the steps between them).
+The chapters next to each other still matter for the picture: the camera goes around the car from one shot to the next (`around()`), never through
+it, so check the new pairs after reordering (`npm run test:depth` looks at the steps between them). `data-from` and `data-dwell` depend on the order too.
+
+### The car and the chapters
+
+The car never jumps between two shots that travel with it.
+
+- **Autopilot** leaves a chapter when its text can have been read *and* the car comes to `data-from` of the next one (`leaveAt()` in
+  `ui/autopilot.js`). So a chapter is about two thirds of a lap long, and whatever happened before evens out. A `data-dwell` that ends just
+  after the car has passed the place costs a whole lap: keep about 3 s to spare and check with `npm run test:autopilot`.
+- **A visitor who scrolls** comes at any time of the lap. Halfway through the scroll, while the camera is on its way, `arrive()` in
+  `sim/lookahead.js` looks when the moment of the chapter comes (`EV`). Within 12 s the car just drives on; otherwise the lap is
+  fast-forwarded to `data-from` (or `data-hand`) under a short dark wipe. Once per visit, never after the camera has settled, and not when
+  the chapter only passes by (`arrivals()` in `ui/scroll.js`).
+- **Pit stop** keeps its own cut. On autopilot the car is at the pit entry just then.
+- `?order=b` shows another order, only for comparing; to be removed.
+
+### The start
+
+There is one set of lights: the panels in Start and Reflexes, the gantry and the dome show `F1.lights`. In Reflexes a click (or Space) on the panel, or
+the autopilot after the reading time, starts them. After lights out the car waits up to 1 s for the visitor's click, which starts it; too early is a
+jump start and the lights begin again. Then the page goes on to Launch by itself, where the result is shown as well. Outside Reflexes the car
+leaves at lights out. Whoever scrolls past the game sees the lights and the launch from Launch.
 
 ## Page logic (`src/js`)
 
@@ -139,8 +162,8 @@ new pairs after reordering (`npm run test:depth` looks at the steps between them
   temperatures, ERS, active aero (Straight/Corner Mode) and a random change of sector grip every lap. The simulation
   step is `simStep(h)`; the car state lives in `car` (`F1.car`).
 - **`lookahead.js`** – `predict()` estimates when an event will happen; `STR` finds the start of the longest straight,
-  `BRKZ` the big stops, `CORZ` the hardest flat-out corner; `warp()` fast-forwards the simulation so the event lands
-  1–2 s after the cut (with a black flash on `#cut`).
+  `BRKZ` the big stops; `timeTo()` says when the car passes a place; `arrive()` fast-forwards the lap for a chapter reached by hand
+  (with a black flash on `#cut`), see [The car and the chapters](#the-car-and-the-chapters).
 
 ### `ui/` – the interface
 
@@ -148,14 +171,14 @@ new pairs after reordering (`npm run test:depth` looks at the steps between them
 - **`eras.js`** – the `ERAS` array (year, description, power) and its list in the Eras chapter.
 - **`hud.js`** – speed, gear, rev LEDs, g-meter, pedals, minimap, sector times, the "Live from the car" panels, the
   lap table on Finish. Updates every 40 ms.
-- **`start-lights.js`** – start-lights sequence (`startSequence()`, `F1.restart`), the "Watch the start again" button.
+- **`start-lights.js`** – start-lights sequence (`startSequence()`, `F1.restart`), its state `start.st`, jump start, the "Watch the start again" button.
 - **`scroll.js`** – chapter menu; `measure()` computes chapter anchors; `view.p` is the continuous chapter number the
   camera reads (`view.ps` is the smoothed version); `uiScale()` sets the UI scale `--s`; `updateView()` switches the
-  active chapter and triggers the `data-event` cuts.
-- **`autopilot.js`** – the `AP` object with modes `launch` (waits for lights out), `dwell`, `glide` (smooth eased
-  scroll) and `relaunch`. Mouse wheel, arrow keys or a click on the scrollbar take back control; the **A** key toggles
+  active chapter; `arrivals()` and `pitChapter()` decide about the cuts.
+- **`autopilot.js`** – the `AP` object with modes `lights` (waits for the car to start), `dwell` and `glide` (smooth eased
+  scroll). Mouse wheel, arrow keys or a click on the scrollbar take back control; the **A** key toggles
   autopilot. Also `toast()` and keyboard handling.
-- **`reaction-game.js`** – reaction test; the best time is stored in `localStorage` (`f1m-rx-best`).
+- **`reaction-game.js`** – the click that starts the car and its time; the best time is stored in `localStorage` (`f1m-rx-best`).
 - **`sound.js`** – the Sound button (off by default) and the link between the page and `audio/`: where the car is, which
   camera listens, whether it travels with the car.
 
@@ -199,12 +222,12 @@ sim/lookahead ─► core, sim/track, sim/pit-lane, sim/physics
 ui/* ─► core, state, sim/*   and each other (a cycle):
    hud ─► scroll        scroll ─► autopilot, reaction-game, start-lights
    autopilot ─► scroll, start-lights, reaction-game
-   start-lights ─► scroll, autopilot      reaction-game ─► autopilot      sound ─► autopilot, audio/*
+   start-lights ─► scroll, autopilot, reaction-game      reaction-game ─► scroll, autopilot, start-lights      sound ─► autopilot, audio/*
 audio/drivetrain ─► sim/physics
 ```
 
 The `ui/` modules import each other in a cycle because they are intertwined (autopilot drives the start lights,
-scrolling aborts the game, and so on). ES modules handle this with one condition: **top-level code of a `ui/` module
+the game starts the car and scrolls on, and so on). ES modules handle this with one condition: **top-level code of a `ui/` module
 may only use `core.js`, `state.js` and `sim/`**. Anything from another `ui/` module may only be used inside functions
 (event handlers, the frame loop). Otherwise a module can run before the one it reads from has initialised
 (`ReferenceError: Cannot access … before initialization`).
@@ -246,7 +269,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
 | `crew.js` | the crew with skeletons: one mechanic cloned 16 times, three clips per role (waiting, the stop by the clock of `F1.pit`, afterwards), and the helmets, wheel guns and wheels that follow the bones |
 | `hoses.js` | the air hoses from the gantry to the wheel guns, a curve that follows the hands |
-| `camera.js` | `pose(id)` – the shot for a chapter; smooth blends between chapters, a crane shot from Pit stop to Eras; `pitShot()` follows the car through the pit stop; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel. `camera.near` is as far out as the car and the ground allow, because it decides how fine the depth is far away |
+| `camera.js` | `pose(id)` – the shot for a chapter; smooth blends between chapters, around the car, a crane shot into Eras and out of it, through a place behind the car into the cockpit; `pitShot()` follows the car through the pit stop; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel. `camera.near` is as far out as the car and the ground allow, because it decides how fine the depth is far away |
 | `glare.js` | the numbers of the glare, shared with `ultra/glare.js`. See [Glare and haze](#glare-and-haze) |
 | `post.js` | classic post-processing: 4x multisampling and the glare |
 | `index.js` | entry point of the classic mode, loads the light models of the car and the pit lane |
