@@ -197,6 +197,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
     const { uv, normal: n } = (o.geometry = o.geometry.clone()).attributes, own = [windows(), windows()].map(x => Math.floor(x * 32) / 32);
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + own[0] + (Math.abs(n.getX(i)) > Math.abs(n.getZ(i)) ? 13 / 32 : 0), uv.getY(i) + own[1]);
   });
+  live.stand('dome', spots('dome'));
   for (const n of LANDMARKS) for (const p of spots(n)) { const g = single(n, p, n === 'ferris_wheel' ? far : skyline); if (n === 'ferris_wheel') { single(n, p, mirror); g.traverse(o => { if (o.name === 'wheel') wheel = o; }); } }
   far.add(buildGround(TR, { aniso, level: look.ground }));
   const city = joined(skyline); far.add(city); mirror.add(city.clone());

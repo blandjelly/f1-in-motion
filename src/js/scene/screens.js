@@ -4,7 +4,7 @@ import { onTop } from './util.js';
 /* ---------- live pictures on the screens around the track ----------
    Big screens, the timing tower, the boards of the start gantry and of the bridges, the light panels of the marshals and the dome. The
    numbers are those of the page's car (F1.car), so the circuit tells the same story as the dashboard. A picture is drawn again only
-   when somebody can read it, a few times a second, and never two in one frame. One material per name, named as the model that wears it.
+   when somebody can read it, a few times a second (the dome 20 times), and never two in one frame. One material per name, named as the model that wears it.
    logo(g, brand, x, y, height, ink) draws a brand of the sign atlas in one colour around x and returns its width */
 const FONT = '"Barlow Condensed", Impact, sans-serif', NAVY = '#0b1e46', ORANGE = '#ff5a1f', NAME = 'IN MOTION NIGHT CIRCUIT';
 const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -58,31 +58,62 @@ export function makeScreens({ TR, F1, look, aniso, logo }) {
     text(g, 'LAP ' + lap(), 36, h / 2 + 5, 92, ORANGE); text(g, clock(car.lapT), w - 36, h / 2 + 5, 92, '#ffd27a', 'right');
   });
 
-  /* ---- light panels of the marshals: red while the start lights are on, flashing green when the race begins, then green ---- */
+  /* ---- light panels of the marshals: red while the start lights are on, flashing green when the race begins. Then the track is clear and
+     they only glow a little: a bright green panel draws the eye away from the car ---- */
   add('marshal_post', 64, 64, look.screens, 0.25, 600, (g, w, h) => {
-    const red = F1.lights > 0, go = car.mode === 'race' && car.t < 12, off = (red || go) && Math.floor(performance.now() / 250) % 2;
-    g.fillStyle = '#04060a'; g.fillRect(0, 0, w, h); g.fillStyle = off ? '#0b1210' : red ? '#ff2414' : '#16c45a';
+    const red = F1.lights > 0, go = car.mode === 'race' && car.t < 6, off = (red || go) && Math.floor(performance.now() / 250) % 2;
+    g.fillStyle = '#04060a'; g.fillRect(0, 0, w, h); g.fillStyle = off ? '#0b1210' : red ? '#e02a1a' : go ? '#2f7350' : '#19352a';
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) g.fillRect(x * 8 + 1, y * 8 + 1, 6, 6);
   });
 
-  /* ---- the dome: slow bands of light with the number of the car, moved by update() ---- */
-  add('dome', 2048, 512, look.show, 0, 0, (g, w, h) => {
-    g.fillStyle = '#0a1040'; g.fillRect(0, 0, w, h); g.filter = 'blur(9px)';
-    const bands = 8, wave = y => 46 * Math.sin(y / h * 5) + y * 0.5;
-    for (let k = -2; k < bands + 1; k++) { g.fillStyle = ['#ff5a1f', '#2a62ff', '#b0288a', '#143a86'][(k + 8) % 4]; g.beginPath(); for (let y = 0; y <= h; y += 8) g.lineTo(k * w / bands + wave(y), y); for (let y = h; y >= 0; y -= 8) g.lineTo((k + 0.5) * w / bands + wave(y), y); g.fill(); }
-    g.filter = 'none'; const x = w / 2, y = h * 0.6; g.fillStyle = 'rgba(8,14,52,.8)'; g.beginPath(); g.ellipse(x, y, 330, 170, 0, 0, 7); g.fill(); text(g, '27', x, y + 8, 300, '#fff', 'center', 'italic 800');
+  /* ---- the dome: a show of light in four scenes that take turns, one wiped over the other from the foot to the crown. The race comes first:
+     the start lights, a green wave when they go out, a chequered flag when the car begins a new lap. The picture goes round the dome three
+     times, so every scene has to fit together at its left and right edge ---- */
+  const TAU = Math.PI * 2, SCENE = 7, WIPE = 0.9, BLUE = '#2458e6', PINK = '#b0288a', NIGHT = '#0a1244'; let now = 0;
+  const night = (g, w, h, fill = NIGHT) => { g.fillStyle = fill; g.fillRect(0, 0, w, h); };
+  const rings = (g, w, h, speed, n, inks) => { for (let k = 0; k < n; k++) { const u = now * speed + k / n, y = h * (1.25 - 1.5 * (u % 1)), long = h * 0.42 * 2 / n, gr = g.createLinearGradient(0, y, 0, y + long), ink = inks[(Math.floor(u) * n + n - k) % inks.length]; gr.addColorStop(0, ink); gr.addColorStop(0.3, ink); gr.addColorStop(1, ink + '00'); g.fillStyle = gr; g.fillRect(0, y, w, long); } };
+  const scenes = [
+    (g, w, h) => {   /* broad bands that run round the dome */
+      night(g, w, h); const at = now * w / 5 % w, lean = y => y * 0.55 + 22 * Math.sin(y / h * 5 - now * 1.4);
+      for (let k = -8; k < 5; k++) { g.fillStyle = [ORANGE, BLUE, PINK, BLUE][(k + 8) % 4]; g.beginPath(); for (let y = 0; y <= h; y += 16) g.lineTo(k * w / 4 + at + lean(y), y); for (let y = h; y >= 0; y -= 16) g.lineTo((k + 0.6) * w / 4 + at + lean(y), y); g.fill(); }
+    },
+    (g, w, h) => {   /* the number of the car between running arrows */
+      night(g, w, h); const step = w / 6, at = now * step * 1.6 % step; g.lineWidth = 16; g.lineJoin = 'miter';
+      for (const [y, dir, ink] of [[h * 0.26, 1, BLUE], [h * 0.9, -1, ORANGE]]) { g.strokeStyle = ink; for (let k = -1; k < 8; k++) { const x = (dir > 0 ? k * step + at : (k + 1) * step - at); g.beginPath(); g.moveTo(x - dir * 13, y - 24); g.lineTo(x + dir * 13, y); g.lineTo(x - dir * 13, y + 24); g.stroke(); } }
+      text(g, '27', w / 2, h * 0.6, 190 + 10 * Math.sin(now * 5), '#fff', 'center', 'italic 800');
+    },
+    (g, w, h) => { night(g, w, h); rings(g, w, h, 0.42, 3, [ORANGE, BLUE, PINK]); },   /* rings of light that climb to the crown */
+    (g, w, h) => {   /* bars that jump with the revs of the engine */
+      night(g, w, h, '#070c2c'); const n = 12, rows = 14, revs = Math.min(1, Math.max(0.15, (car.rpm - 3500) / 8500));
+      for (let c = 0; c < n; c++) { const high = rows * revs * (0.66 + 0.22 * Math.sin(now * 7 + c * 2.1) + 0.12 * Math.sin(now * 13 + c * 4.7)); for (let q = 0; q < high; q++) { g.fillStyle = q > 9 ? ORANGE : q > 5 ? PINK : BLUE; g.fillRect(c * w / n + 4, h - (q + 1) * h / rows + 4, w / n - 8, h / rows - 8); } }
+    }];
+  const lights = (g, w, h) => { night(g, w, h, '#14040a'); for (let k = 0; k < 5; k++) for (const y of [h * 0.5, h * 0.72]) { g.fillStyle = F1.lights > k ? '#ff2414' : '#34090d'; g.beginPath(); g.arc((k + 0.5) * w / 5, y, w * 0.08, 0, TAU); g.fill(); } };
+  const flag = (g, w, h) => {   /* the cloth waves: narrow strips, each a little higher or lower and lighter or darker than its neighbour */
+    const n = 8, a = w / n, strip = 6; for (let x = 0; x < w; x += strip) { const u = x / w * TAU * 2 - now * 6, dy = 16 * Math.sin(u), l = Math.round(205 + 50 * Math.cos(u)), light = `rgb(${l},${l},${l})`, c = Math.floor(x / a); for (let q = -1; q <= n; q++) { g.fillStyle = (q + c) % 2 ? light : '#080a12'; g.fillRect(x, q * a + dy, strip, a + 1); } }
+  };
+  add('dome', 384, 384, look.show, 0.05, 4000, (g, w, h) => {
+    if (F1.lights > 0) return lights(g, w, h);
+    if (car.mode === 'race' && car.t < 3.5) { night(g, w, h, '#062a1c'); return rings(g, w, h, 1.1, 3, ['#2fbf78']); }
+    if (car.mode === 'race' && car.lap > 1 && car.lapT < 8) return flag(g, w, h);
+    const k = Math.floor(now / SCENE), q = (now - k * SCENE - (SCENE - WIPE)) / WIPE; scenes[k % scenes.length](g, w, h); if (q <= 0) return;
+    const y = h * (1 - q); g.save(); g.beginPath(); g.rect(0, y, w, h); g.clip(); scenes[(k + 1) % scenes.length](g, w, h); g.restore(); g.fillStyle = '#fff'; g.fillRect(0, y - 5, w, 10);
   });
-  const show = all.dome; show.map.wrapS = THREE.RepeatWrapping; show.map.repeat.set(2, 1); show.polygonOffset = false;
+  const show = all.dome; show.map.wrapS = THREE.RepeatWrapping; show.map.repeat.set(3, 1); show.polygonOffset = false;   /* the middle of the second copy faces the start straight */
+  list.find(s => s.name === 'dome').high = true;   /* it can be seen in Eras too */
 
   return {
     materials: all, show,
     /* where a screen stands: positions of its copies */
     stand(name, at) { const s = list.find(q => q.name === name); if (s) s.at = at; },
+    places: name => list.find(q => q.name === name).at,   /* for the tests */
     update(dt, camera) {
-      if (!F1.reduce) show.map.offset.x = (show.map.offset.x + dt * 0.006) % 1;
+      if (!F1.reduce) now += dt;
+      const { x, y, z } = camera.position, m = camera.matrixWorld.elements;
+      /* near enough and not behind the camera; with some room, because a screen is large */
+      const seen = (s, p) => { const dx = p.x - x, dz = p.z - z, far = Math.hypot(dx, y, dz); return far < s.range && -(dx * m[8] - y * m[9] + dz * m[10]) > far * 0.25 - 80; };
       let next = null;
-      for (const s of list) { s.wait += dt; if (s.wait >= s.every && (!next || s.wait / s.every > next.wait / next.every) && s.at.some(p => (p.x - camera.position.x) ** 2 + (p.z - camera.position.z) ** 2 < s.range ** 2)) next = s; }
-      if (next && camera.position.y < 200) { next.wait = 0; next.draw(); }
+      for (const s of list) { s.wait += dt; if (s.wait >= s.every && (y < 200 || s.high) && (!next || s.wait / s.every > next.wait / next.every) && s.at.some(p => seen(s, p))) next = s; }
+      if (next) { next.wait = 0; next.draw(); }
     }
   };
 }
