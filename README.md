@@ -3,7 +3,7 @@
 A scroll-driven, interactive web page about the dynamics of Formula 1. An original 3D car (modelled in Blender, drawn with Three.js) laps an original
 floodlit night circuit in real time, while chapters explain the launch, top speed, braking, cornering g-forces, the
 hybrid power unit, pit stops and seven decades of history. It looks like a night-race TV broadcast, with live
-telemetry, a timing screen and a minimap driven by a simple physics model, an autopilot that plays the page like a
+telemetry, live screens around the track, a timing screen and a minimap driven by a simple physics model, an autopilot that plays the page like a
 film, and a start-lights reaction game.
 
 The car and circuit are original designs. This is an independent fan project, not affiliated with Formula 1, the FIA
