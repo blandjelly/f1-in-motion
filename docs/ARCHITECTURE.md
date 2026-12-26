@@ -109,7 +109,8 @@ The chapter number (its order in `<main>`, from 0) is used in several places:
   (airflow), `w(5)` Power (x-ray), `w(7)` Eras (racing-line trail, overhead view), `w(8)` Reflexes (cockpit
   camera); the lights and reflections follow the car and widen to the whole box around the pit stop;
 - `ui/scroll.js` finds Pit stop by its `id`; `ui/sound.js` and `scene/camera.js` (blends 5 → 6 and 6 → 7) use its number;
-- `ui/hud.js`: the "Next braking zone / corner" predictions only run in chapters 2–4.
+- `ui/hud.js`: the "Next braking zone / corner" predictions only run in chapters 2–4;
+- `tests/depth.cjs`: which chapters follow the car, Pit stop, and the steps between chapters.
 
 **When adding or reordering a chapter, update these numbers too.**
 
@@ -395,5 +396,5 @@ The output is not minified, so the built page stays readable. A new CSS file onl
 - Import cycle in `ui/`: top level of a module uses only `core`, `state`, `sim/` (see above).
 - The 3D scene imports nothing from the page logic – it only reads `window.F1`. That keeps the page working without 3D.
 - Add new scene elements that use `rnd()` at the end of the build order.
-- When changing chapter numbers or order, update `pose()` and the `w(k)` weights (see [Chapters](#chapters)).
+- When changing chapter numbers or order, update every place listed under [Chapters](#chapters).
 - When changing the model in `sim/physics.js`, run `npm run test:model` and fix the numbers in the chapter texts.

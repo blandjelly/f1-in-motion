@@ -10,6 +10,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): npm commands, repo layout, "I want to… → where" table, publishing the artifact
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): load order, the `window.F1` object, module map of `sim/`, `ui/`, `scene/`, chapters, CSS
 - [docs/TESTING.md](docs/TESTING.md): Playwright tests and console handles
+- `../handoff.md`: what comes next and the problems that can come back; read it before starting a new part
 
 ## Commands
 
@@ -51,7 +52,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - The start lights begin with the first scroll or the autopilot, never by themselves and never before the page is loaded (`ui/start-lights.js`).
 - Draw calls are the limit in both modes, not triangles: merge by material, bake the crowd, leave no empty groups behind.
 - The build order in `scene/world.js` fixes the seeded `rnd()` sequence: add new random elements at the end.
-- The chapter number (order of `<section>` in `<main>`) ties together `pose()` in `scene/camera.js` and the `w(k)` weights in `scene/world.js`.
+- The chapter number (order of `<section>` in `<main>`) ties together `pose()` and the blends in `scene/camera.js`, the `w(k)` weights in `scene/world.js`, `RIDE` in `ui/sound.js`, `ui/hud.js` and `tests/depth.cjs`.
 - CSS dimensions always as `calc(Npx*var(--s))`.
 - Changing `PH` in `sim/physics.js` → `npm run test:model` and fix the numbers in the chapter texts.
 - Changing the page content → update `<meta name="claude:search">` in `src/index.html`.
@@ -59,7 +60,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 ## Publishing
 
 Artifact: https://claude.ai/artifact/GzZzfvutsFaM58Lerg1Dgb. Leave it alone until the user asks: it still holds the version
-without the car model, and how to publish the page with `dist/assets/` is decided at the end of the ultra mode work.
+without the car model, and how to publish the page with `dist/assets/` is not decided yet.
 
 ## Git
 
@@ -73,5 +74,6 @@ The commit author is set locally to the GitHub noreply address.
 2. Done: the ultra graphics mode on WebGPU with the full car model.
 3. Done: night lighting and post-processing for ultra (floodlights as real lights, reflections, temporal antialiasing, motion blur).
 4. Done: the pit lane from Blender models with an animated crew, and light versions of all of it for classic.
-5. In progress: grandstands, trackside and city (`../surroundings-plan.md`). All models are done, with live screens, glare and haze. Still to do: fireworks, together with a new ending sequence.
-6. Later: publishing.
+5. Done: grandstands, trackside, city and landmarks (`../surroundings-plan.md`), with live screens, glare, sky and haze.
+6. Next: a new order of the chapters with smoother transitions and a new ending, then fireworks. The user plans it in a separate chat.
+7. Later: publishing.

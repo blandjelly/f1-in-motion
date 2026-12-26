@@ -62,10 +62,10 @@ page; `?gfx=ultra` or `?gfx=classic` in the address overrides the stored choice,
 ultra cannot run (no WebGPU, no suitable graphics card, a failed download, a lost device), the page goes back to classic and
 says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 
-## Surroundings under construction
+## Adding a model to the surroundings
 
-All models of the surroundings are finished and show to everyone. `?env=mockup` in the address adds those left out of `READY` in
-`env-layout.js`, for the next model that starts as a grey box; it goes together with `gfx=ultra`. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#surroundings).
+The surroundings are finished. A new model can start as a grey box: leave it out of `READY` in `env-layout.js`, and it shows only with
+`?env=mockup` in the address, which goes together with `gfx=ultra`. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#surroundings).
 
 ## Repository layout
 
