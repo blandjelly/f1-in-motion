@@ -4,8 +4,7 @@
 const { launch2d, open } = require('./_page.cjs');
 let bad = 0;
 const check = (what, ok, got) => { if (!ok) bad++; console.log(ok ? 'ok    ' : 'FAILED', what, JSON.stringify(got)); };
-const PIT = 7;   // the chapter's place in the top bar, from 1
-const go = (p, n) => p.click(`#rail button:nth-child(${n})`);
+const go = (p, id) => p.click(`#rail [data-ch=${id}]`);
 const race = p => p.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; F1.car.mode = 'race'; });
 // every frame: does the car stand, how far did it jump, how often was it sent into the pit lane
 const watch = p => p.evaluate(() => {
@@ -23,30 +22,30 @@ const watch = p => p.evaluate(() => {
 });
 const cases = {
   async stay(p) {
-    await race(p); await watch(p); await go(p, PIT); await p.waitForTimeout(24000);
+    await race(p); await watch(p); await go(p, 'pit'); await p.waitForTimeout(24000);
     const w = await p.evaluate(() => ({ ...__w, on: F1.pit.on, kmh: Math.round(F1.car.v * 3.6), shown: document.querySelector('#lvPitT').textContent }));
     check('one stop, not repeated while the chapter stays open', w.entries === 1 && w.stops === 1 && !w.on, w);
     check('it stands for 2.1 s and keeps to 80 km/h in the lane', Math.abs(w.still - 2.1) < 0.15 && w.maxLane < 80.5 && w.shown === '2.10 s', w);
     check('the dashboard shows the car in the pit lane', w.seen > 100 && w.wrong / w.seen < 0.03, { wrong: w.wrong, seen: w.seen });
     check('the car goes back to the track without a jump', w.jump < 1, w.jump);
-    await go(p, PIT + 1); await p.waitForTimeout(3500); await go(p, PIT); await p.waitForTimeout(3500);
+    await go(p, 'eras'); await p.waitForTimeout(3500); await go(p, 'pit'); await p.waitForTimeout(3500);
     check('coming back from Eras starts a new one', await p.evaluate(() => __w.entries === 2 && F1.pit.on), await p.evaluate(() => __w.entries));
   },
   async back(p) {
-    await race(p); await watch(p); await go(p, PIT); await p.waitForTimeout(5000);
+    await race(p); await watch(p); await go(p, 'pit'); await p.waitForTimeout(5000);
     const on = await p.evaluate(() => F1.pit.on);
-    await go(p, PIT - 1); await p.waitForTimeout(3500);
+    await go(p, 'power'); await p.waitForTimeout(3500);
     check('going back to Power ends it', on && await p.evaluate(() => !F1.pit.on && F1.car.v > 10), on);
-    await go(p, PIT); await p.waitForTimeout(4000); await go(p, 4); await p.waitForTimeout(6000);
+    await go(p, 'pit'); await p.waitForTimeout(4000); await go(p, 'braking'); await p.waitForTimeout(6000);
     const c = await p.evaluate(() => ({ on: F1.pit.on, entries: __w.entries }));
     check('Braking after it is on the track', !c.on && c.entries === 2, c);
   },
   async passing(p) {
-    await race(p); await watch(p); await go(p, 10); await p.waitForTimeout(4500); await go(p, 2); await p.waitForTimeout(4500);
+    await race(p); await watch(p); await go(p, 'finish'); await p.waitForTimeout(4500); await go(p, 'launch'); await p.waitForTimeout(4500);
     check('gliding past the chapter starts nothing', await p.evaluate(() => __w.entries === 0), await p.evaluate(() => __w));
   },
   async grid(p) {
-    await watch(p); await go(p, PIT); await p.waitForTimeout(4500);
+    await watch(p); await go(p, 'pit'); await p.waitForTimeout(4500);
     const s = await p.evaluate(() => ({ mode: F1.car.mode, on: F1.pit.on, lights: F1.lights, status: document.querySelector('#status').textContent }));
     check('from the grid it does not wait for the start lights', s.mode === 'race' && s.on && s.lights === 0, s);
     await p.evaluate(() => F1.restart()); await p.waitForTimeout(500);

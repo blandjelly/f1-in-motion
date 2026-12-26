@@ -16,11 +16,11 @@ const { launch2d, open } = require('./_page.cjs');
 
   // Whoever goes past the start does not wait for the lights: the chapter starts the car and cuts to its place
   await p.evaluate(() => { window.__cuts = 0; new MutationObserver(() => { if (document.getElementById('cut').classList.contains('go')) __cuts++; }).observe(document.getElementById('cut'), { attributes: true }); });
-  await p.evaluate(() => F1.restart()); await p.click('#rail button:nth-child(4)'); await p.waitForTimeout(3500);
+  await p.evaluate(() => F1.restart()); await p.click('#rail [data-ch=braking]'); await p.waitForTimeout(3500);
   say('Braking chapter before lights out: car', await p.evaluate(() => F1.car.mode), '| cuts', await p.evaluate(() => __cuts));
 
   // Reaction test
-  await p.click('#rail button:nth-child(9)'); await p.waitForTimeout(3500);
+  await p.click('#rail [data-ch=reflex]'); await p.waitForTimeout(3500);
   await p.click('#rxPad', { button: 'right' }); await p.waitForTimeout(200);
   say('Right click on the lights is ignored:', await p.textContent('#rxMsg'));
   await p.focus('#rxPad'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
@@ -33,13 +33,13 @@ const { launch2d, open } = require('./_page.cjs');
   await p.keyboard.press('Space'); await p.waitForTimeout(200);
   say('Space at lights out with another button focused:', await p.textContent('#rxMsg'), '| autopilot', await p.getAttribute('#auto', 'aria-pressed'));
   await p.click('#rxPad'); await p.waitForTimeout(1200);
-  await p.click('#rail button:nth-child(2)'); await p.waitForTimeout(3000);
+  await p.click('#rail [data-ch=launch]'); await p.waitForTimeout(3000);
   say('Leaving the chapter mid-test resets it:', await p.textContent('#rxMsg'));
 
   say('Links:', await p.evaluate(() => [...document.querySelectorAll('.src a')].map(a => a.target + ' ' + a.rel).join(', ')));
   await p.waitForFunction(() => document.body.classList.contains('no3d'), null, { timeout: 25000 }).catch(() => {});
-  for (const [n, name] of [[2, 'Launch'], [8, 'Eras'], [10, 'Finish']]) {
-    await p.click(`#rail button:nth-child(${n})`); await p.waitForTimeout(3200);
+  for (const [id, name] of [['launch', 'Launch'], ['eras', 'Eras'], ['finish', 'Finish']]) {
+    await p.click(`#rail [data-ch=${id}]`); await p.waitForTimeout(3200);
     say(`"3D could not start" message on ${name}:`, await p.evaluate(() => +getComputedStyle(document.getElementById('load')).opacity > 0.5 ? 'shown' : 'hidden'));
   }
   say('errors:', errors.join(' | ') || 'none');

@@ -1,6 +1,6 @@
 import { F1, $, $$, clamp, reduce } from '../core.js';
 import { car } from '../sim/physics.js';
-import { secs, anchors, measure } from './scroll.js';
+import { secs, chapter, anchors, measure } from './scroll.js';
 import { startSequence } from './start-lights.js';
 import { rxActive, rxHit } from './reaction-game.js';
 
@@ -46,11 +46,11 @@ function apStep(now) {
   } else if (AP.mode === 'launch' && AP.on) {
     autoBtns.forEach(b => b.style.setProperty('--w', ((F1.lightsOut ? 1 : F1.lights / 5) * 100).toFixed(1) + '%'));
     nextEl.textContent = F1.lightsOut ? 'Away!' : F1.lights ? `Light ${F1.lights} of 5` : 'Waiting for the lights';
-    if (F1.lightsOut && car.t > 2.4) { nextEl.textContent = 'Driving to Launch'; glideTo(anchors[1], () => dwellAt(1)); }
+    if (F1.lightsOut && car.t > 2.4) { const i = chapter('launch'); nextEl.textContent = `Driving to ${secs[i].dataset.name}`; glideTo(anchors[i], () => dwellAt(i)); }
   } else if (AP.mode === 'relaunch' && AP.on) {
     autoBtns.forEach(b => b.style.setProperty('--w', ((F1.lightsOut ? 1 : F1.lights / 5) * 100).toFixed(1) + '%'));
     nextEl.textContent = F1.lightsOut ? 'Away!' : F1.lights ? `Light ${F1.lights} of 5` : 'Waiting for the lights';
-    if (F1.lightsOut && car.t > 3.5) { dwellAt(1); AP.dwell = 5000; }
+    if (F1.lightsOut && car.t > 3.5) { dwellAt(chapter('launch')); AP.dwell = 5000; }
   } else if (AP.mode === 'dwell' && AP.on) {
     const k = clamp((now - AP.t0) / AP.dwell, 0, 1);
     autoBtns.forEach(b => b.style.setProperty('--w', (k * 100).toFixed(1) + '%'));

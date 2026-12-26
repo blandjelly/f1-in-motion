@@ -1,7 +1,7 @@
 import { F1, $, $$ } from '../core.js';
 import { ui } from '../state.js';
 import { car, resetCar, launchCar, simStep } from '../sim/physics.js';
-import { anchors } from './scroll.js';
+import { anchors, chapter } from './scroll.js';
 import { AP, glideTo } from './autopilot.js';
 
 /* ---------- start lights ----------
@@ -41,8 +41,8 @@ F1.restart = startSequence;
 relaunch.addEventListener('click', () => {
   startSequence();
   if (!AP.on) return;
-  const hold = () => { AP.mode = 'relaunch'; AP.i = 1; };
-  if (Math.abs(scrollY - anchors[1]) > 6) glideTo(anchors[1], hold, 900); else hold();
+  const i = chapter('launch'), hold = () => { AP.mode = 'relaunch'; AP.i = i; };
+  if (Math.abs(scrollY - anchors[i]) > 6) glideTo(anchors[i], hold, 900); else hold();
 });
 F1.onReady = () => { if (begun && car.mode === 'grid') startSequence(); };
 addEventListener('scroll', () => { if (!begun && car.mode === 'grid' && scrollY > 4) startSequence(); }, { passive: true });

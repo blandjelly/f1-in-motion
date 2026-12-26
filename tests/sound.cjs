@@ -39,7 +39,7 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
     await p.evaluate(i => { document.querySelectorAll('main .ch')[i].scrollIntoView({ block: 'center' }); F1.view.ps = i; }, i);
     await p.waitForTimeout(500);
     const r = await p.evaluate(async () => ({ ...await __level(900), m: Math.round(F1.sound.info.distance), pitch: +F1.sound.info.pitch.toFixed(2) }));
-    check(ids[i].padEnd(9), !r.bad && r.db > (i === 6 || i === 7 ? -80 : -50) && r.peak < 4 && (r.pitch === 1 || (three && i === 6)), JSON.stringify(r));
+    check(ids[i].padEnd(9), !r.bad && r.db > (['pit', 'eras'].includes(ids[i]) ? -80 : -50) && r.peak < 4 && (r.pitch === 1 || (three && ids[i] === 'pit')), JSON.stringify(r));
   }
 
   await p.evaluate(() => F1.warp('straight'));   // out of the pit lane, or it would stay in first gear
