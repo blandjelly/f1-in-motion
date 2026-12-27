@@ -18,9 +18,13 @@ const FACADE = { color: new THREE.Color(1, 0.96, 0.9), power: 26, angle: 1.3, pe
 const UPSTAIRS = { color: new THREE.Color(1, 0.96, 0.9), power: 120, angle: 0.85, penumbra: 1, reach: 16 };
 const STAND = { color: new THREE.Color(1, 0.95, 0.88), power: 170, angle: 1.15, penumbra: 0.9, reach: 45 };
 /* the four panels of the LED boards, see ledT in textures.js; one light per 6 m panel, LED_N on each side of the track */
-const PANELS = [[1, 0.09, 0.05], [0.16, 0.16, 0.17], [0.75, 0.5, 0.48], [0.1, 0.3, 1]].map(c => new THREE.Color(...c));
+const PANELS = [[1, 0.09, 0.05], [0.16, 0.16, 0.17], [0.5, 0.42, 0.45], [0.1, 0.3, 1]].map(c => new THREE.Color(...c));
+/* a weak light from the camera's side, high up: the glow of a whole lit circuit, which the lamps alone do not give. Without it the side of the car that faces the
+   camera is a black shape. SOFT: its light on the car, as MAST_LIGHT */
+const SOFT = 0.34, HOT = 0.06;   /* HOT: the light of a glowing brake disc on its rim, in candela */
 const LED_N = 32, LED_STEP = 3, LED_POWER = 34;
 
+const UP = new V3(0, 1, 0);
 export function createNight({ scene, TR, M, circuit, car, pit, env }, reflections) {
   const pitAt = pit.at, MOVERS = ['Body', 'SteeringRack', 'SteeringWheel', 'RearWing_Flap_Pivot', 'FrontWing_Flaps_Pivot', ...['FL', 'FR', 'RL', 'RR'].flatMap(w => ['Wheel_' + w, `Wheel_${w}_Spin`, `Wheel_${w}_Still`])];
   addStandIns(car.root, MOVERS, 'car');
@@ -110,16 +114,24 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
   const rear = new THREE.SpotLight(0xff1a0a, 0, 9, 1.35, 1), start = new THREE.PointLight(0xff2a12, 0, 40); group.add(rear, rear.target, start);
   start.position.copy(at(-1, 0, 5.8));
 
+  const soft = new THREE.SpotLight(new THREE.Color(0.93, 0.95, 1), 0, 40, 0.5, 1), side = new V3(); group.add(soft, soft.target);
+  const discs = car.wheelPos.map(() => { const l = new THREE.PointLight(0xff6a1c, 0, 0.8); group.add(l); return l; });
+
   reflections.build(scene, M, [pit.site && pit.site.mirror, env && env.mirror].filter(Boolean));
   return {
     lamps,
-    update({ dt, focus, index, inPit, carRoot, blink, startLights, wEra }) {
+    update({ dt, camera, temps, focus, index, inPit, carRoot, blink, startLights, wEra }) {
       subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 8.5 : 6.2, inPit);
       shareShadows(focus);
       placeLeds(index);
-      rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = blink ? 7 : 0;
+      rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = blink ? 4 : 0;
       start.intensity = startLights * 14;
       placeCar(carRoot);
+      /* a quarter turn away from the camera, so that it does not look like a flash; none in the cockpit and far away */
+      side.copy(camera.position).sub(carRoot.position).setY(0); const away = side.length();
+      side.normalize().applyAxisAngle(UP, 0.6); soft.position.copy(carRoot.position).addScaledVector(side, 9).setY(8); soft.target.position.copy(carRoot.position).setY(0.5);
+      soft.intensity = SOFT * 150 * sstep(2, 5, away) * sstep(90, 30, away);
+      discs.forEach((l, k) => { const [x, z] = car.wheelPos[k]; l.position.set(x, 0.36, z * 1.06).applyMatrix4(carRoot.matrixWorld); l.intensity = HOT * sstep(380, 640, temps[k]); });
       glow.intensity = lerp(0.12, 0.8, wEra);   /* from far above the roofs of the city would be black */
       if (wEra < 1) reflections.update(dt, focus);
     }

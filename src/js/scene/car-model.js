@@ -57,6 +57,25 @@ function splitRim(model, tag) {
   rim.geometry = part(keep); rim.parent.add(sp);
 }
 
+/* a hot disc glows most in the middle of the band where the pads touch it, less at its rim and its bell. The places in the picture go by the distance from the axle */
+let heat = null;
+function heatMap(disc, spin, material) {
+  const g = disc.geometry;
+  if (!g.attributes.uv3) {
+    const pos = g.attributes.position, v = new V3(), to = new THREE.Matrix4().copy(spin.matrixWorld).invert().multiply(disc.matrixWorld);
+    const r = Float32Array.from({ length: pos.count }, (_, i) => { v.fromBufferAttribute(pos, i).applyMatrix4(to); return Math.hypot(v.y, v.z); }), most = r.reduce((a, b) => Math.max(a, b)), least = r.reduce((a, b) => Math.min(a, b)), uv = new Float32Array(pos.count * 2).fill(0.5);
+    r.forEach((x, i) => { uv[i * 2] = (x - least) / (most - least); });
+    g.setAttribute('uv3', new THREE.BufferAttribute(uv, 2));
+  }
+  if (!heat) {
+    const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 128; c.height = 4;
+    const f = q.createLinearGradient(0, 0, 128, 0); for (const [at, l] of [[0, 18], [0.25, 45], [0.5, 78], [0.7, 100], [0.86, 82], [1, 38]]) f.addColorStop(at, `rgb(${l}%,${l}%,${l}%)`);
+    q.fillStyle = f; q.fillRect(0, 0, 128, 4);
+    heat = new THREE.CanvasTexture(c); heat.colorSpace = THREE.SRGBColorSpace; heat.channel = 3;
+  }
+  material.emissiveMap = heat; material.emissiveIntensity = 0;
+}
+
 /* ten spokes at speed: a dished ring whose opacity is the share of each radius the spokes cover */
 function blurRing(w, side) {
   const face = w / 2 - 0.055, prof = [[0.07, -0.034], [0.11, -0.022], [0.14, -0.016], [0.17, -0.01], [0.209, -0.012]], seg = 48;
@@ -118,7 +137,7 @@ export function makeModelCar(asset, opt = {}) {
     const discMesh = materialOf(spin, 'M_Brake_Disc'), bell = materialOf(spin, 'M_Titanium');
     for (const o of [discMesh, bell]) if (o) hub.attach(o);
     const discM = discMesh.material = ownMat(discMesh.material, 'disc' + k);
-    discM.emissive.set(1, 0.32, 0.06); discM.emissiveIntensity = 0;
+    heatMap(discMesh, spin, discM);
     materialOf(spin, 'M_Tyre_Band').material = bandM;
     const text = materialOf(spin, 'M_Decal'); text.material = textM;
     const blurM = new THREE.MeshStandardMaterial({ color: 0x1d2026, metalness: 0.8, roughness: 0.42, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
@@ -178,12 +197,12 @@ export function makeModelCar(asset, opt = {}) {
     /* a stiff ground-effect car: small angles, or the floor would dip into the track */
     body.rotation.z = pitch * 0.35; body.rotation.x = roll * 0.5;
     steer = clamp(steer, -STEER_MAX, STEER_MAX);
-    const blurK = clamp((v - 6) / 12, 0, 1);
+    const blurK = clamp((v - 3) / 6, 0, 1);   /* ten spokes: above 9 m/s a camera sees no single one any more */
     wheels.forEach((w, k) => {
       w.spin.rotation.x = (w.spin.rotation.x + v / w.r * dt) % (Math.PI * 2); w.still.rotation.x = -w.spin.rotation.x; if (blurK < 1) w.hub.rotation.x = w.spin.rotation.x;
       if (w.front) w.steer.rotation.y = steer;
       w.blur.visible = blurK > 0; w.blur.material.opacity = blurK; w.spokes.visible = blurK < 0.98;
-      if (temps) w.discM.emissiveIntensity = sstep(400, 640, temps[k]) * 7;   /* the model's discs peak at about 590 °C */
+      if (temps) { const heat = sstep(380, 640, temps[k]); w.discM.emissiveIntensity = heat * 8; w.discM.emissive.setRGB(1, lerp(0.05, 0.42, heat), 0.09 * heat * heat); }   /* dark red, orange, yellow; the model's discs peak at about 590 °C */
     });
     textM.opacity = lerp(1, 0.12, blurK);
     rack.position.x = 0.09 * Math.sin(steer); steeringWheel.rotation.z = -steer * 4; setArms(steer);

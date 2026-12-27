@@ -5,8 +5,8 @@
    main pass     the lit scene, then haze around the lamps
    finish        temporal antialiasing, motion blur, glare of the lens, tone mapping and grading */
 import * as THREE from 'three/webgpu';
-import { Fn, Loop, atan, builtinIndirectSpecularContext, dot, float, interleavedGradientNoise, max, metalness, mix, mrt, normalView, packNormalToOctahedral, pass, perspectiveDepthToViewZ,
-  renderOutput, roughness, rtt, sample, screenCoordinate, screenUV, select, smoothstep, sqrt, uniform, uniformArray, unpackOctahedralToNormal, uv, vec2, vec3, vec4, velocity, velocityViewZ } from 'three/tsl';
+import { Fn, Loop, atan, builtinIndirectSpecularContext, dot, float, getViewPosition, interleavedGradientNoise, max, metalness, mix, mrt, normalView, packNormalToOctahedral, pass, perspectiveDepthToViewZ,
+  renderOutput, roughness, rtt, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, sqrt, uniform, uniformArray, unpackOctahedralToNormal, uv, vec2, vec3, vec4, velocity, velocityViewZ, viewZToPerspectiveDepth } from 'three/tsl';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
 import { temporalReproject } from 'three/addons/tsl/display/TemporalReprojectNode.js';
@@ -16,6 +16,7 @@ import { REAL, STAND_IN } from './stand-ins.js';
 import { glare } from './glare.js';
 
 const HAZE_N = 16, HAZE = 0.0001, SHUTTER = 1 / 125, TAPS = 16;
+const LENS = { fringe: 0.0018, dark: 0.3, grain: [3.4, 1.2], colour: 1.22 };   /* colour fringes and darkening towards the corners; grain in shadows and in lights, in steps of 255; saturation */
 
 export function createOutput(renderer, scene, camera, night, reflections) {
   const pipeline = new THREE.RenderPipeline(renderer);
@@ -59,21 +60,27 @@ export function createOutput(renderer, scene, camera, night, reflections) {
   });
   const lit = main.getTextureNode('output');
   const smooth = traa(vec4(lit.rgb.add(haze()), 1), D, motion, camera);
+  /* Three.js compares the depth of each point with the old one as if the world stood still. The car travels with the camera, so its old depth
+     would look a metre or more off in every frame and its edges would never become smooth. The pre-pass knows how far each point really moved */
+  const past = smooth._reprojection, historyUV = past.getHistoryUV; let moved;
+  past.getHistoryUV = (at, texel) => { moved = motion.load(texel).z; return historyUV.call(past, at, texel); };
+  past.getPreviousDepth = (at, range) => viewZToPerspectiveDepth(getViewPosition(at, past.previousDepthNode.sample(at).r, past.previousCameraProjectionMatrixInverse).z.add(moved), range.x, range.y);
   /* The camera is shifted by a part of a pixel in every frame, and the frames together make smooth edges. High above the track walls and
      kerbs are thinner than a pixel: they would be hit in one frame and missed in the next. Smaller shifts there: STEADY times */
   const STEADY = 5, shift = smooth.setViewOffset; let steadier = 1;
   smooth.setViewOffset = function (w, h) { shift.call(this, w * steadier, h * steadier); };
 
-  /* ---- motion blur along each pixel's own path during the exposure. Only what lies at the same distance or moves the
-          same way takes part, so the car and the background racing past it do not smear into each other ---- */
+  /* ---- motion blur along each pixel's own path during the exposure. Only what moves the same way takes part, or what
+          moves differently at the same distance, like a wheel: the car, which stands still in the picture, does not smear into the road beside it ---- */
   const uShutter = uniform(0), uTaps = uniform(TAPS, 'int'), depthAt = at => perspectiveDepthToViewZ(D.sample(at).r, view.near, view.far).negate(), pathAt = at => motion.sample(at).xy.mul(vec2(0.5, -0.5)).mul(uShutter);
   const blurred = Fn(() => {
     const here = uv(), path = pathAt(here).toVar(), len = path.length().toVar();
     path.mulAssign(float(0.045).div(max(len, 0.045))); len.assign(len.min(0.045));
-    const depth = depthAt(here).toVar(), mine = pathAt(here).toVar(), first = smooth.sample(here).rgb.toVar(), sum = first.toVar(), weight = float(1).toVar(), shift = interleavedGradientNoise(screenCoordinate.xy).sub(0.5);
+    const depth = depthAt(here).toVar(), mine = pathAt(here).toVar(), first = smooth.sample(here).rgb.toVar(), sum = first.toVar(), weight = float(1).toVar(), shift = interleavedGradientNoise(screenCoordinate.xy).sub(0.5), edge = vec2(2.5).div(screenSize).toVar();
     Loop({ start: 0, end: uTaps, type: 'int' }, ({ i }) => {
       const at = here.add(path.mul(float(i).add(0.5).add(shift).div(float(uTaps)).sub(0.5)));
-      const sameThing = depthAt(at).sub(depth).abs().lessThan(depth.mul(0.04)), sameWay = pathAt(at).sub(mine).length().lessThan(mine.length().mul(0.5));
+      const other = pathAt(at).toVar(), sameThing = depthAt(at).sub(depth).abs().lessThan(depth.mul(0.04)).and(other.length().greaterThan(mine.length().mul(0.3))), along = p => p.sub(mine).length().lessThan(mine.length().mul(0.5));
+      const sameWay = along(other).and(along(pathAt(at.add(edge)))).and(along(pathAt(at.sub(edge))));   /* a smoothed edge of the car reaches a pixel or two into the road */
       const w = select(sameThing.or(sameWay), 1, 0);
       sum.addAssign(smooth.sample(at).rgb.mul(w)); weight.addAssign(w);
     });
@@ -81,15 +88,18 @@ export function createOutput(renderer, scene, camera, night, reflections) {
   });
   const picture = rtt(blurred());
 
-  /* ---- glare (glare.js), tone mapping, grading and a little grain, which also hides steps in the dark sky ---- */
-  const glow = glare(picture);
+  /* ---- glare (glare.js), tone mapping, grading and what a lens and a sensor add: faint colour fringes and darker corners, and grain, which also
+          hides steps in the dark sky ---- */
+  const glow = glare(picture), uFrame = uniform(0);
   const graded = Fn(() => {
-    const c = renderOutput(vec4(picture.rgb.add(glow.rgb), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb.toVar();
+    const off = uv().sub(0.5).toVar(), far = dot(off, off).mul(2).toVar(), split = off.mul(far).mul(LENS.fringe).toVar();   /* far: 0 in the middle, 1 in the corners */
+    const seen = vec3(picture.sample(uv().sub(split)).r, picture.sample(uv()).g, picture.sample(uv().add(split)).b);
+    const c = renderOutput(vec4(seen.add(glow.rgb).mul(far.mul(far).mul(LENS.dark).oneMinus()), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb.toVar();
     const light = dot(c, vec3(0.2126, 0.7152, 0.0722)).toVar();
-    c.assign(mix(vec3(light), c, 1.3));
+    c.assign(mix(vec3(light), c, LENS.colour));
     c.assign(mix(c, c.mul(c).mul(vec3(3).sub(c.mul(2))), 0.6));                      /* contrast */
     c.addAssign(mix(vec3(-0.006, 0.0, 0.012), vec3(0.012, 0.004, -0.012), smoothstep(0.05, 0.7, light)));   /* cool shadows, warm lamps */
-    return vec4(c.add(interleavedGradientNoise(screenCoordinate.xy).sub(0.5).mul(1.6 / 255)), 1);
+    return vec4(c.add(interleavedGradientNoise(screenCoordinate.xy.add(uFrame.mul(5.588238))).sub(0.5).mul(mix(float(LENS.grain[0]), LENS.grain[1], smoothstep(0, 0.6, light))).div(255)), 1);
   });
   pipeline.outputNode = graded();
 
@@ -110,6 +120,7 @@ export function createOutput(renderer, scene, camera, night, reflections) {
       view.eye.value.copy(eye.setFromMatrixPosition(camera.matrixWorld));
       setHaze();
       steadier = THREE.MathUtils.lerp(1, STEADY, THREE.MathUtils.smoothstep(eye.y, 300, 1200));
+      if (!window.F1.reduce) uFrame.value = (uFrame.value + 1) % 64;
       uShutter.value = window.F1.reduce || dt <= 0 ? 0 : Math.min(1, SHUTTER / dt);
       pipeline.render();
     },
