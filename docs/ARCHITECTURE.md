@@ -375,8 +375,13 @@ past without a jump. Everything that depends on brightness (`MAST_LIGHT`, `PIT`,
 1. the shadow maps, and 30 times a second the reflections around the car;
 2. the pre-pass: depth, normals, roughness and motion of all solid surfaces;
 3. screen-space reflections at half size, smoothed over time and space. Where a ray finds nothing, the cube texture is used;
-4. the picture itself, lit by all lamps and the reflections;
-5. haze around the lamps, temporal antialiasing, motion blur, glare, tone mapping, colour grading, and what a lens adds: darker corners, faint colour fringes, grain (`LENS`).
+4. the shade of every pixel in one texture: the soft shadows of three lamps and the ambient occlusion;
+5. the picture itself, lit by all lamps and the reflections;
+6. haze around the lamps, temporal antialiasing, motion blur, glare, tone mapping, colour grading, and what a lens adds: darker corners, faint colour fringes, grain (`LENS`).
+
+**Start-up.** The materials read the shade and the reflections as plain textures (`screenShade` in `shadows.js`). A node with a pass behind it, such as `rtt()`,
+`ao()` or `getTextureNode()` of an effect, is set up again for every material that uses it: that used to take half of the 14 seconds of loading. While the
+page loads, everything is also drawn once, so that the first look at an object does not stop the picture.
 
 **Corners and gaps.** Most lamps cast no shadow, so their light would leak everywhere. `post.js` finds how much of its surroundings each point sees
 (GTAO, half a metre around); the materials take less light from all sides there, and `lighting.js` takes less from the lamps without shadows (`LEAK`).

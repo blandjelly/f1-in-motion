@@ -1,8 +1,11 @@
 /* ---------- shadows with the softness of a real lamp ----------
    A floodlight is a metre or two wide, so a shadow is sharp where the tyre stands on the ground and soft under the rear wing. For each point the
    filter first looks how far above it the things that cover the lamp are, then blurs the edge by as much as such a lamp would (PCSS). The few samples
-   are turned differently in every frame, and the antialiasing over time joins them into a smooth edge. */
-import { Fn, If, Loop, float, interleavedGradientNoise, ivec2, reference, renderGroup, screenCoordinate, select, texture, uniform, vogelDiskSample } from 'three/tsl';
+   are turned differently in every frame, and the antialiasing over time joins them into a smooth edge.
+   All of this happens once, for the whole picture (screenShade), and the materials only read the result. As a part of every material, as Three.js does
+   it, the filter would make the shaders so long that the page takes seconds more to start. */
+import * as THREE from 'three/webgpu';
+import { Fn, If, Loop, context, float, interleavedGradientNoise, ivec2, reference, renderGroup, screenCoordinate, screenUV, select, shadow, texture, uniform, vec4, vogelDiskSample } from 'three/tsl';
 
 const SEARCH = 10, SAMPLES = 14, TALL = 2.4;   /* TALL: the height in metres up to which things get the right softness */
 const LEAST = 0.007;                            /* the sharpest edge in metres: about a texel and a half of the map */
@@ -26,4 +29,30 @@ export function softShadow(light, width) {
     Loop(SAMPLES, ({ i }) => { lit.addAssign(texture(depthTexture, at.add(vogelDiskSample(i, SAMPLES, phi).mul(soft))).compare(z)); });
     return select(n.equal(0), 1, lit.div(SAMPLES));
   });
+}
+
+/* One picture with the shade in every pixel, drawn before the main pass: the shadows of up to three lights in r, g and b, `gaps` (ambient occlusion) in a.
+   place, normal: nodes with the position and the normal of the solid surface there, in world axes; also: a pass that has to be ready by then too. The materials must read it as a plain texture:
+   a node with a pass behind it, such as rtt() or ao(), is set up again for every material that uses it, which costs seconds at the start */
+export function screenShade(main, lights, scene, camera, place, normal, gaps, also) {
+  const at = place.add(normal.mul(0.015)), maps = lights.map(l => {
+    const s = shadow(l), update = s.updateBefore; l.shadow.normalBias = 0;
+    /* the map is asked for by a pass that draws a rectangle, but it must show the real scene */
+    s.updateBefore = frame => update.call(s, { renderer: frame.renderer, frameId: frame.frameId, scene, camera });
+    return context(s, { shadowPositionWorld: at });
+  });
+  const target = new THREE.RenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: false }), quad = new THREE.QuadMesh(new THREE.NodeMaterial()), size = new THREE.Vector2(), shade = texture(target.texture, screenUV);
+  quad.name = 'Shade'; quad.material.fragmentNode = Fn(() => vec4(maps[0], maps[1], maps[2], gaps.add(also.sample(screenUV).r.mul(0))))();
+  const draw = main.updateBefore; let state;
+  main.updateBefore = function (frame) {
+    const { renderer } = frame; renderer.getDrawingBufferSize(size);
+    if (size.x !== target.width || size.y !== target.height) target.setSize(size.x, size.y);
+    state = THREE.RendererUtils.resetRendererState(renderer, state);
+    renderer.setRenderTarget(target); quad.render(renderer);
+    THREE.RendererUtils.restoreRendererState(renderer, state);
+    return draw.call(this, frame);
+  };
+  /* only the main pass has `ao` in its context: the pre-pass has no use for shadows, and this picture needs the pre-pass */
+  lights.forEach((l, i) => { l.shadow.shadowNode = Fn((_, builder) => (builder.context.ao ? shade.element(i) : float(1)))(); });
+  return shade.a;
 }

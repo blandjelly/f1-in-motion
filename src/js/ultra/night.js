@@ -59,7 +59,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
 
   const slots = Array.from({ length: SHADOWS }, () => {
     const l = new THREE.SpotLight(0xffffff, 0), s = l.shadow;
-    l.castShadow = true; s.mapSize.set(2048, 2048); s.bias = -0.0006; s.normalBias = 0.015;
+    l.castShadow = true; s.mapSize.set(2048, 2048); s.bias = -0.0006;
     s.camera.layers.enable(STAND_IN);
     /* the shadow map covers only the car, not the lamp's whole cone; outside it nothing is in shadow */
     s.updateMatrices = () => {
@@ -122,7 +122,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
 
   reflections.build(scene, M, [pit.site && pit.site.mirror, env && env.mirror].filter(Boolean));
   return {
-    lamps,
+    lamps, shadowed: slots.map(s => s.light),
     update({ dt, camera, temps, focus, index, inPit, carRoot, blink, startLights, wEra }) {
       subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 8.5 : 6.2, inPit);
       shareShadows(focus); turnShadows(window.F1.reduce);
