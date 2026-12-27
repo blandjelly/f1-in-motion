@@ -18,7 +18,7 @@ const WHEEL_R = { F: 0.3525, R: 0.355 }, WHEEL_W = { F: 0.28, R: 0.375 };
 const STEER_MAX = 0.35, ARM_STEP = 0.0875, ARM_KEYS = 4;
 const FLAP_OPEN = { rear: -0.42, front: -0.17 };
 
-/* tune(material) adapts the file's materials to the graphics mode; onProgress gets the download's ProgressEvents */
+/* tune(material) adapts the file's materials to the graphics mode, or returns another one to use instead; onProgress gets the download's ProgressEvents */
 /* the loader gives every material its own copy of a picture they share, and WebGPU stores each copy on the graphics card: the
    occlusion map alone would take 3 GB. Copies with the same settings become one texture again */
 function shareTextures(material, textures) {
@@ -35,9 +35,14 @@ export async function loadCarModel(url, tune = () => {}, onProgress) {
   const model = gltf.scene;
   model.updateMatrixWorld(true);
   for (const tag of TAGS) splitRim(model, tag);
-  const seen = new Set(), textures = new Map();
-  model.traverse(o => { if (o.isMesh && !seen.has(o.material)) { seen.add(o.material); shareTextures(o.material, textures); tune(o.material); } });
-  return { model, tyreMaps: tyreMaps(model) };
+  const seen = new Map(), textures = new Map();
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material; if (!seen.has(m)) { shareTextures(m, textures); seen.set(m, tune(m) || m); }
+    o.material = seen.get(m);
+  });
+  const plainTyre = [...seen.keys()].find(m => m.name === 'M_Tyre');
+  return { model, plainTyre, tyreMaps: tyreMaps(model) };
 }
 const materialOf = (o, name, except) => { let r = null; o.traverse(m => { if (m.isMesh && m.material.name === name && m.name !== except) r = m; }); return r; };
 
@@ -147,7 +152,7 @@ export function makeModelCar(asset, opt = {}) {
     for (const name of ['M_Tyre', 'M_Tyre_Band', 'M_Rim', 'M_Rim_Lip']) { const o = materialOf(spin, name, 'Spokes'); if (o) still.attach(o); }
     let spokes = null; spin.traverse(o => { if (o.name === 'Spokes') spokes = o; });
     wheelAxes.add(steer);
-    return { steer, spin, still, hub, spokes, blur, discM, side, r: WHEEL_R[tag[0]], x0: spin.position.x, front: tag[0] === 'F' };
+    return { steer, spin, still, tyre: materialOf(still, 'M_Tyre'), hub, spokes, blur, discM, side, r: WHEEL_R[tag[0]], x0: spin.position.x, front: tag[0] === 'F' };
   });
 
   /* everything that is left pitches and rolls with the body */
@@ -185,7 +190,7 @@ export function makeModelCar(asset, opt = {}) {
     spareWheel() {
       const band = bandM.clone(), text = textM.clone(); text.opacity = 1;
       return {
-        material: name => (name === 'M_Tyre_Band' ? band : name === 'M_Decal' ? text : materialOf(wheels[0].spin, name, 'Spokes').material),
+        material: name => (name === 'M_Tyre_Band' ? band : name === 'M_Decal' ? text : name === 'M_Tyre' ? asset.plainTyre : materialOf(wheels[0].spin, name, 'Spokes').material),
         setCompound(name) { band.color.set(COMPOUND[name]); text.map = asset.tyreMaps[name]; }
       };
     }
@@ -200,6 +205,7 @@ export function makeModelCar(asset, opt = {}) {
     const blurK = clamp((v - 3) / 6, 0, 1);   /* ten spokes: above 9 m/s a camera sees no single one any more */
     wheels.forEach((w, k) => {
       w.spin.rotation.x = (w.spin.rotation.x + v / w.r * dt) % (Math.PI * 2); w.still.rotation.x = -w.spin.rotation.x; if (blurK < 1) w.hub.rotation.x = w.spin.rotation.x;
+      w.tyre.userData.turn = w.spin.rotation.x; w.tyre.userData.blur = blurK;   /* for the tread, see ultra/car-surfaces.js */
       if (w.front) w.steer.rotation.y = steer;
       w.blur.visible = blurK > 0; w.blur.material.opacity = blurK; w.spokes.visible = blurK < 0.98;
       if (temps) { const heat = sstep(380, 640, temps[k]); w.discM.emissiveIntensity = heat * 8; w.discM.emissive.setRGB(1, lerp(0.05, 0.42, heat), 0.09 * heat * heat); }   /* dark red, orange, yellow; the model's discs peak at about 590 °C */

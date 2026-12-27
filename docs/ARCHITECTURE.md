@@ -263,7 +263,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it. Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature (the picture of the heat goes by the distance from the axle, in the attribute `uv3`), moving flaps, rain light |
 | `car.js` | the fallback car built in code from lofted sections (`loft`) and NACA-profile wings (`foil`). The comment at its top describes the interface both cars share |
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
-| `effects.js` | airflow lines (Corners), speed streaks, sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
+| `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), speed streaks, sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models: loads the two files it is given, puts up the garages, gantry, tyres and pit wall, takes away the building made in code, which stays when a file does not load. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
@@ -358,6 +358,7 @@ The same scene as in classic, with physically based lighting and a picture built
 | `kit.js` | the shaders of `scene/kit.js` written in TSL; people and dust are small lit bodies instead of glowing points |
 | `surfaces.js` | shine of the asphalt, kerbs and pit lane, brightness of the LED boards and lamps, the dark ground under the cars |
 | `night.js` | the lights: 69 masts, pit lane, grandstand, the 64 nearest LED panels, rain light, start lights, hot brake discs, and a weak soft light from the camera's side (`SOFT`), without which the side of the car we see is black |
+| `car-surfaces.js` | close-up detail of the car, calculated in the shader without pictures: used tread, dust, an uneven clear coat, the shine of the weave. What is finer than a pixel fades out; on a turning tyre only the rings around it stay |
 | `lighting.js` | less light from the lamps without shadows in corners and gaps; clustered lighting that also works when the camera's picture is shifted aside (`setViewOffset`); Three.js 0.188 ignores the shift |
 | `reflections.js` | the surroundings as seen from the car, in a cube texture: what paint and ground reflect |
 | `shadows.js` | the filter of the shadow maps: sharp where things touch the ground, softer the further they are from it, by the width of the lamp (PCSS) |
@@ -395,7 +396,7 @@ correct motion in the pre-pass, so it smears: use an `InstancedMesh`. Skinned me
 with the camera, so the old picture was thrown away and its edges were jagged. `post.js` replaces that comparison (`past.getPreviousDepth`) with one that
 uses the real movement from the pre-pass. It reaches into `TRAANode._reprojection`: check it after a new version of Three.js.
 
-**Motion blur** mixes only points that move the same way, checked a little around each sample too, or the bright edges of the car leave dots on the road.
+**Motion blur** mixes only points that move the same way, checked at four points around each sample too, or the bright edges of the car leave dots on the road.
 
 **Ground.** At speed the shine of the ground may change only slowly along the track (`asphalt()` in `surfaces.js`). A patch a few metres
 long with low roughness catches the lamps and passes the onboard camera in a frame or two, which looks like flicker.
