@@ -11,6 +11,8 @@ export function placeCar(root) {
   const e = root.matrixWorld.elements;
   underCar.value.set(e[12], e[14], e[0], e[2]); touch.value = Math.max(0, 1 - e[13] / 0.03);
 }
+/* where a point is on the car, in metres: along it (nose +), across it, above the ground */
+export const onCar = () => { const c = underCar, d = positionWorld.xz.sub(c.xy); return { along: d.dot(c.zw), across: d.dot(vec2(c.w.negate(), c.z)), height: positionWorld.y }; };
 const open = () => {
   const c = underCar, d = positionWorld.xz.sub(c.xy), along = d.dot(c.zw).abs(), across = d.dot(vec2(c.w.negate(), c.z)).abs();
   const under = smoothstep(1.7, 2.9, along).oneMinus().mul(smoothstep(0.45, 1.05, across).oneMinus()).mul(0.92).oneMinus();

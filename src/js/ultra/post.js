@@ -90,7 +90,7 @@ export function createOutput(renderer, scene, camera, night, reflections) {
     Loop({ start: 0, end: uTaps, type: 'int' }, ({ i }) => {
       const at = here.add(path.mul(float(i).add(0.5).add(shift).div(float(uTaps)).sub(0.5)));
       const other = pathAt(at).toVar(), sameThing = depthAt(at).sub(depth).abs().lessThan(depth.mul(0.04)).and(other.length().greaterThan(mine.length().mul(0.3))), along = p => p.sub(mine).length().lessThan(mine.length().mul(0.5));
-      const sameWay = along(other).and(along(pathAt(at.add(edge)))).and(along(pathAt(at.sub(edge))));   /* a smoothed edge of the car reaches a pixel or two into the road */
+      const sameWay = [[1, 1], [-1, -1], [1, -1], [-1, 1]].reduce((ok, [x, y]) => ok.and(along(pathAt(at.add(edge.mul(vec2(x, y)))))), along(other));   /* a smoothed edge of the car reaches a pixel or two into the road */
       const w = select(sameThing.or(sameWay), 1, 0);
       sum.addAssign(smooth.sample(at).rgb.mul(w)); weight.addAssign(w);
     });

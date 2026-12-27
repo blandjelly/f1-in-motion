@@ -3,7 +3,8 @@
      sky(clouds)    material of the sky dome; clouds: see cloudPicture() in sky.js, may be missing
      air(scene)     haze in all materials with fog, see sky.js; call it before the first of them is drawn
      glows(points)  { object, set(alpha) }           soft lights of a few pixels, the same size from any distance
-     flow()         { material, set(time, alpha) }   airflow lines; attribute u: position along the line, 0..1
+     flow()         { material, set(time, alpha) }   airflow: ribbons that face the camera. Attributes: u, the place along
+                                                     the ribbon, 0..1; along, its direction; side, -1 or 1 for its two edges
      trail(L)       { material, set(s, alpha) }      light trail behind the car at distance s on a lap of L metres;
                                                      attribute sv: distance along the lap
      xray()         { material, set(alpha) }         glowing outlines of the bodywork
@@ -106,9 +107,10 @@ export const kit = {
   },
   flow() {
     const material = new THREE.ShaderMaterial({
-      ...glowing, uniforms: { uT: { value: 0 }, uA: { value: 0 } },
-      vertexShader: `attribute float u; varying float vU; void main(){ vU = u; ${PROJECT} }`,
-      fragmentShader: 'uniform float uT; uniform float uA; varying float vU; void main(){ float d = fract(vU * 5.0 - uT); float a = smoothstep(0.0, 0.08, d) * (1.0 - d) * (1.0 - d); a *= smoothstep(0.0, 0.08, vU) * smoothstep(1.0, 0.85, vU); gl_FragColor = vec4(vec3(0.55, 0.85, 1.6) * 1.6, a * uA); }'
+      ...glowing, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uA: { value: 0 } },
+      /* never thinner than about two pixels: from further away it gets fainter instead */
+      vertexShader: 'attribute float u; attribute vec3 along; attribute float side; varying float vU; varying float vS; varying float vK; void main(){ vU = u; vS = side; vec3 p = (modelViewMatrix * vec4(position, 1.0)).xyz; float w = max(0.006, -p.z * 0.001); vK = 0.006 / w; p += normalize(cross(mat3(modelViewMatrix) * along, p)) * side * w; gl_Position = projectionMatrix * vec4(p, 1.0); }',
+      fragmentShader: 'uniform float uT; uniform float uA; varying float vU; varying float vS; varying float vK; void main(){ float d = fract(vU * 5.0 - uT); float a = smoothstep(0.0, 0.08, d) * (1.0 - d) * (1.0 - d); a *= smoothstep(0.0, 0.08, vU) * smoothstep(1.0, 0.85, vU) * (1.0 - vS * vS) * mix(0.4, 1.0, vK); gl_FragColor = vec4(vec3(0.55, 0.85, 1.6) * 1.6, a * uA); }'
     });
     return { material, set(t, a) { material.uniforms.uT.value = t; material.uniforms.uA.value = a; } };
   },

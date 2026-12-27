@@ -1,7 +1,7 @@
 /* ---------- the parts of the scene with shaders of their own, for the ultra mode (WebGPU, TSL) ----------
    The same interface and look as js/scene/kit.js, where it is described. */
 import * as THREE from 'three/webgpu';
-import { attribute, cameraPosition, cameraWorldMatrix, exp, float, fog, fract, instancedBufferAttribute, max, mix, mod, normalView, positionLocal, positionView, positionViewDirection, select, smoothstep, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraPosition, cameraProjectionMatrix, cameraWorldMatrix, exp, float, fog, fract, instancedBufferAttribute, max, mix, mod, modelViewMatrix, normalView, positionGeometry, positionLocal, positionView, positionViewDirection, select, smoothstep, texture, uniform, uv, varying, vec3, vec4 } from 'three/tsl';
 import { AIR, SKY } from '../scene/sky.js';
 import { paint, surfaces } from './surfaces.js';
 
@@ -35,9 +35,11 @@ export const kit = {
   },
   flow() {
     const uT = uniform(0), uA = uniform(0), u = attribute('u', 'float'), d = fract(u.mul(5).sub(uT)), tail = d.oneMinus();
-    const material = new THREE.LineBasicNodeMaterial({ ...glowing, fog: false });
-    material.colorNode = vec3(0.88, 1.36, 2.56);
-    material.opacityNode = smoothstep(0, 0.08, d).mul(tail).mul(tail).mul(smoothstep(0, 0.08, u)).mul(smoothstep(0.85, 1, u).oneMinus()).mul(uA);
+    const material = new THREE.MeshBasicNodeMaterial({ ...glowing, side: THREE.DoubleSide, fog: false }), edge = attribute('side', 'float');
+    const p = modelViewMatrix.mul(vec4(positionGeometry, 1)).xyz, wide = p.z.negate().mul(0.001).max(0.006);
+    material.vertexNode = cameraProjectionMatrix.mul(vec4(p.add(modelViewMatrix.mul(vec4(attribute('along', 'vec3'), 0)).xyz.cross(p).normalize().mul(edge).mul(wide)), 1));
+    material.colorNode = vec3(0.7, 1.1, 2.1);
+    material.opacityNode = smoothstep(0, 0.08, d).mul(tail).mul(tail).mul(smoothstep(0, 0.08, u)).mul(smoothstep(0.85, 1, u).oneMinus()).mul(edge.mul(edge).oneMinus()).mul(mix(0.4, 1, varying(float(0.006).div(wide)))).mul(uA);
     return { material, set(t, a) { uT.value = t; uA.value = a; } };
   },
   trail(L) {

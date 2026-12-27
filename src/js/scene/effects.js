@@ -18,12 +18,19 @@ export function buildEffects(scene, camera, carRoot, TR, T, rnd, air, kit) {
       for (let k = 0; k <= 60; k++) { const t = k / 60, a = t * Math.PI * 9; vt.push([2.8 - t * 7.4, 0.2 + Math.sin(a) * 0.1 * t + t * 0.08, sg * (0.95 + Math.cos(a) * 0.1 * t + t * 0.08)]); vt2.push([air.tip[0] - t * 3.6, air.tip[1] + Math.sin(a) * 0.12 * t + t * 0.18, sg * (air.tip[2] + Math.cos(a) * 0.12 * t)]); }
       lines.push(vt, vt2);
     }
+    /* one mesh of thin ribbons, which the shader turns to the camera */
+    const n = 120, pos = [], along = [], u = [], side = [], idx = [];
     for (const ln of lines) {
-      const curve = new THREE.CatmullRomCurve3(ln.map(p => new V3(...p))), n = 90, pos = new Float32Array(n * 3), u = new Float32Array(n);
-      curve.getSpacedPoints(n - 1).forEach((p, k) => { pos.set([p.x, p.y, p.z], k * 3); u[k] = k / (n - 1); });
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('u', new THREE.BufferAttribute(u, 1));
-      const line = new THREE.Line(g, flow.material); line.frustumCulled = false; flowGroup.add(line);
+      const at = new THREE.CatmullRomCurve3(ln.map(p => new V3(...p))).getSpacedPoints(n - 1), way = new V3();
+      at.forEach((p, k) => {
+        way.subVectors(at[Math.min(k + 1, n - 1)], at[Math.max(k - 1, 0)]).normalize();
+        for (const s of [-1, 1]) { pos.push(p.x, p.y, p.z); along.push(way.x, way.y, way.z); u.push(k / (n - 1)); side.push(s); }
+        const a = side.length - 2; if (k < n - 1) idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+      });
     }
+    const g = new THREE.BufferGeometry(); g.setIndex(idx);
+    for (const [name, a, size] of [['position', pos, 3], ['along', along, 3], ['u', u, 1], ['side', side, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, size));
+    const ribbons = new THREE.Mesh(g, flow.material); ribbons.frustumCulled = false; flowGroup.add(ribbons);
   }
   const streakN = 160, streakPos = new Float32Array(streakN * 6), streakSeed = [];
   for (let k = 0; k < streakN; k++) { let z; do { z = (rnd() - 0.5) * 22; } while (Math.abs(z) < 2.4); streakSeed.push([rnd() * 70 - 30, 0.1 + rnd() ** 2 * 2.4, z]); }

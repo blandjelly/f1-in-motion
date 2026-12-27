@@ -7,13 +7,14 @@ import { loadEnvironment } from '../scene/environment.js';
 import { loadGround } from '../scene/wear.js';
 import { createStage } from './stage.js';
 import { kit } from './kit.js';
+import { dress } from './car-surfaces.js';
 import { createNight } from './night.js';
 import { createOutput } from './post.js';
 
 const F1 = window.F1;
 
 function loadCar(scene) {
-  const tune = m => { m.envMap = scene.environment; m.envMapIntensity = 1; };
+  const tune = m => { m.envMap = scene.environment; m.envMapIntensity = 1; return dress(m); };
   return loadCarModel('assets/f1_car.glb', tune, progress);
 }
 const loadLane = () => loadPitLane({ lane: 'assets/pit_lane.glb', crew: 'assets/pit_crew.glb', signal: 6, progress });
