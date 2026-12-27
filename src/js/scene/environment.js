@@ -155,7 +155,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
 
   /* ---- boards on the walls, 6 m per picture ---- */
   const boards = picture(canvas(4096, 64, (g, w, h) => {
-    const all = [['#ff3a1c', 'heliova', '#fff'], ['#0b0d12', 'nimbryx', '#fff'], ['#c6cad0', 'vectrail', '#0b1e46'], ['#2f6fff', 'torvane', '#fff']];
+    const all = [['#ff3a1c', 'heliova', '#fff'], ['#0b0d12', 'nimbryx', '#fff'], ['#b0b5bc', 'vectrail', '#0b1e46'], ['#2f6fff', 'torvane', '#fff']];
     all.forEach(([back, brand, ink], k) => {
       const x0 = k * w / 4, [, , bw, bh] = BRANDS[brand], tall = h * 0.72, wide = Math.min(tall * bw / bh, w / 9);
       g.fillStyle = '#07080b'; g.fillRect(x0, 0, w / 4, h); g.fillStyle = back; g.fillRect(x0 + 8, 2, w / 4 - 16, h - 4);
