@@ -5,14 +5,16 @@
    lights with a shadow map, which looks the same apart from the shadow. The handover is gradual, so the shadows swing
    around the car as it passes the masts, without a jump. */
 import * as THREE from 'three/webgpu';
+import { uniform } from 'three/tsl';
 import { V3, W3, clamp, lerp, sstep } from '../scene/util.js';
 import { STAND_IN, addStandIns } from './stand-ins.js';
 import { placeCar } from './surfaces.js';
+import { softShadow, turnShadows } from './shadows.js';
 
 const SHADOWS = 3;
-const MAST = { color: new THREE.Color(1, 0.93, 0.82), angle: 1.25, penumbra: 0.5, reach: 120 };
+const MAST = { color: new THREE.Color(1, 0.93, 0.82), angle: 1.25, penumbra: 0.5, reach: 120, width: 1.8 };   /* width: of the lamp itself, for the softness of its shadows */
 const MAST_LIGHT = 2.6;   /* on the track's centre line beside a mast */
-const PIT = { color: new THREE.Color(0.93, 0.96, 1), power: 130, angle: 1.2, penumbra: 0.8, reach: 26 };
+const PIT = { color: new THREE.Color(0.93, 0.96, 1), power: 130, angle: 1.2, penumbra: 0.8, reach: 26, width: 0.7 };
 const GARAGE = { color: new THREE.Color(1, 0.96, 0.9), power: 42, angle: 1.35, penumbra: 0.6, reach: 9 };
 const FACADE = { color: new THREE.Color(1, 0.96, 0.9), power: 26, angle: 1.3, penumbra: 1, reach: 14 };
 const UPSTAIRS = { color: new THREE.Color(1, 0.96, 0.9), power: 120, angle: 0.85, penumbra: 1, reach: 16 };
@@ -57,7 +59,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
 
   const slots = Array.from({ length: SHADOWS }, () => {
     const l = new THREE.SpotLight(0xffffff, 0), s = l.shadow;
-    l.castShadow = true; s.mapSize.set(2048, 2048); s.bias = -0.0006; s.normalBias = 0.015; s.radius = 3;
+    l.castShadow = true; s.mapSize.set(2048, 2048); s.bias = -0.0006; s.normalBias = 0.015;
     s.camera.layers.enable(STAND_IN);
     /* the shadow map covers only the car, not the lamp's whole cone; outside it nothing is in shadow */
     s.updateMatrices = () => {
@@ -67,7 +69,8 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
       s._updateMatrix(c, s.matrix, s._frustum);
     };
     group.add(l, l.target);
-    return { light: l, lamp: null };
+    const width = uniform(1); softShadow(l, width);
+    return { light: l, width, lamp: null };
   });
   const subject = new V3(0, 0.4, 0); let radius = 4.6;
 
@@ -84,11 +87,11 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
     for (const l of best.slice(0, SHADOWS)) l.share = sstep(least, least * 1.4 + 1e-6, l.e);
     for (const s of slots) if (s.lamp && !s.lamp.share) { s.lamp.slot = null; s.lamp.light.intensity = s.lamp.power; s.lamp = null; }
     for (const l of best) if (l.share && !l.slot) { const s = slots.find(q => !q.lamp); s.lamp = l; l.slot = s; }
-    for (const { light, lamp } of slots) {
+    for (const { light, width, lamp } of slots) {
       light.shadow.autoUpdate = !!lamp;
       if (!lamp) { light.intensity = 0; continue; }
       light.position.copy(lamp.p); light.target.position.copy(lamp.aim); light.color.copy(lamp.color);
-      light.angle = lamp.angle; light.penumbra = lamp.penumbra; light.distance = lamp.reach;
+      light.angle = lamp.angle; width.value = lamp.width; light.penumbra = lamp.penumbra; light.distance = lamp.reach;
       light.intensity = lamp.power * lamp.share; lamp.light.intensity = lamp.power * (1 - lamp.share);
     }
   }
@@ -122,7 +125,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
     lamps,
     update({ dt, camera, temps, focus, index, inPit, carRoot, blink, startLights, wEra }) {
       subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 8.5 : 6.2, inPit);
-      shareShadows(focus);
+      shareShadows(focus); turnShadows(window.F1.reduce);
       placeLeds(index);
       rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = blink ? 4 : 0;
       start.intensity = startLights * 14;

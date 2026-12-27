@@ -2,11 +2,13 @@
    pre-pass      depth, normals, roughness and motion of every solid surface
    reflections   screen-space reflections (SSR), one random ray per pixel, cleaned up over time and by a filter; the main
                  pass uses them in place of the reflection map wherever the reflected thing is on the screen
+   occlusion     corners, gaps and the ground under things, where little light comes in (GTAO)
    main pass     the lit scene, then haze around the lamps
    finish        temporal antialiasing, motion blur, glare of the lens, tone mapping and grading */
 import * as THREE from 'three/webgpu';
-import { Fn, Loop, atan, builtinIndirectSpecularContext, dot, float, getViewPosition, interleavedGradientNoise, max, metalness, mix, mrt, normalView, packNormalToOctahedral, pass, perspectiveDepthToViewZ,
+import { Fn, Loop, atan, context, dot, float, getViewPosition, interleavedGradientNoise, max, metalness, mix, mrt, normalView, packNormalToOctahedral, pass, perspectiveDepthToViewZ,
   renderOutput, roughness, rtt, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, sqrt, uniform, uniformArray, unpackOctahedralToNormal, uv, vec2, vec3, vec4, velocity, velocityViewZ, viewZToPerspectiveDepth } from 'three/tsl';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { reprojectedBeauty } from 'three/addons/tsl/display/ReprojectedBeautyNode.js';
 import { temporalReproject } from 'three/addons/tsl/display/TemporalReprojectNode.js';
@@ -15,7 +17,7 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { REAL, STAND_IN } from './stand-ins.js';
 import { glare } from './glare.js';
 
-const HAZE_N = 16, HAZE = 0.0001, SHUTTER = 1 / 125, TAPS = 16;
+const HAZE_N = 16, HAZE = 0.0001, SHUTTER = 1 / 125, TAPS = 16, RADIUS = 0.5;
 const LENS = { fringe: 0.0018, dark: 0.3, grain: [3.4, 1.2], colour: 1.22 };   /* colour fringes and darkening towards the corners; grain in shadows and in lights, in steps of 255; saturation */
 
 export function createOutput(renderer, scene, camera, night, reflections) {
@@ -41,7 +43,11 @@ export function createOutput(renderer, scene, camera, night, reflections) {
   const steady = temporalReproject(rays, D, N, motion, camera, { mode: 'specular', accumulate: false, normalDecode: decode, hitDistance: hit });
   const clean = recurrentDenoise(steady, camera, { depth: D, normal, raw: rays, hitDistance: hit, metalRoughness: surface, mode: 'specular', accumulate: true });
   steady.setHistoryTexture(clean);
-  main.contextNode = builtinIndirectSpecularContext(clean.getTextureNode().sample(screenUV));
+
+  /* ---- ambient occlusion: how much of its surroundings each point sees within RADIUS metres. The materials use it for the light from all sides, and
+          lighting.js for the lamps that cast no shadow. A few samples per frame; the antialiasing over time joins them ---- */
+  const gaps = ao(D, normal, camera); gaps.useTemporalFiltering = true; gaps.radius.value = RADIUS; gaps.samples.value = 12;
+  main.contextNode = context({ indirectSpecular: clean.getTextureNode().sample(screenUV), ao: gaps.getTextureNode().sample(screenUV).r });
 
   /* ---- haze: light scattered towards the camera along the view ray, summed exactly for each of the nearest lamps ---- */
   const view = { inv: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), near: uniform(0.1), far: uniform(1000) };
@@ -113,7 +119,7 @@ export function createOutput(renderer, scene, camera, night, reflections) {
 
   let level = 0;
   return {
-    parts: { rays, clean, beauty, reflections, pre, main, pipeline },   /* for the console */
+    parts: { gaps, rays, clean, beauty, reflections, pre, main, pipeline },   /* for the console */
     render(dt) {
       camera.updateMatrixWorld();
       view.inv.value.copy(camera.projectionMatrixInverse); view.world.value.copy(camera.matrixWorld); view.near.value = camera.near; view.far.value = camera.far;
@@ -129,7 +135,7 @@ export function createOutput(renderer, scene, camera, night, reflections) {
     degrade() {
       level++;
       if (level === 1) { rays.quality.value = 0.25; reflections.rate = 15; return true; }
-      if (level === 2) { rays.resolutionScale = 0.25; uTaps.value = 6; return true; }
+      if (level === 2) { rays.resolutionScale = 0.25; uTaps.value = 6; gaps.resolutionScale = 0.5; return true; }
       return false;
     },
     /* the graphics card has drawn everything it was given */
