@@ -66,7 +66,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
 
   const carRoot = new THREE.Group(); scene.add(carRoot);
   const mainCar = asset ? makeModelCar(asset, { xray: kit }) : makeCar(T, { xray: kit }); carRoot.add(mainCar.root);
-  const fx = buildEffects(scene, carRoot, TR, T, rnd, mainCar.air, kit);
+  const fx = buildEffects(scene, camera, carRoot, TR, T, rnd, mainCar.air, kit);
   const pit = buildPit(scene, TR, mainCar, F1, lane && { ...lane, ribbons, trackside, M });
   const env = around && buildEnvironment(scene, TR, around, { circuit, trackside, ribbons, M, T, aniso, F1 });
   /* From high up a lamp or a board on the wall is a fraction of a pixel: as bright as from close by it would be hit in one frame and missed in
@@ -138,7 +138,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     const went = eye.distanceTo(camera.position) / Math.max(dt, 1e-3); eye.copy(camera.position);
     if (went < 130) pace += (went - pace) * Math.min(1, dt * 6);
     T.pace.value = THREE.MathUtils.smoothstep(pace, 8, 40);
-    lights.update({ dt, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights });
+    lights.update({ dt, camera, temps: car.temps, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights });
     const high = sstep(40, 500, camera.position.y);
     M.lamp.color.copy(lampLevel).multiplyScalar(lerp(1, 0.015, high)); masts.set(sstep(0.5, 1, high));
     if (env) env.update(dt, camera, high);
