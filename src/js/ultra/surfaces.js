@@ -4,15 +4,18 @@ import * as THREE from 'three/webgpu';
 import { attribute, cameraViewMatrix, float, fwidth, mix, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 
 /* Most lamps cast no shadow, so their light would leak under a car. underCar darkens the ground beneath the
-   car: x, z, cos and sin of its heading. */
-const underCar = uniform(new THREE.Vector4(1e6, 1e6, 1, 0));
+   car: x, z, cos and sin of its heading. It is darkest where a tyre meets the road; WHEEL: half the distances between
+   the wheels. touch: 1 on its wheels, 0 on the jacks. */
+const underCar = uniform(new THREE.Vector4(1e6, 1e6, 1, 0)), touch = uniform(1), WHEEL = [1.7, 0.78];
 export function placeCar(root) {
   const e = root.matrixWorld.elements;
-  underCar.value.set(e[12], e[14], e[0], e[2]);
+  underCar.value.set(e[12], e[14], e[0], e[2]); touch.value = Math.max(0, 1 - e[13] / 0.03);
 }
 const open = () => {
   const c = underCar, d = positionWorld.xz.sub(c.xy), along = d.dot(c.zw).abs(), across = d.dot(vec2(c.w.negate(), c.z)).abs();
-  return smoothstep(1.7, 2.9, along).oneMinus().mul(smoothstep(0.45, 1.05, across).oneMinus()).mul(0.92).oneMinus();
+  const under = smoothstep(1.7, 2.9, along).oneMinus().mul(smoothstep(0.45, 1.05, across).oneMinus()).mul(0.92).oneMinus();
+  const tyre = vec2(along.sub(WHEEL[0]).abs().sub(0.07), across.sub(WHEEL[1]).abs().sub(0.12)).max(0).length().div(0.3).oneMinus().max(0);
+  return under.mul(tyre.mul(tyre).mul(touch).mul(0.85).oneMinus());
 };
 
 /* the ground, as described at ground() in js/scene/kit.js. What keeps it calm: rubber is only a little smoother than

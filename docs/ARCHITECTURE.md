@@ -358,8 +358,9 @@ The same scene as in classic, with physically based lighting and a picture built
 | `kit.js` | the shaders of `scene/kit.js` written in TSL; people and dust are small lit bodies instead of glowing points |
 | `surfaces.js` | shine of the asphalt, kerbs and pit lane, brightness of the LED boards and lamps, the dark ground under the cars |
 | `night.js` | the lights: 69 masts, pit lane, grandstand, the 64 nearest LED panels, rain light, start lights, hot brake discs, and a weak soft light from the camera's side (`SOFT`), without which the side of the car we see is black |
-| `lighting.js` | clustered lighting that also works when the camera's picture is shifted aside (`setViewOffset`); Three.js 0.188 ignores the shift |
+| `lighting.js` | less light from the lamps without shadows in corners and gaps; clustered lighting that also works when the camera's picture is shifted aside (`setViewOffset`); Three.js 0.188 ignores the shift |
 | `reflections.js` | the surroundings as seen from the car, in a cube texture: what paint and ground reflect |
+| `shadows.js` | the filter of the shadow maps: sharp where things touch the ground, softer the further they are from it, by the width of the lamp (PCSS) |
 | `stand-ins.js` | one simple mesh for each moving part of a car, for the shadows and the pre-pass |
 | `glare.js` | the glare of `scene/glare.js` in TSL |
 | `post.js` | the passes and the colours |
@@ -374,8 +375,17 @@ past without a jump. Everything that depends on brightness (`MAST_LIGHT`, `PIT`,
 1. the shadow maps, and 30 times a second the reflections around the car;
 2. the pre-pass: depth, normals, roughness and motion of all solid surfaces;
 3. screen-space reflections at half size, smoothed over time and space. Where a ray finds nothing, the cube texture is used;
-4. the picture itself, lit by all lamps and the reflections;
-5. haze around the lamps, temporal antialiasing, motion blur, glare, tone mapping, colour grading, and what a lens adds: darker corners, faint colour fringes, grain (`LENS`).
+4. the shade of every pixel in one texture: the soft shadows of three lamps and the ambient occlusion;
+5. the picture itself, lit by all lamps and the reflections;
+6. haze around the lamps, temporal antialiasing, motion blur, glare, tone mapping, colour grading, and what a lens adds: darker corners, faint colour fringes, grain (`LENS`).
+
+**Start-up.** The materials read the shade and the reflections as plain textures (`screenShade` in `shadows.js`). A node with a pass behind it, such as `rtt()`,
+`ao()` or `getTextureNode()` of an effect, is set up again for every material that uses it: that used to take half of the 14 seconds of loading. While the
+page loads, everything is also drawn once, so that the first look at an object does not stop the picture.
+
+**Corners and gaps.** Most lamps cast no shadow, so their light would leak everywhere. `post.js` finds how much of its surroundings each point sees
+(GTAO, half a metre around); the materials take less light from all sides there, and `lighting.js` takes less from the lamps without shadows (`LEAK`).
+The ground also darkens under the car and where its tyres touch it (`underCar` in `surfaces.js`), but not while it stands on the jacks.
 
 **Layers.** The main camera sees layer 0 and `REAL`; the shadow cameras and the pre-pass see layer 0 and `STAND_IN`. A new
 moving object needs to be on layer 0 or to have both. An object that moves in its shader (not by its matrix) has no
