@@ -260,7 +260,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `screens.js` | the live pictures on the screens around the track. See [Surroundings](#surroundings) |
 | `env-layout.js` | where every model of the surroundings stands, the rows of seats, the city; plain data and pure functions, no imports, read by the Blender tools too |
 | `shots.js` | the cameras of the chapters that look at the car on the track, used by `camera.js` and by the Blender check renders |
-| `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it. Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature (the picture of the heat goes by the distance from the axle, in the attribute `uv3`), moving flaps, rain light |
+| `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it. Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature (`discGlow()` in `car.js`: strong only in Braking, a dull red elsewhere; the picture of the heat goes by the distance from the axle, in the attribute `uv3`), moving flaps, rain light |
 | `car.js` | the fallback car built in code from lofted sections (`loft`) and NACA-profile wings (`foil`). The comment at its top describes the interface both cars share |
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
 | `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), speed streaks, sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
@@ -322,7 +322,7 @@ The dome's picture goes round it three times, so a scene has to fit together at 
 
 **Glare** is what a lens does with very bright light. The picture is made smaller seven times and added back from the smallest one up, so the glow falls off
 evenly; the bloom that comes with Three.js adds a few blurs of fixed size, which show as discs. The alpha channel carries only what is as bright as
-a floodlight and *white*: rays and lens ghosts come from it, so glowing brakes and red lights get none. Numbers for both modes are in `scene/glare.js`,
+a floodlight and *white*: the round halo and the lens ghosts come from it, so glowing brakes and red lights get none. There are no star-shaped rays on purpose: a head of ten lamps turns them into a hedgehog. Numbers for both modes are in `scene/glare.js`,
 strengths in `LOOK` in `scene/post.js` and `ultra/glare.js`.
 
 **Haze** takes the colour of the sky behind it, so buildings fade into the glow over the horizon instead of into one grey. It is thick near the ground and

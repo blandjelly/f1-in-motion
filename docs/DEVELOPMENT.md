@@ -125,7 +125,8 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | change the car's sound | voices and levels at the top of `src/js/audio/f1-audio.js`; the synthesis in `src/js/audio/engine.worklet.js` |
 | move something in the pit lane | `src/js/scene/pit-layout.js` |
 | change what the screens around the track show | `src/js/scene/screens.js` |
-| change the glow of lamps, the rays, the haze, the sky | `LOOK` in `src/js/scene/post.js` and `src/js/ultra/glare.js`; `AIR` and `SKY` in `src/js/scene/sky.js` |
+| change the glow and the halo of lamps, the haze, the sky | `LOOK` in `src/js/scene/post.js` and `src/js/ultra/glare.js`; `AIR` and `SKY` in `src/js/scene/sky.js` |
+| change how hot the brake discs look | `discGlow()` in `src/js/scene/car.js` (how strong, in Braking and elsewhere), `heatMap()` in `src/js/scene/car-model.js` (colours) |
 | move something around the track, release a finished model (`READY`) | `src/js/scene/env-layout.js` |
 | change the pit stop: speed, how long it takes | `LANE` in `src/js/sim/physics.js`; the way the car takes in `src/js/sim/pit-lane.js`; the camera in `pitShot()` in `src/js/scene/camera.js` |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |

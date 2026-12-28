@@ -53,8 +53,8 @@ function splitRim(model, tag) {
   const rad = Float32Array.from({ length: pos.count }, (_, i) => { v.fromBufferAttribute(pos, i).applyMatrix4(toSpin); return Math.hypot(v.y, v.z); });
   const keep = [], spokes = [];
   for (let i = 0; i < idx.count; i += 3) {
-    const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)], r = (rad[t[0]] + rad[t[1]] + rad[t[2]]) / 3;
-    (r > 0.079 && r < 0.207 ? spokes : keep).push(...t);
+    const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)], r = (rad[t[0]] + rad[t[1]] + rad[t[2]]) / 3, far = Math.max(rad[t[0]], rad[t[1]], rad[t[2]]);
+    (r < 0.207 && far > 0.081 ? spokes : keep).push(...t);   /* also the roots of the spokes, or they stay behind on the hub as thorns */
   }
   const part = ix => { const p = new THREE.BufferGeometry(); for (const k in g.attributes) p.setAttribute(k, g.attributes[k]); p.setIndex(ix); return p; };
   const sp = new THREE.Mesh(part(spokes), rim.material); sp.name = 'Spokes';
@@ -62,7 +62,8 @@ function splitRim(model, tag) {
   rim.geometry = part(keep); rim.parent.add(sp);
 }
 
-/* a hot disc glows most in the middle of the band where the pads touch it, less at its rim and its bell. The places in the picture go by the distance from the axle */
+/* a hot disc: the band where the pads touch it is orange, its rim and its bell stay dark red, and fine rings show the worn carbon, so that it looks hot and not
+   molten. Only rings: anything else would have to turn with the wheel. The places in the picture go by the distance from the axle */
 let heat = null;
 function heatMap(disc, spin, material) {
   const g = disc.geometry;
@@ -73,9 +74,12 @@ function heatMap(disc, spin, material) {
     g.setAttribute('uv3', new THREE.BufferAttribute(uv, 2));
   }
   if (!heat) {
-    const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 128; c.height = 4;
-    const f = q.createLinearGradient(0, 0, 128, 0); for (const [at, l] of [[0, 18], [0.25, 45], [0.5, 78], [0.7, 100], [0.86, 82], [1, 38]]) f.addColorStop(at, `rgb(${l}%,${l}%,${l}%)`);
-    q.fillStyle = f; q.fillRect(0, 0, 128, 4);
+    const n = 256, c = document.createElement('canvas'), q = c.getContext('2d'), row = q.createImageData(n, 1), srgb = x => 255 * (x <= 0.0031 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055); c.width = n; c.height = 1;
+    for (let k = 0; k < n; k++) {
+      const at = k / (n - 1), worn = 0.5 + 0.5 * Math.sin(at * 61) * Math.sin(at * 23 + 1.7), hot = Math.exp(-(((at - 0.64) / 0.27) ** 2)) * (0.74 + 0.26 * worn);
+      row.data.set([hot ** 1.4, 0.36 * hot ** 2.6, 0.05 * hot ** 4].map(x => srgb(x)).concat(255), k * 4);
+    }
+    q.putImageData(row, 0, 0);
     heat = new THREE.CanvasTexture(c); heat.colorSpace = THREE.SRGBColorSpace; heat.channel = 3;
   }
   material.emissiveMap = heat; material.emissiveIntensity = 0;
@@ -152,7 +156,7 @@ export function makeModelCar(asset, opt = {}) {
     for (const name of ['M_Tyre', 'M_Tyre_Band', 'M_Rim', 'M_Rim_Lip']) { const o = materialOf(spin, name, 'Spokes'); if (o) still.attach(o); }
     let spokes = null; spin.traverse(o => { if (o.name === 'Spokes') spokes = o; });
     wheelAxes.add(steer);
-    return { steer, spin, still, tyre: materialOf(still, 'M_Tyre'), hub, spokes, blur, discM, side, r: WHEEL_R[tag[0]], x0: spin.position.x, front: tag[0] === 'F' };
+    return { steer, spin, still, solid: null, tyre: materialOf(still, 'M_Tyre'), hub, spokes, blur, discM, side, r: WHEEL_R[tag[0]], x0: spin.position.x, front: tag[0] === 'F' };
   });
 
   /* everything that is left pitches and rolls with the body */
@@ -180,7 +184,7 @@ export function makeModelCar(asset, opt = {}) {
   }
 
   const api = {
-    root, body,
+    root, body, wheels,
     onboard: { p: [-0.36, 1.27, 0], t: [14, 0.62, 0] },
     wheelPos: [[1.7, 0.8], [1.7, -0.8], [-1.7, 0.755], [-1.7, -0.755]], ends: [2.93, -2.5],
     air: { top: 1.2, tip: [-2.42, 0.97, 0.59] },
@@ -198,7 +202,7 @@ export function makeModelCar(asset, opt = {}) {
   api.setCompound('Medium'); api.setRain(false);
 
   let flap = 0;
-  api.update = (dt, v, steer, pitch, roll, flapOpen, temps) => {
+  api.update = (dt, v, steer, pitch, roll, flapOpen, glow) => {
     /* a stiff ground-effect car: small angles, or the floor would dip into the track */
     body.rotation.z = pitch * 0.35; body.rotation.x = roll * 0.5;
     steer = clamp(steer, -STEER_MAX, STEER_MAX);
@@ -207,8 +211,8 @@ export function makeModelCar(asset, opt = {}) {
       w.spin.rotation.x = (w.spin.rotation.x + v / w.r * dt) % (Math.PI * 2); w.still.rotation.x = -w.spin.rotation.x; if (blurK < 1) w.hub.rotation.x = w.spin.rotation.x;
       w.tyre.userData.turn = w.spin.rotation.x; w.tyre.userData.blur = blurK;   /* for the tread, see ultra/car-surfaces.js */
       if (w.front) w.steer.rotation.y = steer;
-      w.blur.visible = blurK > 0; w.blur.material.opacity = blurK; w.spokes.visible = blurK < 0.98;
-      if (temps) { const heat = sstep(380, 640, temps[k]); w.discM.emissiveIntensity = heat * 8; w.discM.emissive.setRGB(1, lerp(0.05, 0.42, heat), 0.09 * heat * heat); }   /* dark red, orange, yellow; the model's discs peak at about 590 °C */
+      w.blur.visible = blurK > 0; w.blur.material.opacity = blurK; w.spokes.visible = blurK < 0.98; if (w.solid) w.solid.visible = w.spokes.visible;
+if (glow) { const g = glow[k]; w.discM.emissiveIntensity = g * 4.2; w.discM.emissive.setRGB(1, lerp(0.3, 1, g), g); }   /* redder while it is less hot */
     });
     textM.opacity = lerp(1, 0.12, blurK);
     rack.position.x = 0.09 * Math.sin(steer); steeringWheel.rotation.z = -steer * 4; setArms(steer);

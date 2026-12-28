@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import { V3, clamp, lerp, sstep } from './util.js';
 import { makeInternals } from './internals.js';
 
+/* how brightly a brake disc of T °C glows, 0..1. show: 1 in Braking, where the glow is the subject and stronger than in life; elsewhere only a disc
+   that has just braked hard is a dull red. The model's discs peak at about 590 °C */
+export const discGlow = (T, show) => lerp(0.14 * sstep(460, 640, T), sstep(380, 640, T), show);
+
 /* ---------- the car built in code from lofted sections ----------
    The fallback when the GLB model cannot load (for example when the page is opened from file://).
    Both cars (this one and makeModelCar in car-model.js) have the same interface, in car axes: nose +x, up +y, left -z:
      root, body                  root sits on the ground between the axles; body pitches and rolls
-     update(dt, v, steer, pitch, roll, flapOpen, temps)
+     update(dt, v, steer, pitch, roll, flapOpen, glow)   glow: of the four brake discs, see discGlow()
      setCompound(name), setRain(on)                      tyre colours, rear light
      slideWheels(out, shown)     wheels moved outwards by out metres; shown: false while the crew have them in their hands
      spareWheel()                a look for loose wheels: { material(name), setCompound(name) }, or null
@@ -185,7 +189,7 @@ function makeCar(T, opt = {}) {
       inside.set(x, dt, mode);
     };
   }
-  api.update = (dt, v, steer, pitch, roll, flapOpen, temps) => {
+  api.update = (dt, v, steer, pitch, roll, flapOpen, glow) => {
     body.rotation.z = pitch; body.rotation.x = roll;
     api.spinA -= v / 0.36 * dt;
     const blurK = clamp((v - 6) / 12, 0, 1);
@@ -193,7 +197,7 @@ function makeCar(T, opt = {}) {
       w.spin.rotation.z = api.spinA;
       if (w.front) w.steer.rotation.y = steer;
       w.blurM.opacity = blurK * 0.92; w.spokes.visible = blurK < 0.98;
-      if (temps) w.discM.emissiveIntensity = sstep(480, 1080, temps[k]) * 5;
+      if (glow) w.discM.emissiveIntensity = glow[k] * 2.5;
     });
     api.flap += ((flapOpen ? 1 : 0) - api.flap) * Math.min(1, dt * 7);
     rFlap.rotation.z = lerp(-0.72, -0.18, api.flap);
