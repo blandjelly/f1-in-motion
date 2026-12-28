@@ -128,6 +128,9 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | change the glow and the halo of lamps, the haze, the sky | `LOOK` in `src/js/scene/post.js` and `src/js/ultra/glare.js`; `AIR` and `SKY` in `src/js/scene/sky.js` |
 | change the depth of field or the hot air in ultra | `FOCUS`, `PLUME`, `BRAKE` in `src/js/ultra/lens.js` |
 | make the picture of ultra sharper or softer | `CRISP` in `src/js/ultra/post.js`, the number given to `sharperTextures()` in `src/js/ultra/stage.js` |
+| change the start lights | the glass, hoods and glow in `src/js/scene/start-lamps.js`; the housings in `../track model/assets/start_gantry/build.py`; their light on the surroundings: `start` in `src/js/ultra/night.js` |
+| change the rooms behind the city's windows in ultra | `src/js/ultra/windows.js` |
+| change the logos on the crew's overalls | the table in `../track model/lib/suit.py`, then `pit.py crew` and `pit.py pack` |
 | change the tyre smoke in ultra | `START` and `LOCK` in `src/js/scene/smoke.js` |
 | change how hot the brake discs look | `discGlow()` in `src/js/scene/car.js` (how strong, in Braking and elsewhere), `heatMap()` in `src/js/scene/car-model.js` (colours) |
 | move something around the track, release a finished model (`READY`) | `src/js/scene/env-layout.js` |

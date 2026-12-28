@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { V3, W3 } from './util.js';
 import { trackEdges } from './edges.js';
 import { join, mergeByMaterial } from './merge.js';
+import { startLamps } from './start-lamps.js';
 
 /* ---------- the circuit: asphalt, run-off, kerbs, walls with LED boards, floodlights, start gantry, braking boards ---------- */
 export function buildCircuit(scene, TR, M, T, { strip, add }) {
@@ -72,8 +73,7 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
   }
 
   /* start gantry over the line */
-  const gantryLamps = [];
-  const lampOff = new THREE.MeshBasicMaterial({ color: 0x2a0503 }), lampOn = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 0.5, 0.25), toneMapped: false });
+  const gantryLamps = [], { geometry: lampG, on: lampOn, off: lampOff } = startLamps();   /* one mesh per column */
   {
     const g = new THREE.Group(), i = 0;
     g.position.copy(W3(C[i][0], C[i][1]));
@@ -82,12 +82,7 @@ export function buildCircuit(scene, TR, M, T, { strip, add }) {
     for (const z of [-9.6, 9.6]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 7.2, 10), dark); p.position.set(0, 3.6, z); g.add(p); old.gantry.push(p); }
     const beam = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.6, 19.6), dark); beam.position.set(0, 6.9, 0); g.add(beam);
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.15, 2.8), dark); panel.position.set(-0.1, 6.05, 0); g.add(panel); old.gantry.push(beam, panel);
-    const lg = new THREE.CircleGeometry(0.17, 20);
-    for (let c = 0; c < 5; c++) {
-      const col = [];
-      for (const y of [5.8, 6.3]) { const m = new THREE.Mesh(lg, lampOff); m.position.set(-0.31, y, (c - 2) * 0.52); m.rotation.y = -Math.PI / 2; g.add(m); col.push(m); }
-      gantryLamps.push(col);
-    }
+    for (let c = 0; c < 5; c++) { const m = new THREE.Mesh(lampG, c ? lampOff : lampOn); m.position.set(-0.3, 6.05, (c - 2) * 0.52); g.add(m); gantryLamps.push(m); }   /* the first is on, so that both shaders are built while the page loads */
     scene.add(g);
   }
 

@@ -11,7 +11,7 @@ const px = () => fwidth(positionGeometry).length();   /* metres per pixel */
 const fine = size => smoothstep(size * 0.7, size * 0.2, px());   /* 1 when details of this size can be seen, 0 when they are thinner than two pixels */
 
 /* the same material for the node renderer, as Three.js would make it, so that its parts can be replaced */
-function nodes(m, Type) {
+export function nodes(m, Type) {
   const n = new Type();
   for (const k in m) if (k !== 'uuid' && k !== 'type') n[k] = m[k];
   return n;
