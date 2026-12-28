@@ -202,19 +202,19 @@ export function makeModelCar(asset, opt = {}) {
   api.setCompound('Medium'); api.setRain(false);
 
   let flap = 0;
-  api.update = (dt, v, steer, pitch, roll, flapOpen, glow) => {
+  api.update = (dt, v, steer, pitch, roll, flapOpen, glow, lock) => {
     /* a stiff ground-effect car: small angles, or the floor would dip into the track */
     body.rotation.z = pitch * 0.35; body.rotation.x = roll * 0.5;
     steer = clamp(steer, -STEER_MAX, STEER_MAX);
-    const blurK = clamp((v - 3) / 6, 0, 1);   /* ten spokes: above 9 m/s a camera sees no single one any more */
     wheels.forEach((w, k) => {
-      w.spin.rotation.x = (w.spin.rotation.x + v / w.r * dt) % (Math.PI * 2); w.still.rotation.x = -w.spin.rotation.x; if (blurK < 1) w.hub.rotation.x = w.spin.rotation.x;
+      const own = v * (1 - (lock ? lock[k] : 0)), blurK = clamp((own - 3) / 6, 0, 1);   /* ten spokes: above 9 m/s a camera sees no single one any more */
+      w.spin.rotation.x = (w.spin.rotation.x + own / w.r * dt) % (Math.PI * 2); w.still.rotation.x = -w.spin.rotation.x; if (blurK < 1) w.hub.rotation.x = w.spin.rotation.x;
       w.tyre.userData.turn = w.spin.rotation.x; w.tyre.userData.blur = blurK;   /* for the tread, see ultra/car-surfaces.js */
       if (w.front) w.steer.rotation.y = steer;
       w.blur.visible = blurK > 0; w.blur.material.opacity = blurK; w.spokes.visible = blurK < 0.98; if (w.solid) w.solid.visible = w.spokes.visible;
 if (glow) { const g = glow[k]; w.discM.emissiveIntensity = g * 4.2; w.discM.emissive.setRGB(1, lerp(0.3, 1, g), g); }   /* redder while it is less hot */
     });
-    textM.opacity = lerp(1, 0.12, blurK);
+    textM.opacity = lerp(1, 0.12, clamp((v - 3) / 6, 0, 1));
     rack.position.x = 0.09 * Math.sin(steer); steeringWheel.rotation.z = -steer * 4; setArms(steer);
     flap += ((flapOpen ? 1 : 0) - flap) * Math.min(1, dt * 7);
     rearFlap.rotation.x = FLAP_OPEN.rear * flap; frontFlaps.rotation.x = FLAP_OPEN.front * flap;

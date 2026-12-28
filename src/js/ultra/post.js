@@ -5,7 +5,7 @@
    shadows       of the three lamps that light the car most, softer with distance
    occlusion     corners, gaps and the ground under things, where little light comes in (GTAO)
    main pass     the lit scene, then haze around the lamps
-   finish        temporal antialiasing, motion blur, glare of the lens, tone mapping and grading */
+   finish        temporal antialiasing, motion blur, depth of field and hot air (lens.js), glare of the lens, tone mapping and grading */
 import * as THREE from 'three/webgpu';
 import { Fn, Loop, atan, context, dot, float, getViewPosition, interleavedGradientNoise, max, metalness, mix, mrt, normalView, packNormalToOctahedral, pass, perspectiveDepthToViewZ,
   renderOutput, roughness, rtt, sample, screenCoordinate, screenSize, screenUV, select, smoothstep, sqrt, texture, uniform, uniformArray, unpackOctahedralToNormal, uv, vec2, vec3, vec4, velocity, velocityViewZ, viewZToPerspectiveDepth } from 'three/tsl';
@@ -17,12 +17,13 @@ import { recurrentDenoise } from 'three/addons/tsl/display/RecurrentDenoiseNode.
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { REAL, STAND_IN } from './stand-ins.js';
 import { glare } from './glare.js';
+import { createLens } from './lens.js';
 import { screenShade } from './shadows.js';
 
 const HAZE_N = 16, HAZE = 0.0001, SHUTTER = 1 / 125, TAPS = 16, RADIUS = 0.5;
 const LENS = { fringe: 0.0018, dark: 0.3, grain: [3.4, 1.2], colour: 1.22 };   /* colour fringes and darkening towards the corners; grain in shadows and in lights, in steps of 255; saturation */
 
-export function createOutput(renderer, scene, camera, night, reflections) {
+export function createOutput(renderer, scene, camera, night, reflections, { car, smoke }) {
   const pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;   /* renderOutput() below does it, before the grading */
 
@@ -36,6 +37,8 @@ export function createOutput(renderer, scene, camera, night, reflections) {
   pre.getTexture('velocity').format = THREE.RGBAFormat;
   const N = pre.getTextureNode(), D = pre.getTextureNode('depth'), motion = pre.getTextureNode('velocity'), surface = pre.getTextureNode('surface');
   const decode = v => unpackOctahedralToNormal(v.rg), normal = sample(at => decode(N.sample(at)));
+
+  if (smoke.cloud) smoke.cloud.solid.value = pre.getTexture('depth');
 
   /* ---- screen-space reflections ---- */
   const main = pass(scene, camera);
@@ -96,7 +99,7 @@ export function createOutput(renderer, scene, camera, night, reflections) {
     });
     return vec4(select(len.lessThan(0.0004), first, sum.div(weight)), 1);
   });
-  const picture = rtt(blurred());
+  const lens = createLens(rtt(blurred()), D, view, camera, car), picture = lens.node;
 
   /* ---- glare (glare.js), tone mapping, grading and what a lens and a sensor add: faint colour fringes and darker corners, and grain, which also
           hides steps in the dark sky ---- */
@@ -121,14 +124,15 @@ export function createOutput(renderer, scene, camera, night, reflections) {
     for (let i = 0; i < HAZE_N; i++) { const { l, d } = near[i]; lamps.array[i].set(l.p.x, l.p.y, l.p.z, l.power * HAZE / (4 * Math.PI) * THREE.MathUtils.smoothstep(420 - d, 0, 160)); aims.array[i].set(l.dir.x, l.dir.y, l.dir.z, 0); }
   }
 
+  const warm = { w: id => (id === 'start' ? 1 : 0), v: 0, temps: [600, 600, 600, 600], wEra: 0 };   /* while the page loads: everything on */
   let level = 0;
   return {
-    parts: { gaps, rays, clean, beauty, reflections, pre, main, pipeline },   /* for the console */
-    render(dt) {
+    parts: { lens, gaps, rays, clean, beauty, reflections, pre, main, pipeline },   /* for the console */
+    render(dt, now) {
       camera.updateMatrixWorld();
       view.inv.value.copy(camera.projectionMatrixInverse); view.world.value.copy(camera.matrixWorld); view.near.value = camera.near; view.far.value = camera.far;
       view.eye.value.copy(eye.setFromMatrixPosition(camera.matrixWorld));
-      setHaze();
+      setHaze(); lens.update(dt, now);
       steadier = THREE.MathUtils.lerp(1, STEADY, THREE.MathUtils.smoothstep(eye.y, 300, 1200));
       if (!window.F1.reduce) uFrame.value = (uFrame.value + 1) % 64;
       uShutter.value = window.F1.reduce || dt <= 0 ? 0 : Math.min(1, SHUTTER / dt);
@@ -139,7 +143,7 @@ export function createOutput(renderer, scene, camera, night, reflections) {
     degrade() {
       level++;
       if (level === 1) { rays.quality.value = 0.25; reflections.rate = 15; return true; }
-      if (level === 2) { rays.resolutionScale = 0.25; uTaps.value = 6; gaps.resolutionScale = 0.5; return true; }
+      if (level === 2) { rays.resolutionScale = 0.25; uTaps.value = 6; lens.save(); gaps.resolutionScale = 0.5; return true; }
       return false;
     },
     /* the graphics card has drawn everything it was given */
@@ -153,7 +157,7 @@ export function createOutput(renderer, scene, camera, night, reflections) {
         renderer.transparent = true;
         await Promise.all([first, main.compileAsync(renderer)]);
         /* one picture with everything in it: the graphics card's driver finishes a shader only when it is first used, and that is a visible stop */
-        this.render(0); await this.finished();
+        this.render(0, warm); await this.finished();
       } finally { for (const o of culled) o.frustumCulled = true; }
     }
   };

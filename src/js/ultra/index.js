@@ -38,5 +38,5 @@ startScene({
   loadLane,
   loadEnv,
   loadSurface: () => loadGround({ grain: 'assets/asphalt.webp', grime: 'assets/grime.webp' }),
-  createOutput: (renderer, scene, camera) => createOutput(renderer, scene, camera, night, stage.reflections)
+  createOutput: (renderer, scene, camera, parts) => createOutput(renderer, scene, camera, night, stage.reflections, parts)
 }).catch(err => { console.error(err); F1.no3d(); });

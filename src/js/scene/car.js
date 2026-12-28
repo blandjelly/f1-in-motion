@@ -10,7 +10,7 @@ export const discGlow = (T, show) => lerp(0.14 * sstep(460, 640, T), sstep(380, 
    The fallback when the GLB model cannot load (for example when the page is opened from file://).
    Both cars (this one and makeModelCar in car-model.js) have the same interface, in car axes: nose +x, up +y, left -z:
      root, body                  root sits on the ground between the axles; body pitches and rolls
-     update(dt, v, steer, pitch, roll, flapOpen, glow)   glow: of the four brake discs, see discGlow()
+     update(dt, v, steer, pitch, roll, flapOpen, glow, lock)   glow: of the four brake discs, see discGlow(); lock: share of its speed each wheel has lost, see smoke.js
      setCompound(name), setRain(on)                      tyre colours, rear light
      slideWheels(out, shown)     wheels moved outwards by out metres; shown: false while the crew have them in their hands
      spareWheel()                a look for loose wheels: { material(name), setCompound(name) }, or null
