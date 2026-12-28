@@ -8,6 +8,7 @@
      trail(L)       { material, set(s, alpha) }      light trail behind the car at distance s on a lap of L metres;
                                                      attribute sv: distance along the lap
      xray()         { material, set(alpha) }         glowing outlines of the bodywork
+     smoke(n)       only in ultra: n soft puffs lit by the lamps, { object, place, look, tone, touch() }, see smoke.js
      ghostDepth()   material that is seen only by the depth buffer; missing in ultra, which has stand-ins for that
      points({ positions, colors?, size, color?, opacity?, additive? })
                     { object, material, touch() }    square points of `size` metres; call touch() after changing the arrays

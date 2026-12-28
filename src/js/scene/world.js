@@ -6,14 +6,14 @@
      kit              materials with shaders of their own, see kit.js
      loadEnv()        promise of the models around the track (loadEnvironment() in environment.js), or of null for those built in code
      loadSurface()    promise of the two pictures of the ground, see loadGround() in wear.js
-     createLights({ scene, TR, M, circuit, car, pit, env })
+     createLights({ scene, TR, M, circuit, car, pit, env, smoke })
                       { update({ dt, focus, index, ... }) }: the lights and everything that depends on them. circuit is the
                       result of buildCircuit(), pit of buildPit(), env of buildEnvironment() or null; update() is called every frame before output.render(),
                       its arguments are listed at the call
      loadCar(scene)   promise of the prepared car model, or of null for the car built in code
      loadLane()       promise of the pit lane's models (loadPitLane() in pit-lane.js), or of null for the one built in code
-     createOutput(renderer, scene, camera, { car })
-                      { render(dt), resize(pixelRatio), degrade(), compile(), finished() }: post-processing. compile()
+     createOutput(renderer, scene, camera, { car, smoke })
+                      { render(dt, { w, v, temps, wEra }), resize(pixelRatio), degrade(), compile(), finished() }: post-processing. compile()
                       is a promise of the shaders of all visible objects, also outside the picture; finished() a promise
                       that the graphics card has drawn what it was given. degrade() gives up one quality feature and
                       returns true, or false when only the resolution is left to lower                                   */
@@ -30,6 +30,7 @@ import { buildTrackside } from './trackside.js';
 import { discGlow, makeCar } from './car.js';
 import { makeModelCar } from './car-model.js';
 import { buildEffects } from './effects.js';
+import { buildSmoke } from './smoke.js';
 import { buildPit } from './pit.js';
 import { buildEnvironment } from './environment.js';
 import { createCameraRig } from './camera.js';
@@ -67,6 +68,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const carRoot = new THREE.Group(); scene.add(carRoot);
   const mainCar = asset ? makeModelCar(asset, { xray: kit }) : makeCar(T, { xray: kit }); carRoot.add(mainCar.root);
   const fx = buildEffects(scene, camera, carRoot, TR, T, rnd, mainCar.air, kit);
+  const smoke = buildSmoke(scene, carRoot, mainCar.wheelPos, TR, kit);
   const pit = buildPit(scene, TR, mainCar, F1, lane && { ...lane, ribbons, trackside, M });
   const env = around && buildEnvironment(scene, TR, around, { circuit, trackside, ribbons, M, T, aniso, F1 });
   /* From high up a lamp or a board on the wall is a fraction of a pixel: as bright as from close by it would be hit in one frame and missed in
@@ -74,8 +76,8 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const masts = kit.glows(circuit.masts.map(m => m.p)), lampLevel = M.lamp.color.clone(); scene.add(masts.object);
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig;
-  const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env });
-  const output = createOutput(renderer, scene, camera, { car: mainCar });
+  const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env, smoke });
+  const output = createOutput(renderer, scene, camera, { car: mainCar, smoke });
 
   function resize() { const pr = targetPR(); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); output.resize(pr); camera.aspect = innerWidth / innerHeight; rig.fitEras(); }
   addEventListener('resize', resize);
@@ -116,7 +118,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     const n = view.n, ps = clamp(view.ps, 0, n - 1), w = id => { const k = view.ids.indexOf(id); return k < 0 ? 0 : clamp(1 - Math.abs(ps - k) * 1.4, 0, 1); };
     const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex'), glow = car.temps.map(T => discGlow(T, w('braking')));
     const steer = clamp(Math.atan(3.4 * tr.k) * 1.4, -0.4, 0.4);
-    mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen, glow);
+    mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen, glow, smoke.lock);
     const blink = car.light && Math.floor(t * 8) % 2 === 0;
     mainCar.setRain(blink);
     gantryLamps.forEach((col, c) => col.forEach(m => { m.material = F1.lights > c ? lampOn : lampOff; }));
@@ -130,6 +132,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
 
     /* camera */
     carRoot.updateMatrixWorld();
+    smoke.update(dt, car, Fw, tr, { wBrk: w('braking'), inPit: F1.pit.on });
     const shake = F1.reduce ? 0 : (wStr * 0.7 + wOnb * 0.6 + wLaunch * 0.2) * (car.v / 90) ** 2;
     rig.update(ps, view, t, shake);
     /* the lights serve the car; around the pit stop they widen to the whole box (inPit: 0..1). index is the centre-line point next to it */
@@ -143,7 +146,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     M.lamp.color.copy(lampLevel).multiplyScalar(lerp(1, 0.015, high)); masts.set(sstep(0.5, 1, high));
     if (env) env.update(dt, camera, high);
     sky.position.copy(camera.position);
-    output.render(dt);
+    output.render(dt, { w, v: car.v, temps: car.temps, wEra });
   };
   resize();
   /* build all shaders now, the x-ray looks included, so that no chapter stutters the first time: first in the background,
@@ -159,7 +162,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   /* loading does not count as a slow page, and a 50 Hz screen can never show more than 50 fps */
   watchAgain(4000); perf.min = Math.min(minFps, refresh() * 0.88);
   F1.render = render;
-  F1.stage = { renderer, scene, camera, car: mainCar, pit, env, rig, output, perf };   /* for the console and the tests */
+  F1.stage = { renderer, scene, camera, car: mainCar, pit, env, smoke, rig, output, perf };   /* for the console and the tests */
   F1.ready3d = true;
   document.body.classList.add('ready');
   if (F1.onReady) F1.onReady();

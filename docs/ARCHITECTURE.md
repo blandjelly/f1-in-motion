@@ -264,6 +264,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `car.js` | the fallback car built in code from lofted sections (`loft`) and NACA-profile wings (`foil`). The comment at its top describes the interface both cars share |
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
 | `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), speed streaks, sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
+| `smoke.js` | smoke of the tyres (the start, a front wheel that locks for a moment under heavy braking) and dust at the edge of the track; only where the kit has `smoke()`, which is ultra |
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models: loads the two files it is given, puts up the garages, gantry, tyres and pit wall, takes away the building made in code, which stays when a file does not load. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
@@ -374,6 +375,7 @@ The same scene as in classic, with physically based lighting and a picture built
 | `shadows.js` | the filter of the shadow maps: sharp where things touch the ground, softer the further they are from it, by the width of the lamp (PCSS) |
 | `stand-ins.js` | one simple mesh for each moving part of a car, for the shadows and the pre-pass |
 | `glare.js` | the glare of `scene/glare.js` in TSL |
+| `lens.js` | [depth of field and hot air](#depth-of-field-hot-air-and-smoke) |
 | `post.js` | the passes and the colours |
 
 **Lights.** All lamps are always in the scene; the clustered lighting works out which of them reach a part of the screen. Three
@@ -388,7 +390,7 @@ past without a jump. Everything that depends on brightness (`MAST_LIGHT`, `PIT`,
 3. screen-space reflections at half size, smoothed over time and space. Where a ray finds nothing, the cube texture is used;
 4. the shade of every pixel in one texture: the soft shadows of three lamps and the ambient occlusion;
 5. the picture itself, lit by all lamps and the reflections;
-6. haze around the lamps, temporal antialiasing, motion blur, glare, tone mapping, colour grading, and what a lens adds: darker corners, faint colour fringes, grain (`LENS`).
+6. haze around the lamps, temporal antialiasing, motion blur, depth of field with hot air, glare, tone mapping, colour grading, and what a lens adds: darker corners, faint colour fringes, grain (`LENS`).
 
 **Start-up.** The materials read the shade and the reflections as plain textures (`screenShade` in `shadows.js`). A node with a pass behind it, such as `rtt()`,
 `ao()` or `getTextureNode()` of an effect, is set up again for every material that uses it: that used to take half of the 14 seconds of loading. While the
@@ -412,8 +414,18 @@ uses the real movement from the pre-pass. It reaches into `TRAANode._reprojectio
 long with low roughness catches the lamps and passes the onboard camera in a frame or two, which looks like flicker.
 
 **Speed.** Most of a frame goes to the processor, about 20 µs for each draw call, so joining meshes helps more than simpler
-shaders. When the page is slow, `degrade()` first saves on the reflections and then on the motion blur, without building new shaders; after
+shaders. When the page is slow, `degrade()` first saves on the reflections and then on the motion blur and the lens (`lens.save()`), without building new shaders; after
 that `perfWatch()` lowers the resolution.
+
+### Depth of field, hot air and smoke
+
+`lens.js` is one pass after the motion blur. **Depth of field**: the car is sharp and what is far behind or in front of it goes soft, by the strength of
+the chapter (`FOCUS`); chapters that show the whole circuit or need its details have none. **Hot air** behind the exhaust and over hot front brakes shifts
+the picture by a moving noise, only behind the hot place, never in front of it. It stops with `F1.reduce`.
+
+`scene/smoke.js` keeps up to 240 puffs in one instanced draw. They stay in the world while the car drives on, fade where they touch solid things (depth of the
+pre-pass) and take the light of the lamps around the car from `night.js`. `lock` tells the car how much of its speed each wheel has lost, so a locked
+wheel really stands still. In Braking a wheel locks every time, elsewhere in about every third heavy braking zone.
 
 ## Styles and scaling
 
