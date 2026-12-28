@@ -96,5 +96,5 @@ have to be read. Lap times vary by fractions of a second between runs because se
 | `F1.stage.output.degrade()` | the next step of saving quality; `false` when there is none left |
 | `F1.sound.set({ voice: 'deep', volume: 0.5 })` | tunes the car sound live; voices `raw`, `sharp`, `deep`, `classic`, all options in `DEFAULTS` in `src/js/audio/f1-audio.js` |
 | `F1.stage.perf.min = 0` | stops the automatic lowering of quality |
-| `F1.stage.output.parts` | ultra only: reflections and passes, e.g. `parts.rays.intensity.value = 0` turns off the screen-space reflections |
+| `F1.stage.output.parts` | ultra: reflections and passes, e.g. `parts.rays.intensity.value = 0` turns off the screen-space reflections; classic: `parts.moving = false` turns off the motion blur |
 | `F1.longStraight`, `F1.bigStops` | where the longest straight and the big stops begin, in metres of the lap |

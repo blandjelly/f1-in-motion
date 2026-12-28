@@ -182,10 +182,11 @@ function makeCar(T, opt = {}) {
   if (opt.xray) {
     const wireM = new THREE.MeshBasicMaterial({ wireframe: true, color: new THREE.Color(0.55, 0.85, 1.4), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     [chassisG, airboxG, ...podGs].forEach(gq => body.add(new THREE.Mesh(gq, wireM)));
+    const depth = opt.xray.ghostDepth ? opt.xray.ghostDepth() : null, solids = depth ? [chassisG, airboxG, ...podGs].map(gq => { const s = new THREE.Mesh(gq, depth); s.visible = false; s.renderOrder = 100; body.add(s); return s; }) : [];   /* see car-model.js */
     const inside = makeInternals(body, opt.xray);
     api.setXray = (x, dt, mode) => {
       xmats.forEach(m => { const tt = x > 0.01; if (m.transparent !== tt) { m.transparent = tt; m.needsUpdate = true; } m.opacity = 1 - x * 0.86; m.depthWrite = x < 0.45; });
-      wireM.opacity = x * 0.11;
+      wireM.opacity = x * 0.11; for (const s of solids) s.visible = x >= 0.45;
       inside.set(x, dt, mode);
     };
   }

@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { EVEN, GHOSTS, SPREAD, SQUARES, TAPS, WIDE, levelSizes } from './glare.js';
+import { kit } from './kit.js';
 
-/* ---------- post-processing of the classic mode: antialiasing, glare around the bright lights ---------- */
+/* ---------- post-processing of the classic mode: antialiasing, motion blur, glare around the bright lights ---------- */
 const LOOK = { from: 1.05, knee: 0.7, lamp: 2.6, glow: 0.62, halo: 0.36, veil: 0.7, ghosts: 0.05 };   /* from: brightness that starts to glow; lamp: that of a floodlight, which is white: glowing brakes and red lights have no halo; then the strength of each part */
 const f = x => x.toFixed(5), VERTEX = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const draws = (uniforms, body, more) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: Object.fromEntries(uniforms.map(n => [n, { value: null }])), vertexShader: VERTEX, fragmentShader: `varying vec2 vUv; ${body}`, depthTest: false, depthWrite: false, ...more }));
@@ -50,28 +49,74 @@ class GlarePass extends Pass {
   }
 }
 
-export function createOutput(renderer, scene, camera) {
-  /* the scene is drawn into this target, so the canvas's own antialiasing does not apply: 4x MSAA here */
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
-  composer.addPass(new RenderPass(scene, camera));
-  const glare = new GlarePass(); composer.addPass(glare);
-  composer.addPass(new OutputPass());
-  let smooth = true;
+/* ---------- motion blur ----------
+   For every pixel the depth tells where the point is, and the camera of the frame before where it was then. The picture is averaged along the way the point
+   went during the exposure. The world stands still; what is inside the box around the car moves with the car instead, so it stays sharp when the camera
+   travels along, and it never smears into the road beside it. No second pass over the scene, unlike in the ultra mode, so wheels and mechanics that move by
+   themselves are not blurred */
+const SHUTTER = 1 / 125, STEPS = 10, LONGEST = 0.045, CUT = [140, 260];   /* seconds; samples; share of the picture; a camera faster than this (m/s) is a cut from one place to another */
+class MotionBlur {
+  constructor(car) {
+    const [front, back] = car.ends, uniforms = ['tSource', 'tDepth', 'uView', 'uCar', 'uWorldBack', 'uCarBack', 'uShutter'], m4 = () => new THREE.Matrix4();
+    this.car = car; this.quad = draws(uniforms, `uniform sampler2D tSource, tDepth; uniform mat4 uView, uCar, uWorldBack, uCarBack; uniform float uShutter;
+      /* the place in camera axes; whether it is a part of the car */
+      vec4 place(vec2 at){ vec4 p = uView * vec4(vec3(at, texture2D(tDepth, at).r) * 2.0 - 1.0, 1.0); return vec4(p.xyz / p.w, 1.0); }
+      bool onCar(vec4 p){ vec3 c = (uCar * p).xyz; return c.x > ${f(back - 0.12)} && c.x < ${f(front + 0.12)} && abs(c.z) < 1.08 && c.y > 0.02 && c.y < 1.35; }
+      void main(){
+        vec4 here = place(vUv); bool car = onCar(here); vec4 was = (car ? uCarBack : uWorldBack) * here, first = texture2D(tSource, vUv);
+        vec2 way = was.w > 0.0 ? (vUv - (was.xy / was.w * 0.5 + 0.5)) * uShutter : vec2(0.0); float far = length(way);
+        gl_FragColor = first; if (far < 0.0005) return;
+        way *= min(1.0, ${f(LONGEST)} / far);
+        float shift = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5, all = 1.0; vec4 sum = first;
+        for (int i = 0; i < ${STEPS}; i++) {
+          vec2 at = vUv + way * ((float(i) + 0.5 + shift) / ${f(STEPS)} - 0.5);
+          if (onCar(place(at)) == car) { sum += texture2D(tSource, at); all += 1.0; }
+        }
+        gl_FragColor = sum / all;
+      }`);
+    for (const n of uniforms.slice(2, 6)) this.quad.material.uniforms[n].value = m4();
+    this.eye = new THREE.Vector3(); this.at = new THREE.Vector3(); this.pastView = m4(); this.pastCar = m4(); this.toCar = m4(); this.known = false;
+  }
+  /* the matrices start from the camera's own axes: at the far end of the circuit the numbers of the world are too large for a shader */
+  render(renderer, from, to, camera, dt) {
+    const u = this.quad.material.uniforms, { matrixWorld: cam } = camera, carNow = this.car.root.matrixWorld;
+    const speed = this.known && dt > 0 ? this.at.setFromMatrixPosition(cam).distanceTo(this.eye) / dt : 1e9, share = 1 - THREE.MathUtils.smoothstep(speed, ...CUT);
+    u.uView.value.copy(camera.projectionMatrixInverse); u.uCar.value.multiplyMatrices(this.toCar.copy(carNow).invert(), cam);
+    u.uWorldBack.value.multiplyMatrices(this.pastView, cam); u.uCarBack.value.multiplyMatrices(this.pastView, this.pastCar).multiply(u.uCar.value);
+    u.uShutter.value = share && Math.min(1, SHUTTER / dt) * share;
+    u.tSource.value = from.texture; u.tDepth.value = from.depthTexture;
+    this.eye.setFromMatrixPosition(cam); this.pastView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.pastCar.copy(carNow); this.known = true;
+    renderer.setRenderTarget(to); this.quad.render(renderer);
+  }
+}
+
+export function createOutput(renderer, scene, camera, { car }) {
+  /* the scene is drawn into `drawn`, so the canvas's own antialiasing does not apply: 4x MSAA here. The passes after it need no such thing: `ready` */
+  const half = { type: THREE.HalfFloatType }, drawn = new THREE.WebGLRenderTarget(2, 2, { ...half, samples: 4, depthTexture: new THREE.DepthTexture(2, 2, THREE.UnsignedIntType) }), ready = new THREE.WebGLRenderTarget(2, 2, { ...half, depthBuffer: false });
+  const glare = new GlarePass(), blur = new MotionBlur(car), last = new OutputPass(); last.renderToScreen = true;
+  const parts = { glare, blur, moving: true }, setMoving = on => { parts.moving = on; kit.speedLines = on ? 0.3 : 1; };
+  setMoving(!window.F1.reduce);
   return {
-    parts: { glare },
-    render: () => composer.render(),
+    parts,
+    render(dt) {
+      renderer.setRenderTarget(drawn); renderer.render(scene, camera);
+      let picture = drawn; if (parts.moving) { blur.render(renderer, drawn, ready, camera, dt); picture = ready; }
+      glare.render(renderer, null, picture);
+      last.render(renderer, null, picture);
+    },
     finished() {},   /* WebGL waits by itself */
     compile() {
-      renderer.setRenderTarget(composer.renderTarget1);   /* the shaders depend on the target */
+      renderer.setRenderTarget(drawn);   /* the shaders depend on the target */
       const done = renderer.compileAsync(scene, camera);
       renderer.setRenderTarget(null);
       return done;
     },
-    resize(pr) { composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); },
+    resize(pr) { const w = Math.round(innerWidth * pr), h = Math.round(innerHeight * pr); drawn.setSize(w, h); ready.setSize(w, h); glare.setSize(w, h); },
+    /* first the motion blur goes, and the white streaks beside the car come back; then the smooth edges */
     degrade() {
-      if (!smooth) return false;
-      smooth = false;
-      for (const rt of [composer.renderTarget1, composer.renderTarget2]) { rt.samples = 0; rt.dispose(); }
+      if (parts.moving) { setMoving(false); return true; }
+      if (!drawn.samples) return false;
+      drawn.samples = 0; drawn.dispose();
       return true;
     }
   };
