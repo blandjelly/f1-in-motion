@@ -30,6 +30,8 @@ const UP = new V3(0, 1, 0);
 export function createNight({ scene, TR, M, circuit, car, pit, env }, reflections) {
   const pitAt = pit.at, MOVERS = ['Body', 'SteeringRack', 'SteeringWheel', 'RearWing_Flap_Pivot', 'FrontWing_Flaps_Pivot', ...['FL', 'FR', 'RL', 'RR'].flatMap(w => ['Wheel_' + w, `Wheel_${w}_Spin`, `Wheel_${w}_Still`])];
   addStandIns(car.root, MOVERS, 'car');
+  /* the spokes give way to a blurred ring at speed, and so must their stand-in, or the motion blur cuts them out of the glowing disc behind */
+  for (const w of car.wheels || []) w.solid = w.spin.children.find(o => o.name === 'StandIn') || null;
   for (const g of pit.crew) addStandIns(g);
   const { C, N, nrm } = TR, group = new THREE.Group(); scene.add(group);
   const at = (i, o, h) => { const j = ((i % N) + N) % N; return W3(C[j][0] + nrm[j][0] * o, C[j][1] + nrm[j][1] * o, h); };
@@ -123,7 +125,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
   reflections.build(scene, M, [pit.site && pit.site.mirror, env && env.mirror].filter(Boolean));
   return {
     lamps, shadowed: slots.map(s => s.light),
-    update({ dt, camera, temps, focus, index, inPit, carRoot, blink, startLights, wEra }) {
+    update({ dt, camera, glow: discGlow, focus, index, inPit, carRoot, blink, startLights, wEra }) {
       subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 8.5 : 6.2, inPit);
       shareShadows(focus); turnShadows(window.F1.reduce);
       placeLeds(index);
@@ -134,7 +136,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env }, reflection
       side.copy(camera.position).sub(carRoot.position).setY(0); const away = side.length();
       side.normalize().applyAxisAngle(UP, 0.6); soft.position.copy(carRoot.position).addScaledVector(side, 9).setY(8); soft.target.position.copy(carRoot.position).setY(0.5);
       soft.intensity = SOFT * 150 * sstep(2, 5, away) * sstep(90, 30, away);
-      discs.forEach((l, k) => { const [x, z] = car.wheelPos[k]; l.position.set(x, 0.36, z * 1.06).applyMatrix4(carRoot.matrixWorld); l.intensity = HOT * sstep(380, 640, temps[k]); });
+      discs.forEach((l, k) => { const [x, z] = car.wheelPos[k]; l.position.set(x, 0.36, z * 1.06).applyMatrix4(carRoot.matrixWorld); l.intensity = HOT * discGlow[k]; });
       glow.intensity = lerp(0.12, 0.8, wEra);   /* from far above the roofs of the city would be black */
       if (wEra < 1) reflections.update(dt, focus);
     }

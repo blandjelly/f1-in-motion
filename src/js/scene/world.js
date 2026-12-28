@@ -27,7 +27,7 @@ import { buildMarkings } from './markings.js';
 import { makeRibbons } from './ribbons.js';
 import { buildCircuit } from './circuit.js';
 import { buildTrackside } from './trackside.js';
-import { makeCar } from './car.js';
+import { discGlow, makeCar } from './car.js';
 import { makeModelCar } from './car-model.js';
 import { buildEffects } from './effects.js';
 import { buildPit } from './pit.js';
@@ -112,15 +112,15 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     carRoot.rotation.y = Math.atan2(tr.ty, tr.tx);
     pitchS += (car.aL * 0.0006 - pitchS) * Math.min(1, dt * 8);
     rollS += (car.aT * 0.00045 - rollS) * Math.min(1, dt * 8);
+    /* chapter weights: 1 while the chapter is on screen, fading to 0 between chapters */
+    const n = view.n, ps = clamp(view.ps, 0, n - 1), w = id => { const k = view.ids.indexOf(id); return k < 0 ? 0 : clamp(1 - Math.abs(ps - k) * 1.4, 0, 1); };
+    const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex'), glow = car.temps.map(T => discGlow(T, w('braking')));
     const steer = clamp(Math.atan(3.4 * tr.k) * 1.4, -0.4, 0.4);
-    mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen, car.temps);
+    mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen, glow);
     const blink = car.light && Math.floor(t * 8) % 2 === 0;
     mainCar.setRain(blink);
     gantryLamps.forEach((col, c) => col.forEach(m => { m.material = F1.lights > c ? lampOn : lampOff; }));
 
-    /* chapter weights: 1 while the chapter is on screen, fading to 0 between chapters */
-    const n = view.n, ps = clamp(view.ps, 0, n - 1), w = id => { const k = view.ids.indexOf(id); return k < 0 ? 0 : clamp(1 - Math.abs(ps - k) * 1.4, 0, 1); };
-    const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex');
     fx.update(dt, t, car, { wLaunch, wStr, wCor, wEra, wOnb }, Fw);
     if (mainCar.setXray) mainCar.setXray(warmX ?? (F1.pit.on ? 0 : wPow), dt, car.ers);
     scene.fog.density = AIR.density * lerp(1, 0.22, wEra);
@@ -138,7 +138,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     const went = eye.distanceTo(camera.position) / Math.max(dt, 1e-3); eye.copy(camera.position);
     if (went < 130) pace += (went - pace) * Math.min(1, dt * 6);
     T.pace.value = THREE.MathUtils.smoothstep(pace, 8, 40);
-    lights.update({ dt, camera, temps: car.temps, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights });
+    lights.update({ dt, camera, glow, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights });
     const high = sstep(40, 500, camera.position.y);
     M.lamp.color.copy(lampLevel).multiplyScalar(lerp(1, 0.015, high)); masts.set(sstep(0.5, 1, high));
     if (env) env.update(dt, camera, high);

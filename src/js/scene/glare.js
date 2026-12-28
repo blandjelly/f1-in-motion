@@ -4,11 +4,12 @@
              what is as bright as a floodlight; very bright single pixels count less, so nothing sparkles
      up      from the smallest one back, every level is spread softly and added to the next. The sum of many soft circles falls off evenly
              from the middle, like in a real lens; a few blurs of fixed size show as discs with an edge
-     spikes  thin rays around the floodlights, from the blades of the aperture
+     halo    the alpha of the finished sum, and of a wide step of it (WIDE), added once more in white: a round light around the floodlights that
+             falls off evenly. Rays like those of an aperture were tried twice: a head of ten lamps turns them into a hedgehog
      ghosts  their faint mirror images on the other side of the middle of the picture */
 export const LEVELS = 7;
 export const SPREAD = 0.86;                     /* how much of the next larger circle is added: more means a wider, softer glow */
-export const SPIKES = { angles: [0.3, 1.35, 2.4], taps: 14, step: 1.6, fade: 0.8 };      /* directions; samples to each side; pixels of the quarter-size picture between two; what is left after each */
+export const WIDE = 3;                          /* which step of the way up makes the wide part of the halo */
 /* scale: place against the light's own, negative on the other side of the middle; level: which size of the picture, so how soft */
 export const GHOSTS = [
   { scale: -0.42, level: 3, tint: [0.35, 0.6, 1.0], share: 0.5 }, { scale: -0.85, level: 4, tint: [1.0, 0.62, 0.3], share: 0.8 },
