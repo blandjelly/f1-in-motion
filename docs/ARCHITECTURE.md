@@ -50,7 +50,7 @@ index.html
 | `F1.view` (`p`, `ps`, `n`, `ids`, `sides`) | `ui/scroll.js` | scene (camera, effect weights) |
 | `F1.lights`, `F1.lightsOut` | `ui/start-lights.js` | scene (start gantry), autopilot |
 | `F1.uiS` | `ui/scroll.js` (`uiScale()`) | launch chart, scene (`fitEras()`) |
-| `F1.reduce` | `core.js` | scene (no camera shake), ultra (no motion blur) |
+| `F1.reduce` | `core.js` | scene (no camera shake), both outputs (no motion blur) |
 | `F1.pit` (`on`, `d`, `stat`, `gone`, `phase`, `tyre`) | `sim/physics.js` | `ui/hud.js` (Pit stop panel), scene (crew, camera, lights), tests |
 | `F1.where()` | `sim/physics.js` | scene: where the car is, on the track or in the pit lane |
 | `F1.render`, `F1.ready3d` | `scene/world.js` | `main.js` |
@@ -72,7 +72,7 @@ index.html
 | pit lane and crew | `pit_lane_lite.glb`, `pit_crew_lite.glb` | `pit_lane.glb`, `pit_crew.glb` |
 | shaders | `scene/kit.js` (GLSL) | `ultra/kit.js` (TSL) |
 | lights | `scene/lights.js`: one key light that follows the car | `ultra/night.js`: every floodlight and LED board |
-| output | `scene/post.js` (`EffectComposer`) | `ultra/post.js` (`RenderPipeline`) |
+| output | `scene/post.js` | `ultra/post.js` (`RenderPipeline`) |
 
 Both entry points call `startScene()` in `scene/world.js` and hand it their renderer, shader kit, lights, car model, pit lane models and
 post-processing (the interfaces are described at the top of `world.js`); the circuit, the cars, the pit stop, the effects, the camera and the frame update are the same code. The
@@ -271,7 +271,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `hoses.js` | the air hoses from the gantry to the wheel guns, a curve that follows the hands |
 | `camera.js` | `pose(id)` – the shot for a chapter; smooth blends between chapters, around the car, a crane shot into Eras and out of it, through a place behind the car into the cockpit; `pitShot()` follows the car through the pit stop; `setViewOffset` moves the car away from the panel (`o.sh` horizontal, `o.sv` vertical); `fitEras()` fits the overhead view into the space beside the wide panel. `camera.near` is as far out as the car and the ground allow, because it decides how fine the depth is far away |
 | `glare.js` | the numbers of the glare, shared with `ultra/glare.js`. See [Glare and haze](#glare-and-haze) |
-| `post.js` | classic post-processing: 4x multisampling and the glare |
+| `post.js` | classic post-processing: 4x multisampling, [motion blur](#motion-blur-in-classic) and the glare |
 | `index.js` | entry point of the classic mode, loads the light models of the car and the pit lane |
 | `world.js` | assembly, `resize()`, `perfWatch()` (if the page stays below the mode's limit for ~4 s, first asks the output to give up an effect with `degrade()`, then lowers the 3D resolution; the limit is 40 fps in classic and 54 in ultra, less on a screen under 60 Hz), `F1.render` |
 
@@ -317,6 +317,16 @@ own `makeRnd(…)`.
 A canvas is drawn again only when it is near and in front of the camera, a few times a second (the dome 20 times, also in Eras), and never two in one frame.
 The dome's picture goes round it three times, so a scene has to fit together at its left and right edge. Drawing is cheap, reading pixels back
 (`getImageData`) is not: the logos are cut out of the atlas once and kept.
+
+### Motion blur in classic
+
+`MotionBlur` in `scene/post.js` needs one full-screen pass: the depth says where each point is, the camera of the frame before where it was. Whatever is inside a
+box around the car moves with the car, so the car stays sharp and does not smear into the road. What follows from this:
+
+- something see-through is blurred like the solid thing behind it. The ghost of the car in Power is therefore drawn once more, only into the depth (`kit.ghostDepth`);
+- things that move by themselves (mechanics, flags, spinning wheels) are not blurred;
+- a camera faster than 140 m/s fades the blur out, so a cut leaves no smear, and `reduce motion` switches it off;
+- the white streaks beside the car are weaker with it (`kit.speedLines`). `degrade()` gives up the blur first, before the multisampling, and the streaks come back.
 
 ### Glare and haze
 

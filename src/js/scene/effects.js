@@ -39,7 +39,7 @@ export function buildEffects(scene, camera, carRoot, TR, T, rnd, air, kit) {
   const streaks = new THREE.LineSegments(streakG, streakM); streaks.frustumCulled = false; carRoot.add(streaks);
   /* sparks: thin strips turned to the camera, each as long as the way it flies during the exposure. Hot ones are almost white, then they cool to orange
      and dark red. Never enough blue for the rays of the glare, which belong to the lamps */
-  const SPN = 900, WIDE = 0.004, TAIL = kit.speedLines ? 1 / 60 : 1 / 160;   /* half the width in metres; with motion blur the picture adds the rest of the length */
+  const SPN = 900, WIDE = 0.004, tailTime = () => (kit.speedLines === 1 ? 1 / 60 : 1 / 160);   /* half the width in metres; with motion blur the picture adds the rest of the length */
   const HOT = [[0.5, 0.03, 0.005], [4.5, 1.1, 0.12], [9, 5.2, 1.9]];
   const spPos = new Float32Array(SPN * 3), spVel = new Float32Array(SPN * 3), spLife = new Float32Array(SPN), spAge = new Float32Array(SPN), spAt = new Float32Array(SPN * 12), spCol = new Float32Array(SPN * 12);
   const sparkG = new THREE.BufferGeometry(), sparkUv = new Float32Array(SPN * 8), sparkIx = [];
@@ -92,7 +92,7 @@ export function buildEffects(scene, camera, carRoot, TR, T, rnd, air, kit) {
       spVel.set([Fw.x * sp + (Math.random() - 0.5) * (2 + wild * 5), 0.3 + Math.random() * 1.6 + wild * 3.5, Fw.z * sp + (Math.random() - 0.5) * (2 + wild * 5)], k * 3);
       spLife[k] = spAge[k] = 0.18 + Math.random() ** 2 * 0.7;
     }
-    let any = false;
+    let any = false; const shown = tailTime();
     for (let k = 0; k < SPN; k++) {
       if (spLife[k] <= 0) continue;
       any = true; spLife[k] -= dt;
@@ -101,7 +101,7 @@ export function buildEffects(scene, camera, carRoot, TR, T, rnd, air, kit) {
       for (let j = 0; j < 3; j++) spPos[i + j] += spVel[i + j] * dt;
       if (spPos[i + 1] < 0.012) { spPos[i + 1] = 0.012; spVel[i + 1] = Math.abs(spVel[i + 1]) * 0.45; }   /* it bounces */
       /* the tail: where the spark was, as seen from the car, with which the camera travels */
-      tail.set(spVel[i] - Fw.x * car.v, spVel[i + 1], spVel[i + 2] - Fw.z * car.v).multiplyScalar(-TAIL); tmpV.fromArray(spPos, i);
+      tail.set(spVel[i] - Fw.x * car.v, spVel[i + 1], spVel[i + 2] - Fw.z * car.v).multiplyScalar(-shown); tmpV.fromArray(spPos, i);
       const d = tmpV.distanceTo(camera.position); side.copy(tmpV).sub(camera.position).cross(tail).setLength(Math.max(WIDE, d * 0.0006));   /* never thinner than a pixel */
       const life = Math.max(0, spLife[k] / spAge[k]), heat = life * 2, c = heat > 1 ? 1 : 0, f = Math.min(1, heat - c), fade = Math.min(1, life * 6);
       for (let j = 0; j < 4; j++) {

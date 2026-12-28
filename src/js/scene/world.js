@@ -12,7 +12,7 @@
                       its arguments are listed at the call
      loadCar(scene)   promise of the prepared car model, or of null for the car built in code
      loadLane()       promise of the pit lane's models (loadPitLane() in pit-lane.js), or of null for the one built in code
-     createOutput(renderer, scene, camera)
+     createOutput(renderer, scene, camera, { car })
                       { render(dt), resize(pixelRatio), degrade(), compile(), finished() }: post-processing. compile()
                       is a promise of the shaders of all visible objects, also outside the picture; finished() a promise
                       that the graphics card has drawn what it was given. degrade() gives up one quality feature and
@@ -75,7 +75,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig;
   const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env });
-  const output = createOutput(renderer, scene, camera);
+  const output = createOutput(renderer, scene, camera, { car: mainCar });
 
   function resize() { const pr = targetPR(); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); output.resize(pr); camera.aspect = innerWidth / innerHeight; rig.fitEras(); }
   addEventListener('resize', resize);

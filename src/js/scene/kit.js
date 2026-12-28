@@ -8,9 +8,10 @@
      trail(L)       { material, set(s, alpha) }      light trail behind the car at distance s on a lap of L metres;
                                                      attribute sv: distance along the lap
      xray()         { material, set(alpha) }         glowing outlines of the bodywork
+     ghostDepth()   material that is seen only by the depth buffer; missing in ultra, which has stand-ins for that
      points({ positions, colors?, size, color?, opacity?, additive? })
                     { object, material, touch() }    square points of `size` metres; call touch() after changing the arrays
-     speedLines     strength of the white streaks beside the fast car
+     speedLines     strength of the white streaks beside the fast car, 1 without motion blur. The output of the classic mode changes it
      surfaces(M, T) adds the materials of the ground to those of materials.js, and replaces any the mode wants to
      paint(map, T)  material of markings on the ground: a picture with alpha on ribbons just above it, worn like the asphalt.
                     T.wear, T.smear, T.grain and T.grime are the pictures of wear.js; ribbons carry the attribute `wear`.
@@ -132,6 +133,7 @@ export const kit = {
     });
     return { material, set(a) { material.uniforms.uA.value = a; } };
   },
+  ghostDepth: () => new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, fog: false }),
   points({ positions, colors, size, color = 0xffffff, opacity = 1, additive = false }) {
     const g = new THREE.BufferGeometry(), at = [['position', positions]];
     if (colors) at.push(['color', colors]);

@@ -235,11 +235,15 @@ if (glow) { const g = glow[k]; w.discM.emissiveIntensity = g * 4.2; w.discM.emis
     const shells = bodyMeshes.filter(o => !o.morphTargetInfluences && o.material.name !== 'M_Decal' && o.material.name !== 'M_Gap').map(o => {
       const s = new THREE.Mesh(o.geometry, outline.material); s.visible = false; o.add(s); return s;
     });
+    /* drawn last and only into the depth, or the motion blur of the classic mode would take the ghost for the road behind it */
+    const depth = opt.xray.ghostDepth ? opt.xray.ghostDepth() : null, solids = depth ? bodyMeshes.filter(o => !o.morphTargetInfluences && o.material.name !== 'M_Decal' && o.material.name !== 'M_Gap').map(o => {
+      const s = new THREE.Mesh(o.geometry, depth); s.visible = false; s.renderOrder = 100; o.add(s); return s;
+    }) : [];
     const inside = makeInternals(body, opt.xray, -0.05);
     let look = 0;
     api.setXray = (x, dt, mode) => {
       const next = x <= 0.01 ? 0 : x < 0.45 ? 1 : 2;
-      if (next !== look) { look = next; for (const s of skins) s.o.material = s.looks[look]; for (const s of shells) s.visible = look > 0; }
+      if (next !== look) { look = next; for (const s of skins) s.o.material = s.looks[look]; for (const s of shells) s.visible = look > 0; for (const s of solids) s.visible = look === 2; }
       if (look) for (const l of looks.values()) l[look].opacity = l[0].opacity * (1 - x * 0.9);
       outline.set(x);
       inside.set(x, dt, mode);
