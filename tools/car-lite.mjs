@@ -1,5 +1,5 @@
 // Makes the light car for the classic graphics mode from the full model:
-//   src/assets/f1_car.glb (~400k triangles, 11 MB)  →  src/assets/f1_car_lite.glb
+//   src/assets/f1_car.glb (~400k triangles, 12 MB)  →  src/assets/f1_car_lite.glb
 // Node names, pivots and arm morph targets stay the same, so both files drive the same code.
 //   - each material is simplified to a maximum error in millimetres (MM below): tight on the paint, looser on
 //     parts that are small, dark or far from the camera;
@@ -22,13 +22,13 @@ const output = process.argv[3] || path.join(assets, 'f1_car_lite.glb');
 /* largest allowed deviation from the full model, in millimetres */
 const MM = {
   default: 1.5,
-  M_Paint_Navy: 0.9, M_Paint_Orange: 0.8, M_Paint_White: 0.8, M_Helmet: 0.8, M_Helmet_Navy: 0.8, M_Visor: 0.8,
+  M_Paint_Navy: 0.9, M_Paint_Orange: 0.8, M_Paint_White: 0.8, M_Helmet: 0.6, M_Visor: 0.6,
   M_Carbon_Gloss: 1.4, M_Carbon_Satin: 1.8, M_Tyre: 1.4, M_Tyre_Band: 0.6, M_Decal: 0.5,
   M_Driver_Arms: 1.6, M_Pad: 2.5, M_Intake: 4, M_Titanium: 2.5, M_Rubber: 3, M_Caliper: 2.5, M_Suit: 2.5, M_Light_Red: 1
 };
 const DECAL_LIFT = 0.0012;                     /* metres, on top of the 0.7 mm in the full model */
 const DROP_NORMAL_MAPS = /Flake|Rubber/;       /* too fine to see in the classic mode */
-const TEX = [[/decal_atlas/, 2048], [/AO/, 1024], [/display_ui/, 512], [/./, 256]];   /* longest side in pixels */
+const TEX = [[/decal_atlas/, 2048], [/helmet_base/, 1024], [/AO/, 1024], [/display_ui/, 512], [/./, 256]];   /* longest side in pixels */
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)

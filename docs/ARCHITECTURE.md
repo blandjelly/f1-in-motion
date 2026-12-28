@@ -32,7 +32,7 @@ index.html
 2. `scene/world.js` reads the circuit (`F1.track`), the car state (`F1.car`) and the scroll position (`F1.view`) from
    `F1`, builds the scene and sets `F1.render(dt, t)`. The loop in `main.js` calls it every frame once it exists.
 3. The scene waits for the car model. In classic, if `assets/f1_car_lite.glb` cannot load (`file://`, blocked download) or
-   takes over 10 s, the scene uses the car built in code and logs a warning. Ultra reports the progress of its 11.5 MB
+   takes over 10 s, the scene uses the car built in code and logs a warning. Ultra reports the progress of its 12 MB
    download through `F1.loading()`, which also restarts the 20 s limit below, and both modes keep reporting while the shaders
    compile (for up to a minute).
 4. When the scene is ready: `F1.ready3d = true`, class `body.ready` (the canvas fades in) and `F1.onReady()`.
