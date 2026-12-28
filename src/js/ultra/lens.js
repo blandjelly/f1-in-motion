@@ -1,6 +1,7 @@
 /* ---------- depth of field and hot air ----------
    One pass over the finished picture, before the glare:
-     focus     what is nearer or farther than the car is spread over a small disc, as in a lens with a wide aperture. FOCUS says in which chapters. The samples
+     focus     what is nearer or farther than the car is spread over a small disc, as in a lens with a wide aperture. Only on the grid, before the car moves: cameras this close
+               to a racing car see everything sharp. The samples
                lie on a spiral; each counts only if its own disc reaches this pixel, and something behind never spreads over something sharp in front of it
      hot air   behind the exhaust and over hot brakes the picture trembles: a tube and four balls of moving air, where the view ray passes through them the
                pixel is taken from a little to the side
@@ -9,9 +10,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, float, max, mix, mx_noise_vec3, perspectiveDepthToViewZ, rtt, screenSize, select, smoothstep, uniform, uniformArray, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { V3, clamp, lerp, sstep } from '../scene/util.js';
 
-/* radius of the disc for things infinitely far away, as a share of the picture's height. None in Reflexes and Eras: the view is the subject there */
-const FOCUS = { start: 0.0032, launch: 0.0014, braking: 0.0016, power: 0.0014, pit: 0.0026, finish: 0.0028 };
-const TAPS = 54, WIDEST = 1.6;                  /* WIDEST: the largest disc, against the one far away */
+const FOCUS = 0.0032, TAPS = 54, WIDEST = 1.6;   /* FOCUS: radius of the disc for things infinitely far away, as a share of the picture's height; WIDEST: the largest disc, against that one */
 const EXHAUST = [-1.95, 0.57, 0], PLUME = 0.024, BRAKE = 0.015;   /* PLUME, BRAKE: how far the air shifts the picture, in metres */
 const spiral = Array.from({ length: TAPS }, (_, i) => { const r = Math.sqrt((i + 0.5) / TAPS), a = i * 2.399963; return new THREE.Vector4(Math.cos(a) * r, Math.sin(a) * r, r, 0); });
 
@@ -60,12 +59,11 @@ export function createLens(picture, D, view, camera, car) {
   const inv = new THREE.Matrix4(), a = new V3(), b = new V3(), o = new V3(), flow = new V3();
   let saved = false;
   return {
-    node: rtt(lens()), FOCUS,
+    node: rtt(lens()),
     save() { saved = true; },
     /* w(id): the weight of a chapter; v: the car's speed; temps: of the brake discs */
     update(dt, { w, v, temps, wEra }) {
-      let r = 0; for (const id in FOCUS) r += FOCUS[id] * w(id);
-      uDisc.value = saved ? 0 : r < 1e-5 ? 0 : r;
+      const r = FOCUS * w('start') * sstep(6, 0.5, v); uDisc.value = saved || r < 1e-5 ? 0 : r;
       inv.copy(camera.matrixWorldInverse).multiply(car.root.matrixWorld);
       uFocus.value = lerp(uFocus.value, Math.max(0.5, -o.set(0.4, 0.4, 0).applyMatrix4(inv).z), dt > 0 ? 1 : 0);
       uTan.value = Math.tan(camera.fov * Math.PI / 360);

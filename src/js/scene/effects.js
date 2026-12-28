@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { V3, clamp, sstep } from './util.js';
+import { V3, sstep } from './util.js';
 
-/* ---------- effects: airflow, speed streaks, sparks, light trail, beacon ---------- */
-export function buildEffects(scene, camera, carRoot, TR, T, rnd, air, kit) {
+/* ---------- effects: airflow, sparks, light trail, beacon ---------- */
+export function buildEffects(scene, camera, carRoot, TR, T, air, kit) {
   const { N, R, nrm, cum, L } = TR;
   const { glowT } = T;
   const flow = kit.flow();
@@ -32,14 +32,9 @@ export function buildEffects(scene, camera, carRoot, TR, T, rnd, air, kit) {
     for (const [name, a, size] of [['position', pos, 3], ['along', along, 3], ['u', u, 1], ['side', side, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, size));
     const ribbons = new THREE.Mesh(g, flow.material); ribbons.frustumCulled = false; flowGroup.add(ribbons);
   }
-  const streakN = 160, streakPos = new Float32Array(streakN * 6), streakSeed = [];
-  for (let k = 0; k < streakN; k++) { let z; do { z = (rnd() - 0.5) * 22; } while (Math.abs(z) < 2.4); streakSeed.push([rnd() * 70 - 30, 0.1 + rnd() ** 2 * 2.4, z]); }
-  const streakG = new THREE.BufferGeometry(); streakG.setAttribute('position', new THREE.BufferAttribute(streakPos, 3));
-  const streakM = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-  const streaks = new THREE.LineSegments(streakG, streakM); streaks.frustumCulled = false; carRoot.add(streaks);
   /* sparks: thin strips turned to the camera, each as long as the way it flies during the exposure. Hot ones are almost white, then they cool to orange
      and dark red. Never enough blue for the rays of the glare, which belong to the lamps */
-  const SPN = 900, WIDE = 0.004, tailTime = () => (kit.speedLines === 1 ? 1 / 60 : 1 / 160);   /* half the width in metres; with motion blur the picture adds the rest of the length */
+  const SPN = 900, WIDE = 0.004, tailTime = () => (kit.motionBlur ? 1 / 160 : 1 / 60);   /* half the width in metres; with motion blur the picture adds the rest of the length */
   const HOT = [[0.5, 0.03, 0.005], [4.5, 1.1, 0.12], [9, 5.2, 1.9]];
   const spPos = new Float32Array(SPN * 3), spVel = new Float32Array(SPN * 3), spLife = new Float32Array(SPN), spAge = new Float32Array(SPN), spAt = new Float32Array(SPN * 12), spCol = new Float32Array(SPN * 12);
   const sparkG = new THREE.BufferGeometry(), sparkUv = new Float32Array(SPN * 8), sparkIx = [];
@@ -71,15 +66,7 @@ export function buildEffects(scene, camera, carRoot, TR, T, rnd, air, kit) {
   /* per frame. w: chapter weights (1 when the chapter is on screen), Fw: the car's forward direction */
   const tmpV = new V3(), tail = new V3(), side = new V3();
   function update(dt, t, car, w, Fw) {
-    const { wLaunch, wStr, wCor, wEra, wOnb } = w;
-    /* speed streaks */
-    const sOp = (wStr * 0.32 + wOnb * 0.22 + wLaunch * 0.15) * kit.speedLines * clamp((car.v - 25) / 50, 0, 1);
-    streakM.opacity = sOp; streaks.visible = sOp > 0.01;
-    if (streaks.visible) {
-      const len = car.v * 0.035;
-      streakSeed.forEach((s, k) => { s[0] -= car.v * dt; if (s[0] < -30) s[0] += 70; streakPos.set([s[0], s[1], s[2], s[0] + len, s[1], s[2]], k * 6); });
-      streakG.attributes.position.needsUpdate = true;
-    }
+    const { wStr, wCor, wEra } = w;
     /* sparks from the skid blocks */
     const rate = car.v > 72 ? (30 + wStr * 900) * (Math.sin(t * 7.3) + Math.sin(t * 3.1) > 0.4 ? 1 : 0.12) : 0;
     spAcc += rate * dt;

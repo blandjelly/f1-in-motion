@@ -11,7 +11,7 @@ const glowing = { transparent: true, depthWrite: false, blending: THREE.Additive
 const LEVEL = 0.45, heaven = d => { const h = d.y.max(0); return mix(mix(vec3(...SKY.low).mul(d.x.mul(-SKY.west).add(1)), vec3(...SKY.mid), smoothstep(-0.02, 0.13, h)), vec3(...SKY.top), smoothstep(0.12, 0.65, h)).mul(LEVEL); };
 
 export const kit = {
-  speedLines: 0,   /* motion blur does this job */
+  motionBlur: true,
   surfaces,
   paint,
   sky(clouds) {
