@@ -94,7 +94,7 @@ export function createOutput(renderer, scene, camera, { car }) {
   /* the scene is drawn into `drawn`, so the canvas's own antialiasing does not apply: 4x MSAA here. The passes after it need no such thing: `ready` */
   const half = { type: THREE.HalfFloatType }, drawn = new THREE.WebGLRenderTarget(2, 2, { ...half, samples: 4, depthTexture: new THREE.DepthTexture(2, 2, THREE.UnsignedIntType) }), ready = new THREE.WebGLRenderTarget(2, 2, { ...half, depthBuffer: false });
   const glare = new GlarePass(), blur = new MotionBlur(car), last = new OutputPass(); last.renderToScreen = true;
-  const parts = { glare, blur, moving: true }, setMoving = on => { parts.moving = on; kit.speedLines = on ? 0.3 : 1; };
+  const parts = { glare, blur, moving: true }, setMoving = on => { parts.moving = kit.motionBlur = on; };
   setMoving(!window.F1.reduce);
   return {
     parts,
@@ -112,7 +112,7 @@ export function createOutput(renderer, scene, camera, { car }) {
       return done;
     },
     resize(pr) { const w = Math.round(innerWidth * pr), h = Math.round(innerHeight * pr); drawn.setSize(w, h); ready.setSize(w, h); glare.setSize(w, h); },
-    /* first the motion blur goes, and the white streaks beside the car come back; then the smooth edges */
+    /* first the motion blur goes, then the smooth edges */
     degrade() {
       if (parts.moving) { setMoving(false); return true; }
       if (!drawn.samples) return false;

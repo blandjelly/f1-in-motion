@@ -126,8 +126,9 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | move something in the pit lane | `src/js/scene/pit-layout.js` |
 | change what the screens around the track show | `src/js/scene/screens.js` |
 | change the glow and the halo of lamps, the haze, the sky | `LOOK` in `src/js/scene/post.js` and `src/js/ultra/glare.js`; `AIR` and `SKY` in `src/js/scene/sky.js` |
-| change the depth of field or the hot air in ultra | `FOCUS` (per chapter), `PLUME`, `BRAKE` in `src/js/ultra/lens.js` |
-| change the tyre smoke and dust in ultra | `KINDS` in `src/js/scene/smoke.js` |
+| change the depth of field or the hot air in ultra | `FOCUS`, `PLUME`, `BRAKE` in `src/js/ultra/lens.js` |
+| make the picture of ultra sharper or softer | `CRISP` in `src/js/ultra/post.js`, the number given to `sharperTextures()` in `src/js/ultra/stage.js` |
+| change the tyre smoke in ultra | `START` and `LOCK` in `src/js/scene/smoke.js` |
 | change how hot the brake discs look | `discGlow()` in `src/js/scene/car.js` (how strong, in Braking and elsewhere), `heatMap()` in `src/js/scene/car-model.js` (colours) |
 | move something around the track, release a finished model (`READY`) | `src/js/scene/env-layout.js` |
 | change the pit stop: speed, how long it takes | `LANE` in `src/js/sim/physics.js`; the way the car takes in `src/js/sim/pit-lane.js`; the camera in `pitShot()` in `src/js/scene/camera.js` |

@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { makeQuality, makeScene } from '../scene/stage.js';
 import { ShiftedClusteredLighting } from './lighting.js';
 import { createReflections } from './reflections.js';
+import { sharperTextures } from './sharp.js';
 
 export async function createStage() {
   const { quality, targetPR } = makeQuality();
@@ -14,6 +15,7 @@ export async function createStage() {
   renderer.shadowMap.enabled = true;
   await renderer.init();
   if (!renderer.backend.isWebGPUBackend) throw new Error('the renderer fell back to WebGL');
+  sharperTextures(renderer, -0.5);
   /* the graphics card was reset or taken away: carry on in the classic mode */
   renderer.onDeviceLost = info => { console.error('WebGPU device lost:', info.message); window.F1.gfx.choose('classic', 'The graphics card stopped ultra graphics, so classic graphics are on'); };
   const { scene, camera } = makeScene();

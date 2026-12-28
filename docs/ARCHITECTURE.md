@@ -108,7 +108,7 @@ The order of the chapters is the order of the sections in `index.html` and nothi
 
 - `scene/camera.js`, `pose(id, …)`: one `case` per chapter, with the orbiting camera of Finish as the default; the crane shot leads into
   Eras and out of it, `cockpit()` into Reflexes and out of it, and the chapter before Pit stop does not get the picture back while the car is in the pit lane;
-- `scene/world.js`, effect weights: `w('launch')` (streaks), `w('straight')` (streaks, sparks, shake), `w('corners')` (airflow),
+- `scene/world.js`, effect weights: `w('straight')` (sparks, shake), `w('corners')` (airflow),
   `w('power')` (x-ray), `w('eras')` (racing-line trail, overhead view), `w('reflex')` (cockpit camera); the lights and reflections follow
   the car and widen to the whole box around the pit stop;
 - `ui/scroll.js`: Pit stop, Launch, which starts the lights when the car still waits, and the chapters after it, which do not wait for them;
@@ -263,8 +263,8 @@ several modules write on an object, such as `ui` in `state.js`.
 | `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it. Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature (`discGlow()` in `car.js`: strong only in Braking, a dull red elsewhere; the picture of the heat goes by the distance from the axle, in the attribute `uv3`), moving flaps, rain light |
 | `car.js` | the fallback car built in code from lofted sections (`loft`) and NACA-profile wings (`foil`). The comment at its top describes the interface both cars share |
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
-| `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), speed streaks, sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
-| `smoke.js` | smoke of the tyres (the start, a front wheel that locks for a moment under heavy braking) and dust at the edge of the track; only where the kit has `smoke()`, which is ultra |
+| `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
+| `smoke.js` | smoke of the tyres: in the start, and from a front wheel that locks for a moment under heavy braking; only where the kit has `smoke()`, which is ultra |
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models: loads the two files it is given, puts up the garages, gantry, tyres and pit wall, takes away the building made in code, which stays when a file does not load. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
@@ -276,7 +276,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `index.js` | entry point of the classic mode, loads the light models of the car and the pit lane |
 | `world.js` | assembly, `resize()`, `perfWatch()` (if the page stays below the mode's limit for ~4 s, first asks the output to give up an effect with `degrade()`, then lowers the 3D resolution; the limit is 40 fps in classic and 54 in ultra, less on a screen under 60 Hz), `F1.render` |
 
-**Randomness is deterministic.** Textures, crowd, city and streaks share one `rnd` generator (seed 11). The build
+**Randomness is deterministic.** Textures, crowd and city share one `rnd` generator (seed 11). The build
 order in `world.js` decides which numbers each element gets, so changing it (or adding a new `rnd()` call in the
 middle) changes the textures and where objects are placed. Build new random elements at the end, or give them their
 own `makeRnd(…)`.
@@ -327,7 +327,7 @@ box around the car moves with the car, so the car stays sharp and does not smear
 - something see-through is blurred like the solid thing behind it. The ghost of the car in Power is therefore drawn once more, only into the depth (`kit.ghostDepth`);
 - things that move by themselves (mechanics, flags, spinning wheels) are not blurred;
 - a camera faster than 140 m/s fades the blur out, so a cut leaves no smear, and `reduce motion` switches it off;
-- the white streaks beside the car are weaker with it (`kit.speedLines`). `degrade()` gives up the blur first, before the multisampling, and the streaks come back.
+- sparks are drawn longer without it (`kit.motionBlur`). `degrade()` gives up the blur first, before the multisampling.
 
 ### Glare and haze
 
@@ -375,6 +375,7 @@ The same scene as in classic, with physically based lighting and a picture built
 | `shadows.js` | the filter of the shadow maps: sharp where things touch the ground, softer the further they are from it, by the width of the lamp (PCSS) |
 | `stand-ins.js` | one simple mesh for each moving part of a car, for the shadows and the pre-pass |
 | `glare.js` | the glare of `scene/glare.js` in TSL |
+| `sharp.js` | three remedies against the softness of the temporal antialiasing, see [Antialiasing](#antialiasing) |
 | `lens.js` | [depth of field and hot air](#depth-of-field-hot-air-and-smoke) |
 | `post.js` | the passes and the colours |
 
@@ -390,7 +391,7 @@ past without a jump. Everything that depends on brightness (`MAST_LIGHT`, `PIT`,
 3. screen-space reflections at half size, smoothed over time and space. Where a ray finds nothing, the cube texture is used;
 4. the shade of every pixel in one texture: the soft shadows of three lamps and the ambient occlusion;
 5. the picture itself, lit by all lamps and the reflections;
-6. haze around the lamps, temporal antialiasing, motion blur, depth of field with hot air, glare, tone mapping, colour grading, and what a lens adds: darker corners, faint colour fringes, grain (`LENS`).
+6. haze around the lamps, temporal antialiasing, motion blur, depth of field with hot air, glare, tone mapping, colour grading, and what a lens adds: darker corners, faint colour fringes, grain (`LENS`), after a light sharpening (`CRISP`).
 
 **Start-up.** The materials read the shade and the reflections as plain textures (`screenShade` in `shadows.js`). A node with a pass behind it, such as `rtt()`,
 `ao()` or `getTextureNode()` of an effect, is set up again for every material that uses it: that used to take half of the 14 seconds of loading. While the
@@ -404,10 +405,6 @@ The ground also darkens under the car and where its tyres touch it (`underCar` i
 moving object needs to be on layer 0 or to have both. An object that moves in its shader (not by its matrix) has no
 correct motion in the pre-pass, so it smears: use an `InstancedMesh`. Skinned meshes have correct motion and stay on layer 0.
 
-**Antialiasing of the moving car.** Three.js decides whether the old picture of a point is still valid by its depth, as if the world stood still. The car travels
-with the camera, so the old picture was thrown away and its edges were jagged. `post.js` replaces that comparison (`past.getPreviousDepth`) with one that
-uses the real movement from the pre-pass. It reaches into `TRAANode._reprojection`: check it after a new version of Three.js.
-
 **Motion blur** mixes only points that move the same way, checked at four points around each sample too, or the bright edges of the car leave dots on the road.
 
 **Ground.** At speed the shine of the ground may change only slowly along the track (`asphalt()` in `surfaces.js`). A patch a few metres
@@ -417,11 +414,22 @@ long with low roughness catches the lamps and passes the onboard camera in a fra
 shaders. When the page is slow, `degrade()` first saves on the reflections and then on the motion blur and the lens (`lens.save()`), without building new shaders; after
 that `perfWatch()` lowers the resolution.
 
+### Antialiasing
+
+Temporal (`TRAANode` of Three.js): the camera is shifted by a part of a pixel in every frame and the frames are mixed. It also calms the shine of the asphalt, windows
+and fences, which multisampling or a filter for edges (SMAA) would not. Its price is a soft picture in motion, so `sharp.js` reads the old picture with a sharper curve
+(Catmull-Rom), takes textures half a step finer (`sharperTextures`, for every texture with smaller versions) and sharpens the finished picture a little (`CRISP` in `post.js`).
+After raising any of them check `test:motion`: sharper also means more flicker. `sharpHistory` replaces a private field of `TRAANode`.
+
+**The moving car.** Three.js decides whether the old picture of a point is still valid by its depth, as if the world stood still. The car travels
+with the camera, so the old picture was thrown away and its edges were jagged. `post.js` replaces that comparison (`past.getPreviousDepth`) with one that
+uses the real movement from the pre-pass. It reaches into `TRAANode._reprojection`: check it after a new version of Three.js.
+
 ### Depth of field, hot air and smoke
 
-`lens.js` is one pass after the motion blur. **Depth of field**: the car is sharp and what is far behind or in front of it goes soft, by the strength of
-the chapter (`FOCUS`); chapters that show the whole circuit or need its details have none. **Hot air** behind the exhaust and over hot front brakes shifts
-the picture by a moving noise, only behind the hot place, never in front of it. It stops with `F1.reduce`.
+`lens.js` is one pass after the motion blur. **Depth of field** (`FOCUS`): on the grid in Start the car is sharp and what is far behind or in front of it goes soft.
+It fades out as soon as the car moves: cameras this close to a racing car see everything sharp, and motion blur is soft enough. **Hot air** behind the exhaust
+and over hot brakes shifts the picture by a moving noise, only behind the hot place, never in front of it. It stops with `F1.reduce`.
 
 `scene/smoke.js` keeps up to 240 puffs in one instanced draw. They stay in the world while the car drives on, fade where they touch solid things (depth of the
 pre-pass) and take the light of the lamps around the car from `night.js`. `lock` tells the car how much of its speed each wheel has lost, so a locked

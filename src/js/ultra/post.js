@@ -18,9 +18,10 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { REAL, STAND_IN } from './stand-ins.js';
 import { glare } from './glare.js';
 import { createLens } from './lens.js';
+import { crisp, sharpHistory } from './sharp.js';
 import { screenShade } from './shadows.js';
 
-const HAZE_N = 16, HAZE = 0.0001, SHUTTER = 1 / 125, TAPS = 16, RADIUS = 0.5;
+const HAZE_N = 16, HAZE = 0.0001, SHUTTER = 1 / 125, TAPS = 16, RADIUS = 0.5, CRISP = 0.6;   /* CRISP: how much the finished picture is sharpened, 0 to 1 */
 const LENS = { fringe: 0.0018, dark: 0.3, grain: [3.4, 1.2], colour: 1.22 };   /* colour fringes and darkening towards the corners; grain in shadows and in lights, in steps of 255; saturation */
 
 export function createOutput(renderer, scene, camera, night, reflections, { car, smoke }) {
@@ -73,6 +74,7 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
   });
   const lit = main.getTextureNode('output');
   const smooth = traa(vec4(lit.rgb.add(haze()), 1), D, motion, camera);
+  sharpHistory(smooth);
   /* Three.js compares the depth of each point with the old one as if the world stood still. The car travels with the camera, so its old depth
      would look a metre or more off in every frame and its edges would never become smooth. The pre-pass knows how far each point really moved */
   const past = smooth._reprojection, historyUV = past.getHistoryUV; let moved;
@@ -103,10 +105,10 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
 
   /* ---- glare (glare.js), tone mapping, grading and what a lens and a sensor add: faint colour fringes and darker corners, and grain, which also
           hides steps in the dark sky ---- */
-  const glow = glare(picture), uFrame = uniform(0);
+  const glow = glare(picture), uFrame = uniform(0), uCrisp = uniform(CRISP);
   const graded = Fn(() => {
     const off = uv().sub(0.5).toVar(), far = dot(off, off).mul(2).toVar(), split = off.mul(far).mul(LENS.fringe).toVar();   /* far: 0 in the middle, 1 in the corners */
-    const seen = vec3(picture.sample(uv().sub(split)).r, picture.sample(uv()).g, picture.sample(uv().add(split)).b);
+    const seen = vec3(picture.sample(uv().sub(split)).r, picture.sample(uv()).g, picture.sample(uv().add(split)).b).mul(crisp(picture, uv(), vec2(1).div(screenSize), uCrisp));
     const c = renderOutput(vec4(seen.add(glow.rgb).mul(far.mul(far).mul(LENS.dark).oneMinus()), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb.toVar();
     const light = dot(c, vec3(0.2126, 0.7152, 0.0722)).toVar();
     c.assign(mix(vec3(light), c, LENS.colour));
@@ -127,7 +129,7 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
   const warm = { w: id => (id === 'start' ? 1 : 0), v: 0, temps: [600, 600, 600, 600], wEra: 0 };   /* while the page loads: everything on */
   let level = 0;
   return {
-    parts: { lens, gaps, rays, clean, beauty, reflections, pre, main, pipeline },   /* for the console */
+    parts: { uCrisp, lens, gaps, rays, clean, beauty, reflections, pre, main, pipeline },   /* for the console */
     render(dt, now) {
       camera.updateMatrixWorld();
       view.inv.value.copy(camera.projectionMatrixInverse); view.world.value.copy(camera.matrixWorld); view.near.value = camera.near; view.far.value = camera.far;

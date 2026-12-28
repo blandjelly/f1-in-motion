@@ -12,7 +12,7 @@
      ghostDepth()   material that is seen only by the depth buffer; missing in ultra, which has stand-ins for that
      points({ positions, colors?, size, color?, opacity?, additive? })
                     { object, material, touch() }    square points of `size` metres; call touch() after changing the arrays
-     speedLines     strength of the white streaks beside the fast car, 1 without motion blur. The output of the classic mode changes it
+     motionBlur     whether the output blurs motion: sparks are drawn longer without it. The output of the classic mode changes it
      surfaces(M, T) adds the materials of the ground to those of materials.js, and replaces any the mode wants to
      paint(map, T)  material of markings on the ground: a picture with alpha on ribbons just above it, worn like the asphalt.
                     T.wear, T.smear, T.grain and T.grime are the pictures of wear.js; ribbons carry the attribute `wear`.
@@ -68,7 +68,7 @@ function ground(T, { base = [0, 0, 0], rough, smooth, worn, line, painted, fade 
 }
 
 export const kit = {
-  speedLines: 1,
+  motionBlur: false,
   surfaces(M, T) {
     M.asphalt = ground(T, { base: [0.035, 0.036, 0.0385], rough: 0.94, smooth: 0.7, worn: true, line: true });
     M.runoff = ground(T, { base: [0.027, 0.0275, 0.03], rough: 0.95, smooth: 0.75, worn: true });

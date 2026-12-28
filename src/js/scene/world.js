@@ -67,7 +67,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
 
   const carRoot = new THREE.Group(); scene.add(carRoot);
   const mainCar = asset ? makeModelCar(asset, { xray: kit }) : makeCar(T, { xray: kit }); carRoot.add(mainCar.root);
-  const fx = buildEffects(scene, camera, carRoot, TR, T, rnd, mainCar.air, kit);
+  const fx = buildEffects(scene, camera, carRoot, TR, T, mainCar.air, kit);
   const smoke = buildSmoke(scene, carRoot, mainCar.wheelPos, TR, kit);
   const pit = buildPit(scene, TR, mainCar, F1, lane && { ...lane, ribbons, trackside, M });
   const env = around && buildEnvironment(scene, TR, around, { circuit, trackside, ribbons, M, T, aniso, F1 });
@@ -123,7 +123,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     mainCar.setRain(blink);
     gantryLamps.forEach((col, c) => col.forEach(m => { m.material = F1.lights > c ? lampOn : lampOff; }));
 
-    fx.update(dt, t, car, { wLaunch, wStr, wCor, wEra, wOnb }, Fw);
+    fx.update(dt, t, car, { wStr, wCor, wEra }, Fw);
     if (mainCar.setXray) mainCar.setXray(warmX ?? (F1.pit.on ? 0 : wPow), dt, car.ers);
     scene.fog.density = AIR.density * lerp(1, 0.22, wEra);
     trackside.updateCity(wEra);
