@@ -121,7 +121,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen, glow, smoke.lock);
     const blink = car.light && Math.floor(t * 8) % 2 === 0;
     mainCar.setRain(blink);
-    gantryLamps.forEach((col, c) => col.forEach(m => { m.material = F1.lights > c ? lampOn : lampOff; }));
+    gantryLamps.forEach((m, c) => { m.material = F1.lights > c || (warmX !== null && !c) ? lampOn : lampOff; });
 
     fx.update(dt, t, car, { wStr, wCor, wEra }, Fw);
     if (mainCar.setXray) mainCar.setXray(warmX ?? (F1.pit.on ? 0 : wPow), dt, car.ers);

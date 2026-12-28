@@ -32,7 +32,7 @@ index.html
 2. `scene/world.js` reads the circuit (`F1.track`), the car state (`F1.car`) and the scroll position (`F1.view`) from
    `F1`, builds the scene and sets `F1.render(dt, t)`. The loop in `main.js` calls it every frame once it exists.
 3. The scene waits for the car model. In classic, if `assets/f1_car_lite.glb` cannot load (`file://`, blocked download) or
-   takes over 10 s, the scene uses the car built in code and logs a warning. Ultra reports the progress of its 11.5 MB
+   takes over 10 s, the scene uses the car built in code and logs a warning. Ultra reports the progress of its 12 MB
    download through `F1.loading()`, which also restarts the 20 s limit below, and both modes keep reporting while the shaders
    compile (for up to a minute).
 4. When the scene is ready: `F1.ready3d = true`, class `body.ready` (the canvas fades in) and `F1.onReady()`.
@@ -255,6 +255,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `ribbons.js` | `strip()` – ribbons swept along the centre line, each point with its place in the picture of `wear.js`; `add()` adds a mesh to the scene |
 | `edges.js` | where the kerbs, run-off and walls are along the lap; no imports, so the Blender tools use it too |
 | `circuit.js` | asphalt, run-off, kerbs, barriers with LED boards, floodlight masts, start gantry, braking boards. Returns where the masts and walls stand |
+| `start-lamps.js` | the ten lamps of the start lights: LEDs behind glass, their hoods, and the two pictures for on and off; one mesh per column. The housings belong to the model `start_gantry` |
 | `trackside.js` | camera flashes, and the grandstand, crowd, pit lane, garages and distant city that show when the models do not load |
 | `environment.js` | the surroundings from Blender models instead of the masts, boards, stand and city of the two modules above, which stay when the file does not load. See [Surroundings](#surroundings) |
 | `screens.js` | the live pictures on the screens around the track. See [Surroundings](#surroundings) |
@@ -300,6 +301,8 @@ own `makeRnd(…)`.
 - **The city** stands on square blocks (`BLOCKS`), with streets between them that `ground.js` draws. Every building shows another part of the
   windows picture, so copies of a model do not look alike.
 - **Windows** are 4.8 m apart; smaller ones flicker in Straight. For the same reason their texture has no anisotropic filtering.
+  In ultra (`ultra/windows.js`) the shader follows the view behind the pane into a box with ceiling lamps, walls, furniture and sometimes a blind; the
+  picture still decides which windows are lit. From about 11 pixels per window the plain picture takes over step by step (`NEAR`, `AWAY`), so nothing gets finer far away.
 - Ultra gets a simple copy of the large things for its reflections (`mirror`).
 - **High above the track** (Eras) single pixels of light flicker. There `world.js` hides the people, dims the boards and lamps, and draws every mast
   as a soft point (`kit.glows`); ultra also makes the jitter of its antialiasing smaller (`STEADY` in `ultra/post.js`).
@@ -370,6 +373,7 @@ The same scene as in classic, with physically based lighting and a picture built
 | `surfaces.js` | shine of the asphalt, kerbs and pit lane, brightness of the LED boards and lamps, the dark ground under the cars |
 | `night.js` | the lights: 69 masts, pit lane, grandstand, the 64 nearest LED panels, rain light, start lights, hot brake discs, and a weak soft light from the camera's side (`SOFT`), without which the side of the car we see is black |
 | `car-surfaces.js` | close-up detail of the car, calculated in the shader without pictures: used tread, dust, an uneven clear coat, the shine of the weave. What is finer than a pixel fades out; on a turning tyre only the rings around it stay |
+| `windows.js` | rooms behind the windows of the city, see [Surroundings](#surroundings) |
 | `lighting.js` | less light from the lamps without shadows in corners and gaps; clustered lighting that also works when the camera's picture is shifted aside (`setViewOffset`); Three.js 0.188 ignores the shift |
 | `reflections.js` | the surroundings as seen from the car, in a cube texture: what paint and ground reflect |
 | `shadows.js` | the filter of the shadow maps: sharp where things touch the ground, softer the further they are from it, by the width of the lamp (PCSS) |

@@ -130,7 +130,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke }, ref
       shareShadows(focus); turnShadows(window.F1.reduce);
       placeLeds(index);
       rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = blink ? 4 : 0;
-      start.intensity = startLights * 14;
+      start.intensity = startLights * 5;
       placeCar(carRoot);
       /* a quarter turn away from the camera, so that it does not look like a flash; none in the cockpit and far away */
       side.copy(camera.position).sub(carRoot.position).setY(0); const away = side.length();

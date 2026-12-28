@@ -14,12 +14,13 @@ import { CITY, FENCE, LANDMARKS, PEOPLE, READY, RUNS, SCAFFOLD, SLOTS, STAND, pl
    One file per graphics mode (environment.glb, environment_lite.glb) with one node per model, named as in SLOTS of env-layout.js,
    which also says where the copies stand. Materials: M_Env_Palette holds all plain colours; screens.js draws the pictures for
    M_Env_Screen and M_Env_Show, gives M_Env_Lamp the brightness of the mode's floodlights and colours M_Env_Cloth person by person.
-   look: how bright the mode shows things that glow: { glow, windows, boards, screens, show, fence, ground } */
-export async function loadEnvironment({ file, look, progress }) {
+   look: how bright the mode shows things that glow: { glow, windows, boards, screens, show, fence, ground }; tune(material): the mode's own version of a material */
+export async function loadEnvironment({ file, look, tune = m => m, progress }) {
   try {
     const gltf = await download(p => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file, p), { progress });
     gltf.scene.updateMatrixWorld(true);
-    gltf.scene.traverse(o => { if (!o.isMesh) return; if (o.material.name === 'M_Env_Sign') onTop(o.material); for (const t of [o.material.map, o.material.emissiveMap]) if (t && /signs/.test(t.name)) t.anisotropy = 8; });   /* not the windows of the city: sharper from the side means more flicker */
+    const tuned = new Map(), own = m => { if (!tuned.has(m)) tuned.set(m, tune(m)); return tuned.get(m); };
+    gltf.scene.traverse(o => { if (!o.isMesh) return; o.material = own(o.material); if (o.material.name === 'M_Env_Sign') onTop(o.material); for (const t of [o.material.map, o.material.emissiveMap]) if (t && /signs/.test(t.name)) t.anisotropy = 8; });   /* not the windows of the city: sharper from the side means more flicker */
     return { models: new Map(gltf.scene.children.map(n => [n.name, n])), look };
   } catch (e) { console.warn('Models of the surroundings not loaded, using the built-in ones:', e.message); return null; }
 }
@@ -73,7 +74,7 @@ export function buildEnvironment(scene, TR, env, { circuit, trackside, ribbons, 
   for (const n of [100, 200, 300]) { const map = T.boardT(n); map.flipY = false; screens.brake_board = onTop(new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.75, 0.75, 0.75) })); for (const s of SLOTS.brake_board) if (s.n === n) single('brake_board', place(TR, edges, s)); }
   small.add(joined(once));
   /* the start lights hang under the new gantry */
-  if (start) for (const m of circuit.gantryLamps.flat()) m.position.x += SLOTS.start_gantry[0].s - 0.13;
+  if (start) for (const m of circuit.gantryLamps) m.position.x += SLOTS.start_gantry[0].s - 0.12;
 
   /* ---- people: every seat of a stand; cloth in many colours, blocks of seats that stay empty ----
      What costs time is the number of draws, not of triangles. So the people of a whole module are one mesh with one material, their
