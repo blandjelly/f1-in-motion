@@ -22,6 +22,7 @@ import { V3, clamp, lerp, makeRnd, sstep } from './util.js';
 import { makeTextures } from './textures.js';
 import { makeMaterials } from './materials.js';
 import { AIR, addSky, cloudPicture } from './sky.js';
+import { waterPicture } from './water.js';
 import { makeWear } from './wear.js';
 import { buildMarkings } from './markings.js';
 import { makeRibbons } from './ribbons.js';
@@ -57,7 +58,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const [asset, lane, around, ground] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadSurface()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
-  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.wet = { value: 0 }; T.clock = { value: 0 }; T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
+  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.wet = { value: 0 }; T.clock = { value: 0 }; if (kit.smoke) T.water = waterPicture(aniso); T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
   const M = kit.surfaces(makeMaterials(T), T);
   kit.air(scene);
   const { sky } = addSky(scene, M, kit, T);
@@ -144,12 +145,12 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     const went = eye.distanceTo(camera.position) / Math.max(dt, 1e-3); eye.copy(camera.position);
     if (went < 130) pace += (went - pace) * Math.min(1, dt * 6);
     T.pace.value = THREE.MathUtils.smoothstep(pace, 8, 40);
-    lights.update({ dt, camera, glow, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights });
+    lights.update({ dt, camera, glow, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights, rush: wet * T.pace.value });
     const high = sstep(40, 500, camera.position.y);
     M.lamp.color.copy(lampLevel).multiplyScalar(lerp(1, 0.015, high)); masts.set(sstep(0.5, 1, high));
     if (env) env.update(dt, camera, high);
     sky.position.copy(camera.position);
-    output.render(dt, { w, v: car.v, temps: car.temps, wEra, rain });
+    output.render(dt, { w, v: car.v, temps: car.temps, wEra, rain, wet });
   };
   resize();
   /* build all shaders now, the x-ray looks included, so that no chapter stutters the first time: first in the background,

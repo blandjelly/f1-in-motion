@@ -136,6 +136,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | change the driver's helmet | the painting in `../bolid model/scripts/make_helmet.py`, the shape in `helmet_shape.py` and `p_helmet.py`, then `pipeline.py` and [Car model](#car-model) |
 | change the logos on the crew's overalls | the table in `../track model/lib/suit.py`, then `pit.py crew` and `pit.py pack` |
 | change the tyre smoke in ultra | `START` and `LOCK` in `src/js/scene/smoke.js` |
+| change the shape and number of the pools | `src/js/scene/water.js`, and `still`, `fast` and `pool` in `asphalt()` in `src/js/ultra/surfaces.js` |
 | change the spray, its light, the falling rain | `FROM` in `src/js/scene/spray.js`, `SPRAY` in `src/js/ultra/night.js`, the top of `src/js/ultra/rain.js` |
 | change how hot the brake discs look | `discGlow()` in `src/js/scene/car.js` (how strong, in Braking and elsewhere), `heatMap()` in `src/js/scene/car-model.js` (colours) |
 | move something around the track, release a finished model (`READY`) | `src/js/scene/env-layout.js` |

@@ -248,6 +248,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `textures.js` | textures drawn on `<canvas>` (concrete wall, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). Image files are only those inside the models and the two of the ground (`wear.js`) |
 | `materials.js` | shared materials `M` for the circuit and its surroundings; those of the ground come from the kits' `surfaces()` |
 | `wear.js` | what the cars leave on the asphalt: one picture of the whole lap with rubber, dust, patches and the edge line, drawn from the racing line and the speeds of the model, and the rubber once more, smeared for a fast camera. `wearAt()` gives a place in it. Also loads the pictures of grain and grime |
+| `water.js` | where the water lies on a wet road: a repeating picture in which every depth covers the same area; ultra only, see [Rain](#rain) |
 | `markings.js` | what is painted on the ground: the grid, start line and chequered band, the circuit's name, run-off areas, corner numbers, pit exit, Straight Mode line. One mesh, one draw |
 | `ground.js` | the streets and dark blocks between the track and the skyline; one mesh |
 | `sky.js` | the colours of the sky (`SKY`), the picture of its clouds, how thick the haze is (`AIR`), ground |
@@ -447,8 +448,13 @@ wheel really stands still. In Braking a wheel locks every time, elsewhere in abo
 
 So far only the picture, only in ultra and only with `?rain=1`: the car drives as in the dry. `F1.weather.wet` and `.rain` drive all of it, and at 0 everything looks as before.
 
-- **Ground** (`asphalt()` in `ultra/surfaces.js`, uniform `T.wet`): darker, smoother, and pools that mirror. The pools are drawn out along the track; at speed (`T.pace`) their
-  ends fade, or they would flicker. Rings of the drops show only close by and when the camera is slow.
+- **Ground** (`asphalt()` in `ultra/surfaces.js`, uniform `T.wet`): darker, smoother, and pools that mirror, where the picture of `scene/water.js` is
+  deepest. Rings of the drops show only close by and when the camera is slow.
+- **What keeps the wet road calm.** Four things flashed or shimmered before; check them again after every change, over a whole braking zone and pit entry, not in one place:
+  - at speed (`T.pace`) the pools are longer and the road between them is nearly as smooth, or the streak of a floodlight jumps from one to the other;
+  - the lamps of the LED boards go out at speed (`rush` in `ultra/night.js`): a row of bright spots on the water is a strobe. The boards themselves are still reflected;
+  - the ground never sees the reflection map sharp (`surroundings()` in `ultra/reflections.js`): its few bright points jump with every new picture of it;
+  - screen reflections on water use the exact ray of a mirror instead of a random one (`uWet` in `ultra/post.js`), or a standing pool is full of noise.
 - **Falling rain** (`ultra/rain.js`): 14,000 streaks in a box around the camera, worked out on the graphics card. A pass of its own, added after antialiasing and motion blur:
   the first would wipe out what is there for one frame only, the second would smear it with the road.
 - **Spray** (`scene/spray.js`): up to 1,900 puffs from the rear tyres, the diffuser and the front tyres, in one instanced draw. It is drawn after everything else that is see-through

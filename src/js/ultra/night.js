@@ -124,11 +124,12 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
     }
   }
 
-  /* LED boards: light k serves the panels k, k + LED_N, ... of the lap, whichever is nearest to the car */
+  /* LED boards: light k serves the panels k, k + LED_N, ... of the lap, whichever is nearest to the car. On a wet road each one is a bright spot of its own, and at
+     speed the row of spots flashes past like a strobe: there they go out (`rush`), and the boards themselves are reflected as an even band (post.js) */
   const leds = [circuit.wallL, circuit.wallR].map((wall, side) => Array.from({ length: LED_N }, () => {
     const l = new THREE.SpotLight(0xffffff, 0, 16, 1.5, 1); group.add(l, l.target); return { l, wall, inward: side ? 1 : -1, panel: -1 };
   }));
-  function placeLeds(index) {
+  function placeLeds(index, rush) {
     const here = index / LED_STEP;
     for (const row of leds) row.forEach((q, k) => {
       const panel = k + Math.round((here - k) / LED_N) * LED_N, i = Math.floor((panel + 0.5) * LED_STEP), j = ((i % N) + N) % N;
@@ -137,7 +138,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
         q.l.position.copy(at(j, o + q.inward * 0.05, 1.22)); q.l.target.position.copy(at(j, o + q.inward * 2, 1.0));
         q.l.color.copy(PANELS[((panel % 4) + 4) % 4]);
       }
-      q.l.intensity = LED_POWER * sstep(LED_N / 2, LED_N / 2 - 4, Math.abs(panel - here));
+      q.l.intensity = LED_POWER * (1 - rush) * sstep(LED_N / 2, LED_N / 2 - 4, Math.abs(panel - here));
     });
   }
 
@@ -151,10 +152,10 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
   reflections.build(scene, M, [pit.site && pit.site.mirror, env && env.mirror].filter(Boolean));
   return {
     lamps, shadowed: slots.map(s => s.light),
-    update({ dt, camera, glow: discGlow, focus, index, inPit, carRoot, blink, startLights, wEra }) {
+    update({ dt, camera, glow: discGlow, focus, index, inPit, carRoot, blink, startLights, wEra, rush }) {
       subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 18 : 6.2, inPit);
       shareShadows(focus); turnShadows(window.F1.reduce);
-      placeLeds(index);
+      placeLeds(index, rush);
       rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = blink ? 4 : 0;
       start.intensity = startLights * 5;
       placeCar(carRoot);

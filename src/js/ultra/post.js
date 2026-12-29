@@ -44,7 +44,9 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
 
   /* ---- screen-space reflections ---- */
   const main = pass(scene, camera);
-  const beauty = reprojectedBeauty(main, pre), rays = ssr(beauty, D, normal, { camera, stochastic: true, roughnessNode: surface.g, binaryRefine: true });
+  const beauty = reprojectedBeauty(main, pre), uWet = uniform(0);
+  /* one random ray per pixel is noise on water, however much it is cleaned: what is that smooth gets the exact ray of a mirror */
+  const rays = ssr(beauty, D, normal, { camera, stochastic: true, roughnessNode: surface.g.mul(mix(1, smoothstep(0.09, 0.2, surface.g), uWet)), binaryRefine: true });
   rays.maxDistance.value = 45; rays.thickness.value = 0.3; rays.quality.value = 0.5; rays.resolutionScale = 0.5;   /* at full size they look the same */
   const hit = rays.getHitDistanceNode();
   const steady = temporalReproject(rays, D, N, motion, camera, { mode: 'specular', accumulate: false, normalDecode: decode, hitDistance: hit });
@@ -128,7 +130,7 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
     for (let i = 0; i < HAZE_N; i++) { const { l, d } = near[i]; lamps.array[i].set(l.p.x, l.p.y, l.p.z, l.power * HAZE / (4 * Math.PI) * THREE.MathUtils.smoothstep(420 - d, 0, 160)); aims.array[i].set(l.dir.x, l.dir.y, l.dir.z, 0); }
   }
 
-  const warm = { w: id => (id === 'start' ? 1 : 0), v: 0, temps: [600, 600, 600, 600], wEra: 0, rain: 1 };   /* while the page loads: everything on */
+  const warm = { w: id => (id === 'start' ? 1 : 0), v: 0, temps: [600, 600, 600, 600], wEra: 0, rain: 1, wet: 1 };   /* while the page loads: everything on */
   let level = 0;
   return {
     parts: { uCrisp, lens, rain, gaps, rays, clean, beauty, reflections, pre, main, pipeline },   /* for the console */
@@ -136,7 +138,7 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
       camera.updateMatrixWorld();
       view.inv.value.copy(camera.projectionMatrixInverse); view.world.value.copy(camera.matrixWorld); view.near.value = camera.near; view.far.value = camera.far;
       view.eye.value.copy(eye.setFromMatrixPosition(camera.matrixWorld));
-      setHaze(); lens.update(dt, now); uDamp.value = 1 + 1.2 * now.rain; rain.update(dt, now.rain, 1 - now.wEra);
+      setHaze(); lens.update(dt, now); uDamp.value = 1 + 1.2 * now.rain; uWet.value = now.wet; rain.update(dt, now.rain, 1 - now.wEra);
       steadier = THREE.MathUtils.lerp(1, STEADY, THREE.MathUtils.smoothstep(eye.y, 300, 1200));
       if (!window.F1.reduce) uFrame.value = (uFrame.value + 1) % 64;
       uShutter.value = window.F1.reduce || dt <= 0 ? 0 : Math.min(1, SHUTTER / dt);
