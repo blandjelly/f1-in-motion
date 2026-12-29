@@ -19,6 +19,7 @@
                     T.pace.value: 0 for a slow camera, 1 for a fast one. What it would only see for a frame fades out */
 import * as THREE from 'three';
 import { AIR, SKY } from './sky.js';
+import { SHADED } from './wear.js';
 
 const PROJECT = 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);';
 const glowing = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
@@ -45,6 +46,7 @@ function ground(T, { base = [0, 0, 0], rough, smooth, worn, line, painted, fade 
         vec3 grain = texture2D(uGrain, vGround / 2.6, uPace * 2.0).rgb, grime = mix(texture2D(uGrime, vGround / 9.0).rgb, vec3(0.5, 0.0, 0.5), uPace);
         float broad = texture2D(uGrime, vGround.yx / 53.0, 3.0).r, streak = texture2D(uGrime, vec2(vWear.z / 4.5, vWear.y * 10.0)).r;
         vec4 w = ${worn ? 'texture2D(uWear, vWear.xy)' : 'vec4(0.0, 0.3, 0.5, 0.0)'};${worn ? '\n        w.r = mix(w.r, texture2D(uSmear, vWear.xy).r, uPace);' : ''}
+        float shaded = mix(min(1.0, w.b / ${f(SHADED)}), 1.0, 0.8 * uPace); w.b = max(w.b, ${f(SHADED)});
         float speck = grain.b - 0.5, dirt = clamp(0.95 - 0.5 * streak - 0.45 * grime.r, 0.0, 1.0);
         float chip = 1.0 - (0.03 + 0.1 * broad * broad + 0.22 * w.r); chip = smoothstep(chip - 0.05, chip + 0.05, grime.b + speck * 0.6);
         vec3 road = vec3(${base.map(f)}) * (0.72 + 0.56 * w.b) * (1.0 + speck * 1.7) * (0.86 + 0.28 * streak) * (0.91 + 0.18 * broad) * (0.92 + 0.16 * grime.r) * (1.0 + 0.42 * w.g);
@@ -61,6 +63,7 @@ function ground(T, { base = [0, 0, 0], rough, smooth, worn, line, painted, fade 
         groundRough = mix(groundRough, 0.5 + 0.4 * dirt + speck * 0.3, ${fade ? '1.0' : 'painted_'}); groundBump = mix(groundBump, 0.7, ${fade ? '1.0' : 'painted_'});
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.005) * (1.0 + speck * 1.2), ${painted ? 'w.r * 0.72' : 'min(1.0, w.r * 1.15) * 0.9'});
         groundRough = clamp(mix(groundRough, ${f(smooth)} + (streak - 0.5) * 0.08, w.r) + 0.08 * smoothstep(0.01, 0.2, length(fwidth(vGround))), 0.3, 1.0);`)
+      .replace('#include <opaque_fragment>', 'outgoingLight *= shaded;\n#include <opaque_fragment>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = groundRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(grain.r - 0.5, 0.0, 0.5 - grain.g, 0.0)).xyz * groundBump * (1.0 - 0.5 * w.r));');
   };

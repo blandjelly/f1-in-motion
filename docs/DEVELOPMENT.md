@@ -120,6 +120,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | change the asphalt: colour, shine, grain | both `ground()` in `src/js/scene/kit.js` and `asphalt()` in `src/js/ultra/surfaces.js` |
 | change the stains, cracks or chipped paint | `tools/ground-maps.mjs`, then `node tools/ground-maps.mjs`; how strong they are: the two shaders above |
 | change the tyre marks | `src/js/scene/wear.js` |
+| change the shadow of the gantry | `src/js/scene/shade.js` |
 | change what is painted on the ground | `src/js/scene/markings.js`; the places of the grid: `GRID` in `src/js/scene/env-layout.js` |
 | change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |
 | change the car's sound | voices and levels at the top of `src/js/audio/f1-audio.js`; the synthesis in `src/js/audio/engine.worklet.js` |

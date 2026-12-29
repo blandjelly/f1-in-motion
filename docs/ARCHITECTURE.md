@@ -252,6 +252,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `sky.js` | the colours of the sky (`SKY`), the picture of its clouds, how thick the haze is (`AIR`), ground |
 | `lights.js` | the classic lights: hemisphere, key light with shadows, fill |
 | `merge.js` | joins still meshes with the same material into one, which saves draw calls |
+| `shade.js` | the shadows of the start gantry and the two bridges on the road, worked out once from the floodlights' places and drawn into the picture of `wear.js`. The bridges stand halfway between two masts, so theirs is faint |
 | `ribbons.js` | `strip()` – ribbons swept along the centre line, each point with its place in the picture of `wear.js`; `add()` adds a mesh to the scene |
 | `edges.js` | where the kerbs, run-off and walls are along the lap; no imports, so the Blender tools use it too |
 | `circuit.js` | asphalt, run-off, kerbs, barriers with LED boards, floodlight masts, start gantry, braking boards. Returns where the masts and walls stand |
