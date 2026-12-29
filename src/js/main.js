@@ -6,6 +6,7 @@
    (event handlers, the frame loop). Otherwise a module can run before the one it reads from. */
 import { F1, $ } from './core.js';
 import './sim/track.js';
+import './sim/weather.js';
 import { simStep } from './sim/physics.js';
 import './sim/lookahead.js';
 import './ui/launch-chart.js';

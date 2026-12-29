@@ -1,7 +1,7 @@
 /* ---------- surfaces of the circuit in the ultra mode ----------
    They answer to real lamps, so what the classic mode paints as glowing or evenly lit is lit here by night.js. */
 import * as THREE from 'three/webgpu';
-import { attribute, cameraViewMatrix, float, fwidth, mix, normalWorldGeometry, output, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraViewMatrix, float, fract, fwidth, mix, normalWorldGeometry, output, positionView, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { SHADED } from '../scene/wear.js';
 
 /* Most lamps cast no shadow, so their light would leak under a car. underCar darkens the ground beneath the
@@ -45,10 +45,24 @@ function asphalt(T, { base = [0, 0, 0], rough, smooth, worn, line, map, fade }, 
     shine = mix(shine, dirt.mul(0.4).add(0.45).add(speck.mul(0.3)), on); bump = mix(bump, 0.5, on);
   }
   color = mix(color, vec3(0.005).mul(speck.mul(1.2).add(1)), map ? w.r.mul(0.72) : w.r.mul(1.15).min(1).mul(0.9));
+  /* Rain: the water darkens the road and fills its grain. Where more of it lies it is a mirror: long pools along the track, fewer where the tyres sweep the line dry.
+     At speed the ends of the pools would flicker, so there the water is even across a longer stretch */
+  const wet = uniform(0).onRenderUpdate(() => T.wet.value), clock = uniform(0).onRenderUpdate(() => T.clock.value);
+  const slow = texture(T.grime, at.div(31)).bias(2).r, long = texture(T.grime, vec2(place.z.div(7), place.y.mul(4))).bias(1).r, deep = mix(slow.mul(0.55).add(long.mul(0.45)), long.mul(0.5).add(0.25), pace).add(broad.sub(0.5).mul(0.25)).sub(w.r.mul(0.12)).sub(speck.mul(0.05));
+  const pool = smoothstep(mix(0.5, 0.35, pace), mix(0.58, 0.8, pace), deep).mul(fade ? 0.7 : 1).mul(wet), film = wet.mul(mix(0.75, 1, pool));
+  /* rings of the drops, seen from close by and at rest: in every cell of a grid one drop after another, each at a place of its own */
+  const calm = wet.mul(smoothstep(14, 5, positionView.z.negate())).mul(pace.oneMinus());
+  const rings = [[5.3, 0], [7.9, 0.37]].map(([many, off]) => {
+    const p = at.mul(many).add(off * 7), cell = p.floor(), h = fract(sin(cell.dot(vec2(12.99, 78.23))).mul(43758.55)), beat = clock.mul(1.7).add(h), life = fract(beat), turn = beat.floor().mul(0.618).add(h.mul(17)), to = fract(p).sub(vec2(fract(turn), fract(turn.mul(1.7))).mul(0.4).add(0.3)), d = to.length();
+    const wave = d.sub(life.mul(0.3)).mul(42); return to.div(d.max(0.01)).mul(sin(wave)).mul(smoothstep(3.1, 0, wave.abs())).mul(life.oneMinus());
+  });
+  const ripple = rings[0].add(rings[1]).mul(calm).mul(pool.mul(0.045).add(0.012));
+  color = color.mul(mix(1, mix(0.36, 0.26, pool), wet));
   m.colorNode = vec4(color.mul(lit), alpha);
   if (worn) m.outputNode = vec4(output.rgb.mul(shaded), output.a);
-  m.aoNode = lit; m.roughnessNode = mix(shine, streak.sub(0.5).mul(0.08).add(smooth), w.r).add(smoothstep(0.01, 0.2, fwidth(at).length()).mul(0.08)).clamp(0.3, 1);
-  m.normalNode = cameraViewMatrix.transformDirection(normalWorldGeometry.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5).negate()).mul(bump).mul(w.r.mul(-0.5).add(1))).normalize());
+  m.aoNode = lit; const dry = mix(shine, streak.sub(0.5).mul(0.08).add(smooth), w.r).add(smoothstep(0.01, 0.2, fwidth(at).length()).mul(0.08)).clamp(0.3, 1);
+  m.roughnessNode = mix(dry, mix(dry.mul(0.5), 0.07, pool), film);
+  m.normalNode = cameraViewMatrix.transformDirection(normalWorldGeometry.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5).negate()).mul(bump).mul(w.r.mul(-0.5).add(1)).mul(film.mul(mix(0.6, 1, pool)).oneMinus()).add(vec3(ripple.x, 0, ripple.y))).normalize());
   return m;
 }
 export const paint = (map, T) => asphalt(T, { rough: 0.55, smooth: 0.44, worn: true, map, fade: true }, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 });

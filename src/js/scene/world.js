@@ -31,6 +31,7 @@ import { discGlow, makeCar } from './car.js';
 import { makeModelCar } from './car-model.js';
 import { buildEffects } from './effects.js';
 import { buildSmoke } from './smoke.js';
+import { buildSpray } from './spray.js';
 import { buildPit } from './pit.js';
 import { buildEnvironment } from './environment.js';
 import { createCameraRig } from './camera.js';
@@ -56,7 +57,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const [asset, lane, around, ground] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadSurface()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
-  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
+  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.wet = { value: 0 }; T.clock = { value: 0 }; T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
   const M = kit.surfaces(makeMaterials(T), T);
   kit.air(scene);
   const { sky } = addSky(scene, M, kit, T);
@@ -68,7 +69,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const carRoot = new THREE.Group(); scene.add(carRoot);
   const mainCar = asset ? makeModelCar(asset, { xray: kit }) : makeCar(T, { xray: kit }); carRoot.add(mainCar.root);
   const fx = buildEffects(scene, camera, carRoot, TR, T, mainCar.air, kit);
-  const smoke = buildSmoke(scene, carRoot, mainCar.wheelPos, TR, kit);
+  const smoke = buildSmoke(scene, carRoot, mainCar.wheelPos, TR, kit), spray = buildSpray(scene, carRoot, kit);
   const pit = buildPit(scene, TR, mainCar, F1, lane && { ...lane, ribbons, trackside, M });
   const env = around && buildEnvironment(scene, TR, around, { circuit, trackside, ribbons, M, T, aniso, F1 });
   /* From high up a lamp or a board on the wall is a fraction of a pixel: as bright as from close by it would be hit in one frame and missed in
@@ -76,8 +77,8 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const masts = kit.glows(circuit.masts.map(m => m.p)), lampLevel = M.lamp.color.clone(); scene.add(masts.object);
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig;
-  const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env, smoke });
-  const output = createOutput(renderer, scene, camera, { car: mainCar, smoke });
+  const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env, smoke, spray });
+  const output = createOutput(renderer, scene, camera, { car: mainCar, smoke, spray });
 
   function resize() { const pr = targetPR(); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); output.resize(pr); camera.aspect = innerWidth / innerHeight; rig.fitEras(); }
   addEventListener('resize', resize);
@@ -119,13 +120,14 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex'), glow = car.temps.map(T => discGlow(T, w('braking')));
     const steer = clamp(Math.atan(3.4 * tr.k) * 1.4, -0.4, 0.4);
     mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen, glow, smoke.lock);
-    const blink = car.light && Math.floor(t * 8) % 2 === 0;
+    const { wet, rain } = F1.weather; T.wet.value = wet; T.clock.value = t % 600;
+    const blink = (car.light || wet > 0.5) && Math.floor(t * 8) % 2 === 0;
     mainCar.setRain(blink);
     gantryLamps.forEach((m, c) => { m.material = F1.lights > c || (warmX !== null && !c) ? lampOn : lampOff; });
 
     fx.update(dt, t, car, { wStr, wCor, wEra }, Fw);
     if (mainCar.setXray) mainCar.setXray(warmX ?? (F1.pit.on ? 0 : wPow), dt, car.ers);
-    scene.fog.density = AIR.density * lerp(1, 0.22, wEra);
+    scene.fog.density = AIR.density * lerp(1, 0.22, wEra) * lerp(1, 2.2, rain);
     trackside.updateCity(wEra);
     carRoot.position.y = pit.update(dt, camera);
     trackside.updateFlashes(dt);
@@ -133,6 +135,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     /* camera */
     carRoot.updateMatrixWorld();
     smoke.update(dt, car, Fw, tr, { wBrk: w('braking'), inPit: F1.pit.on });
+    spray.update(dt, car.v, Fw, wet);
     const shake = F1.reduce ? 0 : (wStr * 0.7 + wOnb * 0.6 + wLaunch * 0.2) * (car.v / 90) ** 2;
     rig.update(ps, view, t, shake);
     /* the lights serve the car; around the pit stop they widen to the whole box (inPit: 0..1). index is the centre-line point next to it */
@@ -146,7 +149,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     M.lamp.color.copy(lampLevel).multiplyScalar(lerp(1, 0.015, high)); masts.set(sstep(0.5, 1, high));
     if (env) env.update(dt, camera, high);
     sky.position.copy(camera.position);
-    output.render(dt, { w, v: car.v, temps: car.temps, wEra });
+    output.render(dt, { w, v: car.v, temps: car.temps, wEra, rain });
   };
   resize();
   /* build all shaders now, the x-ray looks included, so that no chapter stutters the first time: first in the background,
@@ -162,7 +165,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   /* loading does not count as a slow page, and a 50 Hz screen can never show more than 50 fps */
   watchAgain(4000); perf.min = Math.min(minFps, refresh() * 0.88);
   F1.render = render;
-  F1.stage = { renderer, scene, camera, car: mainCar, pit, env, smoke, rig, output, perf };   /* for the console and the tests */
+  F1.stage = { renderer, scene, camera, car: mainCar, pit, env, smoke, spray, rig, output, perf };   /* for the console and the tests */
   F1.ready3d = true;
   document.body.classList.add('ready');
   if (F1.onReady) F1.onReady();

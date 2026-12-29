@@ -24,10 +24,11 @@ const PANELS = [[1, 0.09, 0.05], [0.16, 0.16, 0.17], [0.5, 0.42, 0.45], [0.1, 0.
 /* a weak light from the camera's side, high up: the glow of a whole lit circuit, which the lamps alone do not give. Without it the side of the car that faces the
    camera is a black shape. SOFT: its light on the car, as MAST_LIGHT */
 const SOFT = 0.34, HOT = 0.06;   /* HOT: the light of a glowing brake disc on its rim, in candela */
+const SPRAY = { white: 0.7, through: 3, rest: 0.25, red: 0.9 };   /* how white the water is; how much brighter against a lamp; light from everywhere else; the red light in it */
 const LED_N = 32, LED_STEP = 3, LED_POWER = 34;
 
 const UP = new V3(0, 1, 0);
-export function createNight({ scene, TR, M, circuit, car, pit, env, smoke }, reflections) {
+export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray }, reflections) {
   const pitAt = pit.at, MOVERS = ['Body', 'SteeringRack', 'SteeringWheel', 'RearWing_Flap_Pivot', 'FrontWing_Flaps_Pivot', ...['FL', 'FR', 'RL', 'RR'].flatMap(w => ['Wheel_' + w, `Wheel_${w}_Spin`, `Wheel_${w}_Still`])];
   addStandIns(car.root, MOVERS, 'car');
   /* the spokes give way to a blurred ring at speed, and so must their stand-in, or the motion blur cuts them out of the glowing disc behind */
@@ -98,6 +99,31 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke }, ref
     }
   }
 
+  /* the light of every puff of spray, seen from the camera: the floodlights around it, much brighter when it is between the camera and the lamp (water sends most
+     light on in the way it came), less where the car stands in between, and the red light at the back of the car. In the world, colours 0..1 and more */
+  const byLamp = [], toCar = new THREE.Matrix4(), q = new V3(), e = new V3();
+  function lightSpray({ place, look, tone, lamps: all }, eye, focus, carRoot, red) {
+    byLamp.length = 0; toCar.copy(carRoot.matrixWorld).invert(); all.value.set(1, 1, 1);
+    for (const l of lamps) if (l.power > 1000 && Math.abs(l.p.x - focus.x) + Math.abs(l.p.z - focus.z) < 260) byLamp.push({ l, power: l.power, own: q.copy(l.p).applyMatrix4(toCar).toArray(), edge: Math.cos(l.angle), full: Math.cos(l.angle * (1 - l.penumbra)) });
+    for (let k = 0; k < spray.count; k++) {
+      const a = k * 4; if (!look[a + 1]) continue;
+      const x = place[a], y = place[a + 1], z = place[a + 2], far = e.set(eye.x - x, eye.y - y, eye.z - z).length(); e.divideScalar(far || 1); q.set(x, y, z).applyMatrix4(toCar);
+      let sum = SPRAY.rest;
+      for (const { l, power, own, edge, full } of byLamp) {
+        const dx = x - l.p.x, dy = y - l.p.y, dz = z - l.p.z, d = Math.hypot(dx, dy, dz); if (d > l.reach) continue;
+        const cone = sstep(edge, full, (dx * l.dir.x + dy * l.dir.y + dz * l.dir.z) / d); if (!cone) continue;
+        const on = Math.max(0, (dx * e.x + dy * e.y + dz * e.z) / d), glow = 0.55 + SPRAY.through * on ** 5;
+        /* does the car stand in the way? The nearest the ray to the lamp comes to it, as if the car were an egg */
+        const ex = q.x / 2.5, ey = (q.y - 0.45) / 0.62, ez = q.z / 1.05, rx = (own[0] - q.x) / 2.5, ry = (own[1] - q.y) / 0.62, rz = (own[2] - q.z) / 1.05, t = Math.max(0, -(ex * rx + ey * ry + ez * rz) / (rx * rx + ry * ry + rz * rz));
+        const free = 0.2 + 0.8 * sstep(0.7, 1.25, Math.hypot(ex + rx * t, ey + ry * t, ez + rz * t));
+        sum += power / (d * d) * (1 - (d / l.reach) ** 4) ** 2 * cone * glow * free;
+      }
+      sum *= SPRAY.white / Math.PI * (0.45 + 0.55 * sstep(0, 2.4, y)) * (0.7 + 0.6 * look[a + 2]);   /* less light comes down through the cloud to the road */
+      const near = red * SPRAY.red * sstep(1.5, -0.5, q.x + 2.4) / (0.5 + (q.x + 2.6) ** 2 + (q.y - 0.38) ** 2 * 1.6 + q.z ** 2 * 1.6);
+      tone[a] = sum + near; tone[a + 1] = sum * 0.96 + near * 0.05; tone[a + 2] = sum * 0.92 + near * 0.03;
+    }
+  }
+
   /* LED boards: light k serves the panels k, k + LED_N, ... of the lap, whichever is nearest to the car */
   const leds = [circuit.wallL, circuit.wallR].map((wall, side) => Array.from({ length: LED_N }, () => {
     const l = new THREE.SpotLight(0xffffff, 0, 16, 1.5, 1); group.add(l, l.target); return { l, wall, inward: side ? 1 : -1, panel: -1 };
@@ -142,6 +168,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke }, ref
         let sum = 0; side.set(0, 0, 0); for (const l of lamps) if (l.e > 0) { sum += l.e; side.addScaledVector(l.dir, -l.e); }
         smoke.cloud.lamps.value.set(1, 0.95, 0.87).multiplyScalar((sum + SOFT + 0.15) / Math.PI); smoke.cloud.from.value.copy(side.normalize());
       }
+      if (spray.any) lightSpray(spray.cloud, camera.position, focus, carRoot, blink ? 1 : 0);
       glow.intensity = lerp(0.12, 0.8, wEra);   /* from far above the roofs of the city would be black */
       if (wEra < 1) reflections.update(dt, focus);
     }

@@ -59,7 +59,7 @@ export const kit = {
   },
   /* puffs of smoke: pictures of a small cloud that face the camera. They fade out where they meet something solid, which the depth of the pre-pass tells
      (post.js puts it into `solid`), and take their light from `lamps`: its colour and strength, and `from`, the way it comes from (night.js) */
-  smoke(n) {
+  smoke(n, spray = false) {
     const size = 128, c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(size, size), rnd = makeRnd(77); c.width = c.height = size;
     const grid = [4, 8, 16, 32].map(m => ({ m, v: Float32Array.from({ length: m * m }, rnd) })), smooth = t => t * t * (3 - 2 * t);
     const noise = (x, y) => grid.reduce((sum, { m, v }, k) => { const u = x * m, w = y * m, i = Math.floor(u), j = Math.floor(w), f = smooth(u - i), h = smooth(w - j), at = (a, b) => v[(b % m) * m + a % m]; return sum + 0.5 ** (k + 1) * ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - h) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * h); }, 0);
@@ -71,11 +71,11 @@ export const kit = {
     const material = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, fog: false }), look_ = varying(K), q = uv().sub(0.5).mul(2), r = q.length();
     material.positionNode = P.xyz; material.scaleNode = P.w; material.rotationNode = K.x;
     const n1 = texture(cloud, uv().mul(0.55).add(look_.z.mul(7))).r, n2 = texture(cloud, uv().mul(1.3).sub(look_.z.mul(3))).r, wisps = smoothstep(0.32, 0.72, n1.mul(0.65).add(n2.mul(0.35)).add(r.oneMinus().mul(0.35)).sub(0.08));
-    const near = perspectiveDepthToViewZ(solid.r, cameraNear, cameraFar).sub(positionView.z).negate(), meets = smoothstep(0, 0.45, near).mul(smoothstep(0.3, 1.2, positionView.z.negate()));
-    material.opacityNode = smoothstep(1, 0.1, r).mul(wisps).mul(look_.y).mul(meets);
+    const near = perspectiveDepthToViewZ(solid.r, cameraNear, cameraFar).sub(positionView.z).negate(), meets = smoothstep(0, spray ? 0.8 : 0.45, near).mul(spray ? smoothstep(1, 7, positionView.z.negate()) : smoothstep(0.3, 1.2, positionView.z.negate()));   /* spray right in front of the camera would hide the car */
+    material.opacityNode = smoothstep(1, 0.1, r).mul(spray ? wisps.mul(0.8).add(0.2) : wisps).mul(look_.y).mul(meets);
     /* a ball of smoke: brighter on the side of the lamps */
-    const s = K.x.sin(), k = K.x.cos(), up = varying(vec2(s, k)), out = vec3(q.x.mul(up.y).sub(q.y.mul(up.x)), q.x.mul(up.x).add(q.y.mul(up.y)), r.mul(r).oneMinus().max(0).sqrt()), lit = out.dot(cameraViewMatrix.mul(vec4(from, 0)).xyz).mul(0.4).add(0.6);
-    material.colorNode = varying(C).rgb.mul(lamps).mul(lit.mul(n2.mul(0.5).add(0.75)));
+    const s = K.x.sin(), k = K.x.cos(), up = varying(vec2(s, k)), out = vec3(q.x.mul(up.y).sub(q.y.mul(up.x)), q.x.mul(up.x).add(q.y.mul(up.y)), r.mul(r).oneMinus().max(0).sqrt()), lit = out.dot(cameraViewMatrix.mul(vec4(from, 0)).xyz).mul(spray ? 0.2 : 0.4).add(spray ? 0.8 : 0.6);
+    material.colorNode = varying(C).rgb.mul(lamps).mul(lit.mul(spray ? n1.mul(1.3).add(n2.mul(0.7)) : n2.mul(0.5).add(0.75)));
     const object = new THREE.Sprite(material); object.count = n; object.frustumCulled = false;
     return { object, place, look, tone, lamps, from, solid, touch() { for (const a of at) a.needsUpdate = true; } };
   },
