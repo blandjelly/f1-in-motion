@@ -1,7 +1,8 @@
 /* ---------- surfaces of the circuit in the ultra mode ----------
    They answer to real lamps, so what the classic mode paints as glowing or evenly lit is lit here by night.js. */
 import * as THREE from 'three/webgpu';
-import { attribute, cameraViewMatrix, float, fwidth, mix, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraViewMatrix, float, fwidth, mix, normalWorldGeometry, output, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { SHADED } from '../scene/wear.js';
 
 /* Most lamps cast no shadow, so their light would leak under a car. underCar darkens the ground beneath the
    car: x, z, cos and sin of its heading. It is darkest where a tyre meets the road; WHEEL: half the distances between
@@ -26,7 +27,7 @@ function asphalt(T, { base = [0, 0, 0], rough, smooth, worn, line, map, fade }, 
   const m = new THREE.MeshStandardNodeMaterial(more), lit = open(), pace = uniform(0).onRenderUpdate(() => T.pace.value), at = positionWorld.xz, place = attribute('wear', 'vec3');
   const stripe = (off, half) => { const px = fwidth(off); return float(half).sub(off.abs()).div(px).add(0.5).clamp(0, 1).mul(px.reciprocal().mul(2 * half).min(1)); };
   const grain = texture(T.grain, at.div(2.6)).rgb, grime = mix(texture(T.grime, at.div(9)).rgb, vec3(0.5, 0, 0.5), pace), broad = texture(T.grime, at.yx.div(53)).bias(4).r, streak = texture(T.grime, vec2(place.z.div(4.5), place.y.mul(10))).r;
-  const own = texture(T.wear, place.xy), w = worn ? vec4(mix(own.r, texture(T.smear, place.xy).r, pace), own.gba) : vec4(0, 0.3, 0.5, 0), speck = grain.b.sub(0.5), dirt = float(0.95).sub(streak.mul(0.5)).sub(grime.r.mul(0.45)).clamp(0, 1);
+  const own = texture(T.wear, place.xy), w = worn ? vec4(mix(own.r, texture(T.smear, place.xy).r, pace), own.g, own.b.max(SHADED), own.a) : vec4(0, 0.3, 0.5, 0), shaded = worn ? mix(own.b.div(SHADED).min(1), 1, pace.mul(0.8)) : float(1), speck = grain.b.sub(0.5), dirt = float(0.95).sub(streak.mul(0.5)).sub(grime.r.mul(0.45)).clamp(0, 1);
   const firm = float(0.97).sub(broad.mul(broad).mul(0.1)).sub(w.r.mul(0.22)), chip = smoothstep(firm.sub(0.05), firm.add(0.05), grime.b.add(speck.mul(0.6)));
   const dust = w.g.mul(smoothstep(0.45, 0.95, streak.add(grime.r).mul(0.5))), oil = smoothstep(0.93, 0.99, grime.r).mul(smoothstep(0.6, 0.85, broad)), crack = grime.g.mul(w.r.mul(-0.8).add(1)).mul(smoothstep(0.45, 0.8, broad));
 
@@ -45,6 +46,7 @@ function asphalt(T, { base = [0, 0, 0], rough, smooth, worn, line, map, fade }, 
   }
   color = mix(color, vec3(0.005).mul(speck.mul(1.2).add(1)), map ? w.r.mul(0.72) : w.r.mul(1.15).min(1).mul(0.9));
   m.colorNode = vec4(color.mul(lit), alpha);
+  if (worn) m.outputNode = vec4(output.rgb.mul(shaded), output.a);
   m.aoNode = lit; m.roughnessNode = mix(shine, streak.sub(0.5).mul(0.08).add(smooth), w.r).add(smoothstep(0.01, 0.2, fwidth(at).length()).mul(0.08)).clamp(0.3, 1);
   m.normalNode = cameraViewMatrix.transformDirection(normalWorldGeometry.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5).negate()).mul(bump).mul(w.r.mul(-0.5).add(1))).normalize());
   return m;

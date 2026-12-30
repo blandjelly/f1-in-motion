@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, makeRnd, sstep } from './util.js';
 import { GRID } from './env-layout.js';
+import { spanShade } from './shade.js';
 
 /* ---------- what the cars leave on the asphalt ----------
    One picture of the whole lap, straightened out: across it WIDE metres around the racing line, along it the lap. It follows the racing
@@ -10,7 +11,8 @@ import { GRID } from './env-layout.js';
    without a flicker. They follow the line the car really drives and the speeds the tyres allow there.
      red    rubber: the dark, smooth line, braking marks, bundles through the corners, wheelspin on the grid
      green  dust: the lighter asphalt beside the line
-     blue   how light this stretch was laid, 0.5 is average; patches and seams
+     blue   how light this stretch was laid, 0.5 is average; patches and seams. Below SHADED: a shadow (shade.js), over the marks and the
+            paint too; it lies across the road, so a fast camera sees little of it
      alpha  the white line at the edge, 1 where it is painted
    Everything on the ground carries the attribute `wear` = wearAt(): its place in this picture, then metres to the left of the centre line.
    The kits' surfaces() read it. */
@@ -19,6 +21,7 @@ const W = 512, H = 8192, PX = WIDE / W;
 
 /* the racing line in metres to the left of the centre line, for every point of it */
 let line = null;
+export const SHADED = 0.37;
 export const racingLine = ({ C, R, nrm }) => (line ||= C.map((p, i) => (R[i][0] - p[0]) * nrm[i][0] + (R[i][1] - p[1]) * nrm[i][1]));
 /* `wear` for the place u (in points of the centre line, with fractions) and o, metres to the left */
 export function wearAt(TR, u, o) {
@@ -102,6 +105,13 @@ export function makeWear(TR, { PH, kL, kD }, aniso) {
     for (let i = 0; i < W; i++) { const d = Math.abs((i + 0.5) * PX - WIDE / 2), x = (i + 0.5) * PX - WIDE / 2 + o; dust[y * W + i] = sstep(2.4, 6.4, d + c * 0.7) * (Math.abs(x) < 7.2 ? 1 : 0.6); tint[y * W + i] = g; }
   }
   for (let k = 0; k < 26; k++) { const s0 = rnd() * lap, long = 3 + rnd() * 22, o = (rnd() - 0.5) * 10, half = 0.6 + rnd() * 1.3, by = rnd() < 0.5 ? 0.38 : 0.6; for (let y = Math.round(s0 / lap * H); y < (s0 + long) / lap * H; y++) { const x = o - on(y / H * lap) + WIDE / 2; for (let i = Math.round((x - half) / PX); i < (x + half) / PX; i++) tint[(y % H) * W + i] = by; } }
+
+  /* the shadows of the gantry and the bridges. The shaders make the road 0.72 + 0.56 blue as light, and below SHADED it falls to 0 in a straight line */
+  const least = 0.72 + 0.56 * SHADED;
+  for (const { from, to, at } of spanShade(TR)) for (let y = Math.ceil(from / lap * H); y < to / lap * H; y++) {
+    const s = y / H * lap, o = on(s) - WIDE / 2, row = (((y % H) + H) % H) * W;
+    for (let i = 0; i < W; i++) { const light = (0.72 + 0.56 * tint[row + i]) * at(s, o + (i + 0.5) * PX); tint[row + i] = light > least ? (light - 0.72) / 0.56 : light / least * SHADED; }
+  }
 
   /* one more softening along the lap, for the marks that leave the line at an angle */
   const before = rubber.slice((H - 1) * W), first = rubber.slice(0, W);

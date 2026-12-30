@@ -126,7 +126,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke }, ref
   return {
     lamps, shadowed: slots.map(s => s.light),
     update({ dt, camera, glow: discGlow, focus, index, inPit, carRoot, blink, startLights, wEra }) {
-      subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 8.5 : 6.2, inPit);
+      subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 18 : 6.2, inPit);
       shareShadows(focus); turnShadows(window.F1.reduce);
       placeLeds(index);
       rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = blink ? 4 : 0;
