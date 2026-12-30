@@ -54,7 +54,12 @@ export function makeScreens({ TR, F1, look, aniso, logo }) {
     text(g, 'SPEED TRAP', 36, h / 2 + 4, 58, '#9fb6e6', 'left', '700'); text(g, kmh(), w - 132, h / 2 + 5, 112, '#ffd27a', 'right'); text(g, 'km/h', w - 28, h / 2 + 20, 50, '#9fb6e6', 'right', '700');
   });
   add('start_gantry', 2048, 131, look.screens * 0.8, 0.15, 400, (g, w, h) => {   /* 29.6 x 1.9 m */
-    board(g, w, h); text(g, NAME, w / 2, h / 2 + 5, 84, '#fff', 'center', 'italic 800'); logo(g, 'heliova', 432, h / 2, 66, '#dfe6f2'); logo(g, 'vectrail', w - 432, h / 2, 46, '#dfe6f2');
+    board(g, w, h);
+    if (F1.ending.on) {   /* the last lap: chequers on both sides of the word */
+      const a = h / 4; for (let y = 0; y < 4; y++) for (let x = 0; x * a < w; x++) { g.fillStyle = (x + y) % 2 ? '#0a0b0f' : '#f2f2ee'; g.fillRect(x * a, y * a, a, a); }
+      g.fillStyle = NAVY; g.fillRect(w / 2 - 260, 0, 520, h); return text(g, 'FINISH', w / 2, h / 2 + 5, 118, '#fff', 'center', 'italic 800');
+    }
+    text(g, NAME, w / 2, h / 2 + 5, 84, '#fff', 'center', 'italic 800'); logo(g, 'heliova', 432, h / 2, 66, '#dfe6f2'); logo(g, 'vectrail', w - 432, h / 2, 46, '#dfe6f2');
     text(g, 'LAP ' + lap(), 36, h / 2 + 5, 92, ORANGE); text(g, clock(car.lapT), w - 36, h / 2 + 5, 92, '#ffd27a', 'right');
   });
 
@@ -94,7 +99,7 @@ export function makeScreens({ TR, F1, look, aniso, logo }) {
   add('dome', 384, 384, look.show, 0.05, 4000, (g, w, h) => {
     if (F1.lights > 0) return lights(g, w, h);
     if (car.mode === 'race' && car.t < 3.5) { night(g, w, h, '#062a1c'); return rings(g, w, h, 1.1, 3, ['#2fbf78']); }
-    if (car.mode === 'race' && car.lap > 1 && car.lapT < 8) return flag(g, w, h);
+    if ((car.mode === 'race' && car.lap > 1 && car.lapT < 8) || F1.ending.line >= 0) return flag(g, w, h);
     const k = Math.floor(now / SCENE), q = (now - k * SCENE - (SCENE - WIPE)) / WIPE; scenes[k % scenes.length](g, w, h); if (q <= 0) return;
     const y = h * (1 - q); g.save(); g.beginPath(); g.rect(0, y, w, h); g.clip(); scenes[(k + 1) % scenes.length](g, w, h); g.restore(); g.fillStyle = '#fff'; g.fillRect(0, y - 5, w, 10);
   });

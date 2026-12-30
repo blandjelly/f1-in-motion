@@ -1,6 +1,7 @@
 import { F1, $, $$, clamp, reduce } from '../core.js';
 import { car } from '../sim/physics.js';
 import { flash, timeTo } from '../sim/lookahead.js';
+import { ending } from '../sim/ending.js';
 import { secs, chapter, anchors, measure } from './scroll.js';
 import { start, startSequence, toGrid } from './start-lights.js';
 import { rxActive, rxHit } from './reaction-game.js';
@@ -65,7 +66,7 @@ function apStep(now) {
     if (now > AP.check && !(AP.leave - now < 1500 && AP.check)) { AP.leave = leaveAt(now); AP.check = now + 500; }   /* close to the end the last estimate counts: past the place, the next one is a lap away */
     const left = Math.max(0, AP.leave - now), k = left ? clamp((now - AP.t0) / (now - AP.t0 + left), 0, 1) : 1;
     autoBtns.forEach(b => b.style.setProperty('--w', (k * 100).toFixed(1) + '%'));
-    nextEl.textContent = !nx ? 'The flag is out' : `${here === 'reflex' ? 'Lights' : `Next: ${nx.dataset.name}`} in ${isFinite(left) ? Math.ceil(left / 1000) : '–'} s`;
+    nextEl.textContent = !nx ? (ending.line < 0 ? 'Last corner' : 'The flag is out') : `${here === 'reflex' ? 'Lights' : `Next: ${nx.dataset.name}`} in ${isFinite(left) ? Math.ceil(left / 1000) : '–'} s`;
     if (left > 0) return;
     if (!nx) { AP.done = true; apStop('Autopilot has reached the finish'); }
     else if (here === 'reflex') { if (car.mode === 'race') flash(); startSequence(); AP.mode = 'lights'; }

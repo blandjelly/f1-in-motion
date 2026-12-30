@@ -24,7 +24,7 @@ sndBtn.addEventListener('click', async () => {
 
 /* The camera travels with the car, except in Pit stop, where it stands at the box until the car leaves and then
    follows it. In Eras it hangs over the whole circuit: that counts as travelling too, or the sound would come seconds late. */
-const RIDE = id => (id === 'pit' && F1.stage ? F1.stage.rig.follow : 1);
+const RIDE = id => ((id === 'pit' || id === 'finish') && F1.stage ? F1.stage.rig.follow : 1);
 /* While the crew work and the engine only idles the rain is quieter, or it would draw the ear away from the car; it comes back as the car drives off (gone: seconds) */
 const BOX_RAIN = 0.4, rainHeard = ({ gone }) => { const k = clamp((gone - 1.5) / 7, 0, 1); return BOX_RAIN + (1 - BOX_RAIN) * k * k * (3 - 2 * k); };
 const EXHAUST = { back: 1.8, up: 0.4 };   /* where the sound comes from, in metres from the middle of the car */

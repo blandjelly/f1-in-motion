@@ -37,6 +37,7 @@ import { buildSpray } from './spray.js';
 import { buildPit } from './pit.js';
 import { buildEnvironment } from './environment.js';
 import { createCameraRig } from './camera.js';
+import { buildEnding } from './ending.js';
 
 const F1 = window.F1;
 /* the screen's refresh rate, measured while the scene loads: the shortest quarter of the times between frames. Returns a
@@ -78,7 +79,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
      the next. So they are toned down there, and every mast gets a soft light of a few pixels, which stays calm */
   const masts = kit.glows(circuit.masts.map(m => m.p)), lampLevel = M.lamp.color.clone(); scene.add(masts.object);
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
-  const { P, Fw, Lw } = rig;
+  const { P, Fw, Lw } = rig, ending = buildEnding(scene, TR, kit, F1, camera);
   const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env, smoke, spray });
   const output = createOutput(renderer, scene, camera, { car: mainCar, smoke, spray });
 
@@ -119,7 +120,8 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     pitchS += (car.aL * 0.0006 - pitchS) * Math.min(1, dt * 8);
     rollS += (car.aT * 0.00045 - rollS) * Math.min(1, dt * 8);
     /* chapter weights: 1 while the chapter is on screen, fading to 0 between chapters */
-    const n = view.n, ps = clamp(view.ps, 0, n - 1), w = id => { const k = view.ids.indexOf(id); return k < 0 ? 0 : clamp(1 - Math.abs(ps - k) * 1.4, 0, 1); };
+    const n = view.n, ps = clamp(view.ps, 0, n - 1), w = id => { if (F1.ending.on) return id === 'finish' ? 1 : 0; const k = view.ids.indexOf(id); return k < 0 ? 0 : clamp(1 - Math.abs(ps - k) * 1.4, 0, 1); };
+    const wEnd = F1.ending.on && F1.ending.line < 4 ? 1 : 0;   /* up to the line it drives as on the straight: sparks, a shaking camera */
     const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex'), glow = car.temps.map(T => discGlow(T, w('braking')));
     const steer = clamp(Math.atan(3.4 * tr.k) * 1.4, -0.4, 0.4);
     mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen && (car.partial ? 'front' : true), glow, smoke.lock);
@@ -128,7 +130,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     mainCar.setRain(blink);
     gantryLamps.forEach((m, c) => { m.material = F1.lights > c || (warmX !== null && !c) ? lampOn : lampOff; });
 
-    fx.update(dt, t, car, { wStr, wCor, wEra }, Fw);
+    fx.update(dt, t, car, { wStr: Math.max(wStr, wEnd * 0.7), wCor, wEra }, Fw); ending.update(dt);
     if (mainCar.setXray) mainCar.setXray(warmX ?? (F1.pit.on ? 0 : wPow), dt, car.ers);
     scene.fog.density = AIR.density * lerp(1, 0.22, wEra) * lerp(1, 2.2, rain);
     trackside.updateCity(wEra);
@@ -139,7 +141,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     carRoot.updateMatrixWorld();
     smoke.update(dt, car, Fw, tr, { wBrk: w('braking'), inPit: F1.pit.on });
     spray.update(dt, car.v, Fw, wet);
-    const shake = F1.reduce ? 0 : (wStr * 0.7 + wOnb * 0.6 + wLaunch * 0.2) * (car.v / 90) ** 2;
+    const shake = F1.reduce ? 0 : ((wStr + wEnd) * 0.7 + wOnb * 0.6 + wLaunch * 0.2) * (car.v / 90) ** 2;
     rig.update(ps, view, t, shake);
     /* the lights serve the car; around the pit stop they widen to the whole box (inPit: 0..1). index is the centre-line point next to it */
     const inPit = F1.pit.on ? sstep(-34, -12, F1.pit.d) * (1 - sstep(8, 26, F1.pit.d)) : 0;

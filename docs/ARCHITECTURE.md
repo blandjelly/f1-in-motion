@@ -53,6 +53,7 @@ index.html
 | `F1.reduce` | `core.js` | scene (no camera shake), both outputs (no motion blur) |
 | `F1.weather` (`wet`, `rain`, 0 to 1; `on`, `always`) | `sim/weather.js` | `sim/`, `ui/hud.js`, scene: [rain](#rain) |
 | `F1.pit` (`on`, `d`, `stat`, `gone`, `phase`, `tyre`) | `sim/physics.js` | `ui/hud.js` (Pit stop panel), scene (crew, camera, lights), tests |
+| `F1.ending` (`on`, `line`, `run`) | `sim/ending.js` | `sim/physics.js`, scene (cameras, flags, fireworks), `ui/`, tests: [the ending](#the-ending) |
 | `F1.where()` | `sim/physics.js` | scene: where the car is, on the track or in the pit lane |
 | `F1.render`, `F1.ready3d` | `scene/world.js` | `main.js` |
 | `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`, `rig`, `output`, `perf`) | `scene/world.js` | console, tests |
@@ -107,7 +108,7 @@ Each chapter is a `<section class="ch" …>` inside `<main>` in `src/index.html`
 The order of the chapters is the order of the sections in `index.html` and nothing else: the code asks for a chapter by its `id`
 (`F1.view.ids` holds them in order, `chapter(id)` in `ui/scroll.js` gives the place). What belongs to single chapters:
 
-- `scene/camera.js`, `pose(id, …)`: one `case` per chapter, with the orbiting camera of Finish as the default; the crane shot leads into
+- `scene/camera.js`, `pose(id, …)`: one `case` per chapter, Finish has its own, see [The ending](#the-ending); the crane shot leads into
   Eras and out of it, `cockpit()` into Reflexes and out of it, and the chapter before Pit stop does not get the picture back while the car is in the pit lane;
 - `scene/world.js`, effect weights: `w('straight')` (sparks, shake), `w('corners')` (airflow),
   `w('power')` (x-ray), `w('eras')` (racing-line trail, overhead view), `w('reflex')` (cockpit camera); the lights and reflections follow
@@ -134,6 +135,17 @@ The car never jumps between two shots that travel with it.
   fast-forwarded to `data-from` (or `data-hand`) under a short dark wipe. Once per visit, never after the camera has settled, and not when
   the chapter only passes by (`arrivals()` in `ui/scroll.js`).
 - **Pit stop** keeps its own cut. On autopilot the car is at the pit entry just then.
+
+### The ending
+
+Coming to Finish cuts to 3,130 m of the lap, before the last corner (`endingChapter()` in `ui/scroll.js`, `finishLap()` in `sim/lookahead.js`), once per visit. The car takes the
+corner, crosses the line in slow motion under two waving flags (`tempo()` in `sim/ending.js` slows the clock of the whole page), and fireworks go up behind the dome.
+The panel stays away until 8.5 s after the line (`body.film`), so nothing covers the picture. The car brakes and stands on the straight, 335 m after the line. Leaving the chapter lets it
+race again; the lap with the parked car in it is not recorded.
+
+The shots, chosen by the user from seven: on the helmet through the corner, a standing camera at the line, behind the car as the fireworks begin, then slowly around the back of the parked
+car, with the dome and the fireworks ahead. They are in `scene/ending-shots.js`, the flags and the fireworks in `scene/ending.js`. The fireworks are points of the kit, one draw call; their
+colours have little blue, because white light would get the halo of a floodlight. They are drawn once while the page loads, so that no shader is built during the ending.
 
 ### The start
 
@@ -163,6 +175,7 @@ leaves at lights out. Whoever scrolls past the game sees the lights and the laun
   the corners and gives up to 350 kW, less above 290 km/h (`DRAIN`, `LIFT`): it swings between about 37 and 72% on every lap. The simulation
   step is `simStep(h)`; the car state lives in `car` (`F1.car`).
 - **`weather.js`** – how wet the road is and what that does to the grip, see [Rain](#rain).
+- **`ending.js`** – the state of the ending, how the car brakes after the flag, slow motion, see [The ending](#the-ending).
 - **`lookahead.js`** – `predict()` estimates when an event will happen; `STR` finds the start of the longest straight,
   `BRKZ` the big stops; `timeTo()` says when the car passes a place; `arrive()` fast-forwards the lap for a chapter reached by hand
   (with a black flash on `#cut`), see [The car and the chapters](#the-car-and-the-chapters).
@@ -228,8 +241,9 @@ main ─► core, sim/*, ui/*
 sim/track ─► core
 sim/pit-lane ─► core, sim/track
 sim/weather ─► core
-sim/physics ─► core, state, sim/track, sim/pit-lane, sim/weather
-sim/lookahead ─► core, sim/track, sim/pit-lane, sim/physics
+sim/ending ─► core
+sim/physics ─► core, state, sim/track, sim/pit-lane, sim/weather, sim/ending
+sim/lookahead ─► core, sim/track, sim/pit-lane, sim/physics, sim/ending
 ui/* ─► core, state, sim/*   and each other (a cycle):
    hud ─► scroll        scroll ─► autopilot, reaction-game, start-lights
    autopilot ─► scroll, start-lights, reaction-game
@@ -282,6 +296,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
 | `smoke.js` | smoke of the tyres: in the start, and from a front wheel that locks for a moment under heavy braking; only where the kit has `smoke()`, which is ultra |
 | `spray.js` | the water behind the car on a wet road, puffs like those of `smoke.js`. See [Rain](#rain) |
+| `ending-shots.js`, `ending.js` | the cameras of Finish; the flags at the line and the fireworks. See [The ending](#the-ending) |
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models: loads the two files it is given, puts up the garages, gantry, tyres and pit wall, takes away the building made in code, which stays when a file does not load. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
@@ -507,7 +522,7 @@ It costs two draw calls and about 9% of the frame rate of Straight. On a dry roa
 - **Breakpoints for short windows** (e.g. a preview frame on a laptop) in `css/responsive.css`:
   `@media (max-height:900px)`, `(max-height:760px)` and `(max-height:720px)` shrink the panels, chart and HUD; at
   ≤720 px the lap table shows only 3 rows.
-- **`body.cutaway`** hides the HUD in the Eras and Finish chapters.
+- **`body.cutaway`** hides the HUD in the Eras and Finish chapters; **`body.film`** hides the panel of Finish while the ending plays.
 - CSS files are loaded and concatenated in the order of `src/index.html`; that order is the cascade order.
 
 ## Build (`tools/build.mjs`)

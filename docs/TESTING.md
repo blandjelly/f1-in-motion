@@ -10,7 +10,7 @@ npx playwright install chromium
 npm test
 ```
 
-`npm test` builds the page and runs `layout`, `interactions`, `model`, `pit` and `autopilot` at the same time. Single scripts can also be run directly,
+`npm test` builds the page and runs `layout`, `interactions`, `model`, `pit`, `autopilot` and `ending` at the same time. Single scripts can also be run directly,
 e.g. `node tests/screenshots.cjs 2560x1440 1.5` (4K at 150%). To test the `src/` version, run `npm run dev` and set
 the `F1_PAGE` variable:
 
@@ -66,7 +66,8 @@ simulation runs in slow motion, which says nothing about real performance.
 | `tests/layout.cjs` | panels and the top bar fit on screen and stay clear of the HUD (from 1200×610 to 3840×2160) |
 | `tests/interactions.cjs` | keyboard and mouse: autopilot, chapters reached by hand, the reaction game that starts the car, links, the no-3D message |
 | `tests/model.cjs` | lap times, top speed, g-forces, how long a visitor who scrolls waits for the moment of a chapter |
-| `tests/autopilot.cjs` | the whole autopilot run on a clock of its own: order, reading times, where each chapter begins, no jumps |
+| `tests/autopilot.cjs` | the whole autopilot run on a clock of its own: order, reading times, where each chapter begins, no jumps except the cut into Finish |
+| `tests/ending.cjs` | the ending in Finish: once per visit, across the line, parked, the car races again afterwards, the lap with the parked car does not count |
 | `tests/pit.cjs` | the pit stop: once per visit, 2.1 s, speed limit, dashboard, back to the track, what cancels it; the rain that begins there: when it starts and ends, tyres, grip |
 | `tests/gpu.cjs` | screenshots and frame rate of every chapter on the graphics card |
 | `tests/motion.cjs` | flicker and smearing in motion, frame by frame, on the graphics card |
@@ -75,10 +76,10 @@ simulation runs in slow motion, which says nothing about real performance.
 | `tests/start.cjs` | the car stays on the grid until the visitor comes to Launch or the autopilot has left time to read Reflexes, and the lights wait for the 3D view; on the graphics card |
 | `tests/sound.cjs` | the car sound: button, loudness in every chapter, revs equal to the dashboard, chapter cuts, levels of rain and spray (rendered offline). `3d` and `ultra` use the scene's camera, `file` opens `dist/index.html` from disk |
 | `tests/screenshots.cjs` | 3D screenshots of every chapter with the software renderer |
-| `tests/all.cjs` | runs `layout`, `interactions`, `model`, `pit` and `autopilot` in parallel for `npm test` |
+| `tests/all.cjs` | runs `layout`, `interactions`, `model`, `pit`, `autopilot` and `ending` in parallel for `npm test` |
 | `tests/_page.cjs` | shared helpers: local server, page address (`F1_PAGE`), launching the 2D, 3D and GPU browser |
 
-Apart from the exit codes of `layout`, `pit`, `autopilot`, `model` (waiting times only), `gpu`, `graphics`, `start` and `sound`, the tests do not compare against expected values: they print results that
+Apart from the exit codes of `layout`, `pit`, `autopilot`, `ending`, `model` (waiting times only), `gpu`, `graphics`, `start` and `sound`, the tests do not compare against expected values: they print results that
 have to be read. Lap times vary by fractions of a second between runs because sector grip is randomised.
 
 ## Console handles (F12)

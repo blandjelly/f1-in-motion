@@ -3,6 +3,7 @@ import { ui } from '../state.js';
 import { N, kap, ds, cum, L, idxAt, at } from './track.js';
 import { lane } from './pit-lane.js';
 import { weather, setRain, gripIn } from './weather.js';
+import { ending, crossed, endingStep, rollOut } from './ending.js';
 
 /* ---------- physics: quasi-steady point mass ---------- */
 const PH = { g: 9.81, m: 850, rho: 1.225, CdA: 1.32, ClA: 3.9, mu: 1.62, P: 760000, trac: 1.06 };
@@ -90,7 +91,7 @@ const where = F1.where = () => (pit.on ? lane.at(pit.d) : at(car.s));
 function resetCar(keep) {
   const kept = keep && car.laps ? { laps: car.laps, best: car.best, bestSec: car.bestSec, lastLap: car.lastLap, lastBrake: car.lastBrake, top: car.top, peakLat: car.peakLat, peakBrk: car.peakBrk, lapOff: car.laps.length ? car.laps[0].n : 0 } : null;
   Object.assign(car, { s: GRID_S, v: 0, aL: 0, aT: 0, thr: 0, brk: 0, gear: 0, rpm: 4200, mode: 'grid', revs: false, lap: 0, lapT: 0, t: 0,
-    temps: [380, 380, 340, 340], soc: 0.72, ersKw: 0, ers: 'Hold', aeroOpen: false, partial: false, wetLap: false, light: false, peakLat: 0, peakLatLap: 0, peakBrk: 0, top: 0,
+    temps: [380, 380, 340, 340], soc: 0.72, ersKw: 0, ers: 'Hold', aeroOpen: false, partial: false, wetLap: false, after: false, light: false, peakLat: 0, peakLatLap: 0, peakBrk: 0, top: 0,
     secT: [null, null, null], secStart: 0, lastSec: null, laps: [], best: Infinity, bestSec: [Infinity, Infinity, Infinity], lastLap: null, brakeEv: null, lastBrake: null, lapOff: 0 });
   if (kept) Object.assign(car, kept);
   pit.on = false; pit.gone = LONG_AGO;
@@ -100,7 +101,8 @@ resetCar();
 function launchCar() { car.mode = 'race'; car.t = 0; car.lapT = 0; }
 
 function lapDone() {
-  if (car.lap > 0 && car.secT[0] != null && car.secT[1] != null) {
+  const after = car.after; car.after = crossed(car.v);   /* the lap after the flag has the parked car in it and does not count */
+  if (!after && car.lap > 0 && car.secT[0] != null && car.secT[1] != null) {
     car.secT[2] = car.t - car.secStart;
     const time = car.secT[0] + car.secT[1] + car.secT[2];
     const rec = { n: car.lap + car.lapOff, sec: car.secT.slice(), time, wet: car.wetLap, best: false, cls: ['y', 'y', 'y'] };
@@ -134,12 +136,13 @@ function simStep(dt) {
   const n = Math.max(1, Math.ceil(dt / 0.005)), h = dt / n;
   let aSum = 0;
   if (!pit.on) pit.gone += dt;
+  endingStep(dt);
   for (let k = 0; k < n; k++) {
     const v0 = car.v;
     if (pit.on) { laneStep(h); car.t += h; car.lapT += h; aSum += (car.v - v0) / h; continue; }
     const gr = gripAt(car.s);
     let v = v0 + aAcc(v0, gr) * h;
-    const lim = envAt(car.s + v0 * h);
+    const lim = Math.min(envAt(car.s + v0 * h), rollOut(car.s));
     if (v > lim) v = Math.max(lim, v0 - aBrk(v0, gr) * h);
     const s0 = car.s;
     car.s += (v0 + v) / 2 * h;
