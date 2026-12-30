@@ -1,5 +1,5 @@
 import { F1, $, clamp } from '../core.js';
-import { car, where } from '../sim/physics.js';
+import { car, pit, where } from '../sim/physics.js';
 import { weather } from '../sim/weather.js';
 import { F1Audio } from '../audio/f1-audio.js';
 import { toast } from './autopilot.js';
@@ -25,6 +25,8 @@ sndBtn.addEventListener('click', async () => {
 /* The camera travels with the car, except in Pit stop, where it stands at the box until the car leaves and then
    follows it. In Eras it hangs over the whole circuit: that counts as travelling too, or the sound would come seconds late. */
 const RIDE = id => (id === 'pit' && F1.stage ? F1.stage.rig.follow : 1);
+/* While the crew work and the engine only idles the rain is quieter, or it would draw the ear away from the car; it comes back as the car drives off (gone: seconds) */
+const BOX_RAIN = 0.4, rainHeard = ({ gone }) => { const k = clamp((gone - 1.5) / 7, 0, 1); return BOX_RAIN + (1 - BOX_RAIN) * k * k * (3 - 2 * k); };
 const EXHAUST = { back: 1.8, up: 0.4 };   /* where the sound comes from, in metres from the middle of the car */
 const pos = { x: 0, y: EXHAUST.up, z: 0 }, fwd = { x: 1, y: 0, z: 0 };
 /* without 3D: a listener just behind the car */
@@ -43,7 +45,7 @@ function sndStep(dt) {
   placed = true;
   pos.x = x; pos.z = z; fwd.x = tr.tx; fwd.z = -tr.ty;
   const { ps, n, ids } = F1.view, p = clamp(ps, 0, n - 1), i = Math.floor(p), k = clamp((p - i - 0.15) / 0.7, 0, 1), f = k * k * (3 - 2 * k);   /* as the camera does */
-  audio.update(dt, { position: pos, forward: fwd, car, weather, camera: F1.stage ? F1.stage.camera : chase, ride: RIDE(ids[i]) + (RIDE(ids[i + 1]) - RIDE(ids[i])) * f });
+  audio.update(dt, { position: pos, forward: fwd, car, weather: { wet: weather.wet, rain: weather.rain * rainHeard(pit) }, camera: F1.stage ? F1.stage.camera : chase, ride: RIDE(ids[i]) + (RIDE(ids[i + 1]) - RIDE(ids[i])) * f });
 }
 
 export { sndStep };

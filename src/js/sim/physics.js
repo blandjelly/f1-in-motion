@@ -42,6 +42,7 @@ const envAt = s => { const [i, f] = idxAt(s); return lerp(env[i], env[(i + 1) % 
 const GV = [86, 124, 160, 196, 232, 268, 304, 342];
 const gearFor = kmh => { const g = GV.findIndex(x => kmh < x * 0.975); return g < 0 ? 8 : g + 1; };
 const GRID_S = L - 8;
+const DRAIN = 0.39, LIFT = 240e3;   /* the energy store: the share of the electric power that it has to give, watts from the engine in the corners. Every lap swings between about 35 and 70% */
 const car = F1.car = {};
 
 /* ---------- the pit stop: the car leaves the racing line and drives through the pit lane once ----------
@@ -185,10 +186,13 @@ function simStep(dt) {
   /* brake temperatures */
   const heat = car.brk * PH.m * ab * v / 1e6 * 92;
   car.temps = car.temps.map((T, w) => T + (heat * (w < 2 ? 1.12 : 0.82) - (T - 180) * (0.03 + v * 0.0011)) * dt);
-  /* energy store, 4 MJ for display */
-  const E = 4e6;
+  /* energy store, 4 MJ. It charges under braking and, more slowly, in the corners, where the engine has power to spare. On the straights the motor gives what
+     the rules allow at this speed, and less when the store runs low, so a lap ends about where it began */
+  const E = 4e6, allowed = Math.min(350, 1800 - 5 * kmh, 6900 - 20 * kmh) * 1e3, spare = clamp((car.soc - 0.15) / 0.15, 0, 1);
+  const boost = car.thr > 0.95 && v > 25 ? Math.max(0, allowed) * spare : 0;
   if (car.brk > 0.08) { const p = Math.min(350e3, car.brk * PH.m * ab * v * 0.45); car.soc = Math.min(1, car.soc + p * dt / E); car.ersKw = -p / 1000; car.ers = 'Harvest'; }
-  else if (car.thr > 0.95 && v > 25 && car.soc > 0.05) { const taper = clamp((97 - v) / 17, 0.25, 1); const p = 350e3 * taper; car.soc = Math.max(0, car.soc - p * dt / E * 0.5); car.ersKw = p / 1000; car.ers = 'Deploy'; }
+  else if (boost > 5e3) { car.soc = Math.max(0, car.soc - boost * dt / E * DRAIN); car.ersKw = boost / 1000; car.ers = 'Deploy'; }
+  else if (car.thr <= 0.95 && v > 12 && !pit.on) { const p = LIFT * (1 - car.soc); car.soc += p * dt / E; car.ersKw = -p / 1000; car.ers = 'Harvest'; }
   else { car.ersKw = 0; car.ers = 'Hold'; }
   car.light = car.ers === 'Deploy' && car.ersKw < 330;
   /* active aero with hysteresis. partial: on a wet road only the front wing opens */

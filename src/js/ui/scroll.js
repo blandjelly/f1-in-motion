@@ -7,12 +7,6 @@ import { AP, glideTo, dwellAt } from './autopilot.js';
 import { rxShow } from './reaction-game.js';
 
 /* ---------- scroll → chapter position ---------- */
-/* ?order=b: the other order of the plan, only to compare the two; to be removed with part 4 of the plan */
-if (new URLSearchParams(location.search).get('order') === 'b') {
-  $('#launch').after($('#braking'), $('#straight'), $('#corners'));
-  Object.entries({ braking: 2469, straight: 1542, corners: 801, power: 75 }).forEach(([id, s]) => { $('#' + id).dataset.from = s; });
-  $('#straight').dataset.dwell = 47;
-}
 const secs = $$('main .ch');
 const rail = $('#rail');
 rail.innerHTML = secs.map((s, i) => `<button type="button" data-i="${i}" data-ch="${s.id}">${s.dataset.name}</button>`).join('');
