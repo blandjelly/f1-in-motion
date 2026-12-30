@@ -19,7 +19,6 @@ import { apStep } from './ui/autopilot.js';
 import './ui/reaction-game.js';
 import { sndStep } from './ui/sound.js';
 import './ui/graphics.js';
-import './ui/ending-test.js';
 
 /* ---------- 3D fallback ---------- */
 F1.no3d = () => {

@@ -53,7 +53,7 @@ index.html
 | `F1.reduce` | `core.js` | scene (no camera shake), both outputs (no motion blur) |
 | `F1.weather` (`wet`, `rain`, 0 to 1; `on`, `always`) | `sim/weather.js` | `sim/`, `ui/hud.js`, scene: [rain](#rain) |
 | `F1.pit` (`on`, `d`, `stat`, `gone`, `phase`, `tyre`) | `sim/physics.js` | `ui/hud.js` (Pit stop panel), scene (crew, camera, lights), tests |
-| `F1.ending` (`on`, `t`, `line`, `run`, `shot`, `last`, `slow`) | `sim/ending.js` | `sim/physics.js`, scene (cameras, flags, fireworks), `ui/`, tests: [the ending](#the-ending) |
+| `F1.ending` (`on`, `line`, `run`) | `sim/ending.js` | `sim/physics.js`, scene (cameras, flags, fireworks), `ui/`, tests: [the ending](#the-ending) |
 | `F1.where()` | `sim/physics.js` | scene: where the car is, on the track or in the pit lane |
 | `F1.render`, `F1.ready3d` | `scene/world.js` | `main.js` |
 | `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`, `rig`, `output`, `perf`) | `scene/world.js` | console, tests |
@@ -140,20 +140,11 @@ The car never jumps between two shots that travel with it.
 
 Coming to Finish cuts to 3,130 m of the lap, before the last corner (`endingChapter()` in `ui/scroll.js`, `finishLap()` in `sim/lookahead.js`), once per visit. The car takes the
 corner, crosses the line in slow motion under two waving flags (`tempo()` in `sim/ending.js` slows the clock of the whole page), and fireworks go up behind the dome.
-The panel stays away until 8.5 s after the line (`body.film`), so nothing covers the picture. A lap driven after the flag is not recorded; leaving the chapter lets the car race again.
+The panel stays away until 8.5 s after the line (`body.film`), so nothing covers the picture. The car brakes and stands on the straight, 335 m after the line. Leaving the chapter lets it
+race again; the lap with the parked car in it is not recorded.
 
-**The shots are a test, to be chosen by the user.** `F1.ending.shot` is the camera up to the line and `F1.ending.last` the one after it:
-
-| `?end=` | Shot |
-|---|---|
-| `tv` (default) | on the helmet through the corner, a standing camera at the line, then behind the car |
-| `chase`, `helmet`, `onboard` | one camera all the way: behind the car, on the helmet, above the airbox |
-| `parked` (default) | the car brakes and stands on the straight, the camera moves slowly behind it, with the dome and the fireworks ahead |
-| `rise`, `orbit` | the car rolls on: a crane over the straight, or a camera that goes around the car |
-| `fast` | no slow motion |
-| `test` | buttons for all of this on the page (`ui/ending-test.js`), to be removed after the choice |
-
-They combine: `?end=helmet,parked,fast`. The cameras are in `scene/ending-shots.js`, the flags and the fireworks in `scene/ending.js`. The fireworks are points of the kit, one draw call; their
+The shots, chosen by the user from seven: on the helmet through the corner, a standing camera at the line, behind the car as the fireworks begin, then slowly around the back of the parked
+car, with the dome and the fireworks ahead. They are in `scene/ending-shots.js`, the flags and the fireworks in `scene/ending.js`. The fireworks are points of the kit, one draw call; their
 colours have little blue, because white light would get the halo of a floodlight. They are drawn once while the page loads, so that no shader is built during the ending.
 
 ### The start
@@ -184,7 +175,7 @@ leaves at lights out. Whoever scrolls past the game sees the lights and the laun
   the corners and gives up to 350 kW, less above 290 km/h (`DRAIN`, `LIFT`): it swings between about 37 and 72% on every lap. The simulation
   step is `simStep(h)`; the car state lives in `car` (`F1.car`).
 - **`weather.js`** – how wet the road is and what that does to the grip, see [Rain](#rain).
-- **`ending.js`** – the state of the ending, how the car rolls out or parks after the flag, slow motion, see [The ending](#the-ending).
+- **`ending.js`** – the state of the ending, how the car brakes after the flag, slow motion, see [The ending](#the-ending).
 - **`lookahead.js`** – `predict()` estimates when an event will happen; `STR` finds the start of the longest straight,
   `BRKZ` the big stops; `timeTo()` says when the car passes a place; `arrive()` fast-forwards the lap for a chapter reached by hand
   (with a black flash on `#cut`), see [The car and the chapters](#the-car-and-the-chapters).

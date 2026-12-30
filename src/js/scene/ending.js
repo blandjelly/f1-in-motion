@@ -3,7 +3,7 @@ import { V3, W3, makeRnd } from './util.js';
 import { onTrack } from './env-layout.js';
 
 /* ---------- the chequered flags and the fireworks of the ending ----------
-   Simple on purpose, until the shots are chosen: two flags that wave by themselves at the line, and fireworks made of points far away. Both exist only while
+   Simple so far: two flags that wave by themselves at the line, and fireworks made of points far away. Both exist only while
    F1.ending runs, but are drawn once while the page loads, which builds their shaders */
 const SHELLS = 16, SPARKS = 150, TAIL = 4, RISE = 1.3;   /* at most so many shells at a time; sparks of one; points along the way of each spark; seconds up */
 /* where they go up, metres on the circuit's map: most behind the dome at the end of the start straight, some elsewhere for a camera that looks around */
