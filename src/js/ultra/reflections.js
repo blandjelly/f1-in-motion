@@ -3,21 +3,31 @@
    scene (same geometry, plain unlit materials, no cars). Taking and filtering it is about ninety small render passes, so it
    happens 30 times a second; the lamps' own highlights, which move fastest, are computed in every frame anyway. */
 import * as THREE from 'three/webgpu';
-import { cos, texture, uniform, uv, vec3 } from 'three/tsl';
+import { cos, pmremTexture, texture, uniform, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kit } from './kit.js';
 import { onTop } from '../scene/util.js';
 
 const SIZE = 256;
 
+/* The same surroundings for a material, but never sharper than `least` (a roughness, 0 to 1). A floodlight is only a few coarse, very bright points of the map, and they jump with
+   every new picture of it: on wet ground whole pools would flash. The lamps' highlights are worked out exactly anyway, and what is on the screen is reflected by post.js */
+let map = null;
+class Surroundings extends THREE.Node {
+  static get type() { return 'Surroundings'; }
+  constructor(least) { super('vec3'); this.least = least; }
+  setup({ context }) { return pmremTexture(map, context.getUV(), context.getTextureLevel().max(this.least)); }
+}
+export const surroundings = least => new Surroundings(least);
+
 export function createReflections(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer), scene = new THREE.Scene(), at = new THREE.Vector3(0, 1, 0);
   scene.background = new THREE.Color(0x05070d);
   let target = null, sky = null, wait = 0, every = 1 / 30;
   const take = () => { target = pmrem.fromScene(scene, 0, 0.3, 8000, { size: SIZE, position: at, renderTarget: target }); };
-  take();
+  take(); map = target.texture;
   return {
-    texture: target.texture,
+    texture: map,
     /* copies the surroundings from the real scene */
     build(world, M, models) {
       const plain = (node, side) => { const m = new THREE.MeshBasicNodeMaterial({ side: side || THREE.FrontSide, fog: true }); m.colorNode = node; return m; };

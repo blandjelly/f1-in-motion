@@ -1,7 +1,7 @@
 // Consecutive frames of a chapter at 60 fps, whatever the computer can do: finds what flickers or smears in motion.
 // The page's clock stands still between the pictures. Prints, for parts of the picture, how restless they are: the mean change of the
 // change from frame to frame (0..255), which steady motion keeps low and flicker raises.
-// Usage: node tests/motion.cjs <chapter id> [ultra] [env=mockup] [name=label] [n=24] [s=1700] [v=85] [do=code] [crop=x,y,w,h] [WxH]
+// Usage: node tests/motion.cjs <chapter id> [ultra] [env=mockup] [rain=1] [name=label] [n=24] [s=1700] [v=85] [do=code] [crop=x,y,w,h] [WxH]
 //   s, v     put the car at this place of the lap (metres) with this speed (m/s) first
 //   do       JavaScript run before the pictures, e.g. "F1.stage.env.parts.fence.forEach(o => o.visible = false)"
 //   crop     what to keep of every picture; the frames go side by side into tests/out/<name>-<chapter>.png
@@ -16,7 +16,7 @@ function clock() {
   window.__step = ms => { now += ms; for (const f of q.splice(0)) f(now); };
 }
 (async () => {
-  const [[width, height]] = sizes([[1920, 1080]]), chapter = process.argv[2], n = +arg('n', 24), query = new URLSearchParams({ ...(ultra && { gfx: 'ultra' }), ...(arg('env') && { env: arg('env') }) });
+  const [[width, height]] = sizes([[1920, 1080]]), chapter = process.argv[2], n = +arg('n', 24), query = new URLSearchParams({ ...(ultra && { gfx: 'ultra' }), ...(arg('env') && { env: arg('env') }), ...(arg('rain') && { rain: arg('rain') }) });
   const b = await launchGpu(), { page: p, errors } = await open(b, { width, height, folder: 'src', query: '?' + query, init: clock });
   await p.addStyleTag({ content: 'html{scroll-behavior:auto!important} body>*:not(#stage){visibility:hidden!important} #stage{visibility:visible!important}' });
   await p.evaluate(id => { document.getElementById(id).scrollIntoView({ block: 'center' }); F1.view.ps = F1.view.ids.indexOf(id); F1.car.mode = 'race'; F1.stage.perf.min = 0; }, chapter);

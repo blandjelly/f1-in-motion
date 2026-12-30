@@ -19,12 +19,13 @@ import { REAL, STAND_IN } from './stand-ins.js';
 import { glare } from './glare.js';
 import { createLens } from './lens.js';
 import { crisp, sharpHistory } from './sharp.js';
+import { createRain } from './rain.js';
 import { screenShade } from './shadows.js';
 
 const HAZE_N = 16, HAZE = 0.0001, SHUTTER = 1 / 125, TAPS = 16, RADIUS = 0.5, CRISP = 0.6;   /* CRISP: how much the finished picture is sharpened, 0 to 1 */
 const LENS = { fringe: 0.0018, dark: 0.3, grain: [3.4, 1.2], colour: 1.22 };   /* colour fringes and darkening towards the corners; grain in shadows and in lights, in steps of 255; saturation */
 
-export function createOutput(renderer, scene, camera, night, reflections, { car, smoke }) {
+export function createOutput(renderer, scene, camera, night, reflections, { car, smoke, spray }) {
   const pipeline = new THREE.RenderPipeline(renderer);
   pipeline.outputColorTransform = false;   /* renderOutput() below does it, before the grading */
 
@@ -39,11 +40,13 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
   const N = pre.getTextureNode(), D = pre.getTextureNode('depth'), motion = pre.getTextureNode('velocity'), surface = pre.getTextureNode('surface');
   const decode = v => unpackOctahedralToNormal(v.rg), normal = sample(at => decode(N.sample(at)));
 
-  if (smoke.cloud) smoke.cloud.solid.value = pre.getTexture('depth');
+  for (const s of [smoke, spray]) if (s.cloud) s.cloud.solid.value = pre.getTexture('depth');
 
   /* ---- screen-space reflections ---- */
   const main = pass(scene, camera);
-  const beauty = reprojectedBeauty(main, pre), rays = ssr(beauty, D, normal, { camera, stochastic: true, roughnessNode: surface.g, binaryRefine: true });
+  const beauty = reprojectedBeauty(main, pre), uWet = uniform(0);
+  /* one random ray per pixel is noise on water, however much it is cleaned: what is that smooth gets the exact ray of a mirror */
+  const rays = ssr(beauty, D, normal, { camera, stochastic: true, roughnessNode: surface.g.mul(mix(1, smoothstep(0.09, 0.2, surface.g), uWet)), binaryRefine: true });
   rays.maxDistance.value = 45; rays.thickness.value = 0.3; rays.quality.value = 0.5; rays.resolutionScale = 0.5;   /* at full size they look the same */
   const hit = rays.getHitDistanceNode();
   const steady = temporalReproject(rays, D, N, motion, camera, { mode: 'specular', accumulate: false, normalDecode: decode, hitDistance: hit });
@@ -61,7 +64,7 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
   /* ---- haze: light scattered towards the camera along the view ray, summed exactly for each of the nearest lamps ---- */
   const lamps = uniformArray(Array.from({ length: HAZE_N }, () => new THREE.Vector4()), 'vec4');
   const aims = uniformArray(Array.from({ length: HAZE_N }, () => new THREE.Vector4()), 'vec4');
-  const haze = Fn(() => {
+  const uDamp = uniform(1), haze = Fn(() => {
     const ndc = vec2(uv().x, uv().y.oneMinus()).mul(2).sub(1), p = view.inv.mul(vec4(ndc, D.sample(uv()).r, 1)), local = p.xyz.div(p.w);
     const far = local.length().min(400).toVar(), dir = view.world.mul(vec4(local.normalize(), 0)).xyz.toVar(), sum = float(0).toVar();
     Loop(HAZE_N, ({ i }) => {
@@ -70,7 +73,7 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
       const under = dir.mul(along.clamp(0, far)).sub(q), cone = mix(0.14, 1, smoothstep(-0.35, 0.9, under.dot(aims.element(i).xyz).div(under.length().max(0.01))));
       sum.addAssign(lamp.w.mul(cone).mul(atan(far.sub(along).div(c)).add(atan(along.div(c)))).div(c));
     });
-    return vec3(1, 0.93, 0.83).mul(sum);
+    return vec3(1, 0.93, 0.83).mul(sum).mul(uDamp);
   });
   const lit = main.getTextureNode('output');
   const smooth = traa(vec4(lit.rgb.add(haze()), 1), D, motion, camera);
@@ -101,7 +104,8 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
     });
     return vec4(select(len.lessThan(0.0004), first, sum.div(weight)), 1);
   });
-  const lens = createLens(rtt(blurred()), D, view, camera, car), picture = lens.node;
+  const rain = createRain(camera, { solid: D, far: d => perspectiveDepthToViewZ(d, view.near, view.far).negate(), lamps, aims, count: HAZE_N });
+  const lens = createLens(rtt(vec4(blurred().rgb.add(rain.pass.rgb), 1)), D, view, camera, car), picture = lens.node;
 
   /* ---- glare (glare.js), tone mapping, grading and what a lens and a sensor add: faint colour fringes and darker corners, and grain, which also
           hides steps in the dark sky ---- */
@@ -126,15 +130,15 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
     for (let i = 0; i < HAZE_N; i++) { const { l, d } = near[i]; lamps.array[i].set(l.p.x, l.p.y, l.p.z, l.power * HAZE / (4 * Math.PI) * THREE.MathUtils.smoothstep(420 - d, 0, 160)); aims.array[i].set(l.dir.x, l.dir.y, l.dir.z, 0); }
   }
 
-  const warm = { w: id => (id === 'start' ? 1 : 0), v: 0, temps: [600, 600, 600, 600], wEra: 0 };   /* while the page loads: everything on */
+  const warm = { w: id => (id === 'start' ? 1 : 0), v: 0, temps: [600, 600, 600, 600], wEra: 0, rain: 1, wet: 1 };   /* while the page loads: everything on */
   let level = 0;
   return {
-    parts: { uCrisp, lens, gaps, rays, clean, beauty, reflections, pre, main, pipeline },   /* for the console */
+    parts: { uCrisp, lens, rain, gaps, rays, clean, beauty, reflections, pre, main, pipeline },   /* for the console */
     render(dt, now) {
       camera.updateMatrixWorld();
       view.inv.value.copy(camera.projectionMatrixInverse); view.world.value.copy(camera.matrixWorld); view.near.value = camera.near; view.far.value = camera.far;
       view.eye.value.copy(eye.setFromMatrixPosition(camera.matrixWorld));
-      setHaze(); lens.update(dt, now);
+      setHaze(); lens.update(dt, now); uDamp.value = 1 + 1.2 * now.rain; uWet.value = now.wet; rain.update(dt, now.rain, 1 - now.wEra);
       steadier = THREE.MathUtils.lerp(1, STEADY, THREE.MathUtils.smoothstep(eye.y, 300, 1200));
       if (!window.F1.reduce) uFrame.value = (uFrame.value + 1) % 64;
       uShutter.value = window.F1.reduce || dt <= 0 ? 0 : Math.min(1, SHUTTER / dt);
@@ -157,7 +161,7 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
       try {
         renderer.transparent = false; const first = pre.compileAsync(renderer);   /* the pre-pass draws no see-through surfaces */
         renderer.transparent = true;
-        await Promise.all([first, main.compileAsync(renderer)]);
+        await Promise.all([first, main.compileAsync(renderer), rain.pass.compileAsync(renderer)]);
         /* one picture with everything in it: the graphics card's driver finishes a shader only when it is first used, and that is a visible stop */
         this.render(0, warm); await this.finished();
       } finally { for (const o of culled) o.frustumCulled = true; }

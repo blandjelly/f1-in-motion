@@ -1,12 +1,13 @@
 // Every chapter on the real graphics card: a screenshot into tests/out/ and the frame rate without vsync.
 // Next to it: draw calls and thousands of triangles per frame, all passes together.
-// Usage: node tests/gpu.cjs [WxH] [src] [ultra] [name=label] [only=2,5] [cpu=4] [env=mockup] [at=1700] [do=code]
+// Usage: node tests/gpu.cjs [WxH] [src] [ultra] [name=label] [only=2,5] [cpu=4] [env=mockup] [at=1700] [rain=1] [do=code]
 //   src      test src/ instead of dist/ (no build needed)
 //   ultra    the ultra graphics mode instead of the classic one
 //   name     prefix of the pictures, to keep a "before" next to an "after"
 //   only     chapters by their id, e.g. only=straight,pit
 //   env      ?env= in the address: "mockup" for the surroundings under construction
 //   at       keep the car at this place of the lap (metres), so that two versions are measured on the same picture; a list like `only`
+//   rain     1: rain in every chapter
 //   cpu      a processor this many times slower, closer to a laptop's
 //   do       JavaScript run before the measurements, to switch something off and see what it costs
 const path = require('path');
@@ -26,7 +27,7 @@ function countDraws() {
 (async () => {
   const [[W, H]] = sizes([[1920, 1080]]);
   const b = await launchGpu();
-  const { page: p, errors } = await open(b, { width: W, height: H, folder: process.argv.includes('src') ? 'src' : 'dist', query: '?' + new URLSearchParams({ ...(ultra && { gfx: 'ultra' }), ...(arg('env') && { env: arg('env') }) }), init: countDraws });
+  const { page: p, errors } = await open(b, { width: W, height: H, folder: process.argv.includes('src') ? 'src' : 'dist', query: '?' + new URLSearchParams({ ...(ultra && { gfx: 'ultra' }), ...(arg('env') && { env: arg('env') }), ...(arg('rain') && { rain: arg('rain') }) }), init: countDraws });
   console.log(await p.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'), e = c.getExtension('WEBGL_debug_renderer_info'); return c.getParameter(e.UNMASKED_RENDERER_WEBGL); }));
   const mode = await p.evaluate(() => F1.gfx.mode);
   console.log('mode:', mode);
