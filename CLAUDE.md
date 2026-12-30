@@ -41,6 +41,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - There is one car: in Pit stop `sim/physics.js` drives it through the pit lane once per visit (`F1.pit`), and the scene only follows. Take its place from `F1.where()`, not from `F1.track.at(car.s)`.
 - Ultra draws the cars as `REAL` and as `STAND_IN` layers (`ultra/stand-ins.js`): a new moving part must be in `MOVERS` in `ultra/night.js`, or its shadow stays still.
 - The pit lane comes from models (`scene/pit-lane.js`, `crew.js`, `hoses.js`); when a file fails, `pit.js` and `trackside.js` build a simpler one in code. Keep both working. Every model has a full and a light version with the same nodes, places and clips: change them together. Positions live only in `scene/pit-layout.js`, which Blender reads too: plain data, no imports.
+- Rain (`sim/weather.js`) lasts from the stop in the box to the climb to Eras. It changes the grip, so it may switch only where nobody sees a jump: `weatherChapter()` in `ui/scroll.js`. Whatever uses the grip of the car takes it from `gripAt`.
 - The crew's clips fit the times in `scene/pit.js` and the places in `CREW` exactly: change them only together with `../track model/lib/crew.py`.
 - Classic blurs motion from the depth buffer (`MotionBlur` in `scene/post.js`): a see-through part of the car needs `kit.ghostDepth`, or it smears like the road behind it.
 - Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`. Skinned meshes are fine; they stay on layer 0.
@@ -77,5 +78,5 @@ The commit author is set locally to the GitHub noreply address.
 3. Done: night lighting and post-processing for ultra (floodlights as real lights, reflections, temporal antialiasing, motion blur).
 4. Done: the pit lane from Blender models with an animated crew, and light versions of all of it for classic.
 5. Done: grandstands, trackside, city and landmarks (`../surroundings-plan.md`), with live screens, glare, sky and haze.
-6. In progress: a new order of the chapters without jumps (`../chapters-plan.md`), then a new ending and fireworks.
+6. In progress: a new order of the chapters without jumps (`../chapters-plan.md`) and the rain chapter (`../rain-plan.md`: ultra done, classic and sound next), then a new ending and fireworks.
 7. Later: publishing.

@@ -3,7 +3,7 @@
    wheels, a weave that catches the light. The patterns are calculated in metres on the car, so they need no pictures. Detail finer than a pixel
    fades out, and on a turning tyre only the rings around it stay: the rest would flicker. */
 import * as THREE from 'three/webgpu';
-import { Fn, dFdx, dFdy, float, fwidth, materialColor, materialNormal, materialRoughness, mix, mx_noise_float, mx_noise_vec3, normalView, normalize, positionGeometry, positionView, positionViewDirection, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, atan, dFdx, dFdy, float, fract, fwidth, materialColor, materialNormal, materialRoughness, max, mix, mx_noise_float, mx_noise_vec3, normalView, normalize, output, positionGeometry, positionView, positionViewDirection, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { onCar } from './surfaces.js';
 
 const DUST = vec3(0.06, 0.056, 0.05), WAVE = 0.011;   /* WAVE: how uneven the clear coat is */
@@ -26,11 +26,16 @@ function tyre(m) {
   const grain = mx_noise_float(vec3(q.x.mul(28), q.yz.mul(170))).mul(fine(0.007)).mul(still).mul(tread);          /* ridges across the way it rolls */
   const crumbs = smoothstep(0.38, 0.5, mx_noise_float(q.mul(75))).mul(fine(0.012)).mul(still).mul(tread).mul(shoulder.mul(0.7).add(0.3));   /* rubber picked up from the track */
   const patch = mx_noise_float(q.mul(9)).mul(still).mul(0.5).add(0.5), dust = shoulder.mul(patch.mul(0.5).add(0.45));
+  /* the grooves of an intermediate, cut from the middle to the shoulders, a row on each side; on a turning tyre the two rings stay and the rest is a shade */
+  const PITCH = 34, step = 2.22 / PITCH, line = (off, half) => smoothstep(half + 0.0012, half - 0.0012, off.abs()), x = p.x.abs(), round = atan(q.z, q.y).mul(PITCH / (2 * Math.PI)), saw = f => fract(f).sub(0.5);
+  const across = line(saw(round.add(x.mul(7)).add(smoothstep(-0.001, 0.001, p.x).mul(0.5))).mul(step), 0.0045).mul(smoothstep(0.018, 0.022, x)).mul(fine(0.016)), zigzag = line(p.x.sub(saw(round).abs().sub(0.25).mul(0.03)), 0.004).mul(fine(0.014));
+  const cut = max(max(across, zigzag).mul(still), max(line(x.sub(0.052), 0.004).mul(fine(0.014)), still.oneMinus().mul(0.2))).mul(tread).mul(own('grooves'));
   const base = mix(vec3(0.0065, 0.0065, 0.007), vec3(0.0135, 0.013, 0.0125), tread).mul(rings.mul(0.34).add(grain.mul(0.7)).add(1).max(0.3));
   const n = nodes(m, THREE.MeshStandardNodeMaterial);
   n.colorNode = mix(mix(base, DUST, dust.mul(0.3)), vec3(0.006), crumbs.mul(0.8));
   n.roughnessNode = mix(mix(float(0.78), 0.66, flat), 0.95, dust).add(rings.mul(0.14)).add(grain.mul(0.2)).add(crumbs.mul(0.15)).clamp(0.45, 1);
   n.normalNode = materialNormal.add(mx_noise_vec3(vec3(q.x.mul(28), q.yz.mul(170))).mul(0.16).mul(fine(0.007)).mul(still).mul(tread)).add(mx_noise_vec3(q.mul(75)).mul(crumbs).mul(0.35)).normalize();
+  n.outputNode = vec4(output.rgb.mul(cut.mul(0.88).oneMinus()), output.a);
   return n;
 }
 

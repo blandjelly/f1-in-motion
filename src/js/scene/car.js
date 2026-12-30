@@ -10,7 +10,7 @@ export const discGlow = (T, show) => lerp(0.14 * sstep(460, 640, T), sstep(380, 
    The fallback when the GLB model cannot load (for example when the page is opened from file://).
    Both cars (this one and makeModelCar in car-model.js) have the same interface, in car axes: nose +x, up +y, left -z:
      root, body                  root sits on the ground between the axles; body pitches and rolls
-     update(dt, v, steer, pitch, roll, flapOpen, glow, lock)   glow: of the four brake discs, see discGlow(); lock: share of its speed each wheel has lost, see smoke.js
+     update(dt, v, steer, pitch, roll, flapOpen, glow, lock)   flapOpen: false, true, or 'front' on a wet road; glow: of the four brake discs, see discGlow(); lock: share of its speed each wheel has lost, see smoke.js
      setCompound(name), setRain(on)                      tyre colours, rear light
      slideWheels(out, shown)     wheels moved outwards by out metres; shown: false while the crew have them in their hands
      spareWheel()                a look for loose wheels: { material(name), setCompound(name) }, or null
@@ -67,7 +67,7 @@ function foil(chord, thick, camber, span, pivotTE) {
 }
 function plate(pts, depth) { const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => sh.lineTo(p[0], p[1])); const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }); g.translate(0, 0, -depth / 2); return g; }
 function rod(a, b, r, mat) { const d = new V3().subVectors(b, a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), mat); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); return m; }
-const COMPOUND = { Soft: 0xe8312a, Medium: 0xf6c21a, Hard: 0xf2f2f2 };
+const COMPOUND = { Soft: 0xe8312a, Medium: 0xf6c21a, Hard: 0xf2f2f2, Intermediate: 0x2fb34a };
 
 function makeCar(T, opt = {}) {
   const { weaveT, numT } = T;
@@ -169,7 +169,7 @@ function makeCar(T, opt = {}) {
     for (const set of [Ar, Br]) { const u = new V3(set[2][0], set[2][1], set[2][2] * sg); root.add(rod(new V3(set[0][0], set[0][1], set[0][2] * sg), u, 0.013, carbon)); root.add(rod(new V3(set[1][0], set[1][1], set[1][2] * sg), u, 0.013, carbon)); }
   }
   const api = {
-    root, body, flap: 0, spinA: 0,
+    root, body, flap: 0, flapF: 0, spinA: 0,
     onboard: { p: [-0.36, 1.2, 0], t: [14, 0.62, 0] },
     wheelPos: [[1.75, 0.8], [1.75, -0.8], [-1.65, 0.76], [-1.65, -0.76]], ends: [3.06, -2.71],
     air: { top: 1.08, tip: [-2.6, 1.06, 0.82] },
@@ -200,9 +200,9 @@ function makeCar(T, opt = {}) {
       w.blurM.opacity = blurK * 0.92; w.spokes.visible = blurK < 0.98;
       if (glow) w.discM.emissiveIntensity = glow[k] * 2.5;
     });
-    api.flap += ((flapOpen ? 1 : 0) - api.flap) * Math.min(1, dt * 7);
+    api.flap += ((flapOpen === true ? 1 : 0) - api.flap) * Math.min(1, dt * 7); api.flapF += ((flapOpen ? 1 : 0) - api.flapF) * Math.min(1, dt * 7);
     rFlap.rotation.z = lerp(-0.72, -0.18, api.flap);
-    fFlaps.forEach(f => { f.piv.rotation.z = f.a + api.flap * 0.22; });
+    fFlaps.forEach(f => { f.piv.rotation.z = f.a + api.flapF * 0.22; });
   };
   return api;
 }

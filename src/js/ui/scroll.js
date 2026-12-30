@@ -1,6 +1,7 @@
 import { F1, $, $$, clamp } from '../core.js';
-import { car } from '../sim/physics.js';
-import { arrive, pitStop, pitLeave } from '../sim/lookahead.js';
+import { car, pit, newWeather } from '../sim/physics.js';
+import { weather, setRain, weatherStep } from '../sim/weather.js';
+import { arrive, flash, pitStop, pitLeave } from '../sim/lookahead.js';
 import { start, skipStart, startSequence, onGrid, loaded } from './start-lights.js';
 import { AP, glideTo, dwellAt } from './autopilot.js';
 import { rxShow } from './reaction-game.js';
@@ -44,7 +45,7 @@ function scrollP() {
 }
 /* The pit stop happens once per visit: about halfway into the chapter, from either side, the picture cuts to the car coming down
    the pit lane. Going back to Power before it is over cuts to the track again. A glide that only passes by starts nothing. */
-const PIT = chapter('pit'), LAUNCH = chapter('launch');
+const PIT = chapter('pit'), LAUNCH = chapter('launch'), RAIN = chapter('rain');
 let pitArmed = true;
 function pitChapter() {
   const away = view.ps - PIT, passing = AP.mode === 'glide' && Math.abs(AP.to - anchors[PIT]) > 8;
@@ -57,11 +58,31 @@ function pitChapter() {
    when it is not data-from: on autopilot Corners begins with the slow corners, but the first 5 g then come after 21 s. */
 const armed = secs.map(() => true);
 let before = 0;
+/* It begins to rain when the car comes into the pit lane, and stops while the camera climbs away to Eras (see sim/weather.js). Whoever comes to Rain or leaves it by another
+   way gets the other weather halfway through the scroll, under a cut. A chapter that only passes by changes nothing */
+function weatherChapter(dt, i, away, passing) {
+  const climb = clamp(view.ps - RAIN, 0, 1);
+  if (!weather.always) {
+    if (climb > 0.7) { if (weather.on) { setRain(false, true); newWeather(); } }
+    else if (!passing && (i === RAIN ? away < 0.7 : away < 0.55 && climb === 0)) {   /* on the way up the rain only fades */
+      const wanted = i === RAIN || i === PIT;
+      if (wanted !== weather.on) {
+        const first = i === PIT, above = climb > 0.45;   /* first: pitStop() cuts the picture at the same moment */
+        setRain(wanted, !first); weatherStep(0, climb);
+        if (!wanted) pitLeave();
+        if (!first) { newWeather(); if (!above) flash(); }
+      }
+    }
+  }
+  weatherStep(dt, climb);
+}
 function arrivals(dt) {
   const i = Math.round(view.p), away = Math.abs(view.ps - i), speed = Math.abs(view.p - before) / Math.max(dt, 1e-3);
   before = view.p;
   armed.forEach((_, k) => { if (Math.abs(view.ps - k) > 0.8) armed[k] = true; });
-  if (away > 0.55 || !loaded() || (AP.mode === 'glide' ? Math.abs(AP.to - anchors[i]) > 8 : speed > 2)) return;
+  const passing = !loaded() || (AP.mode === 'glide' ? Math.abs(AP.to - anchors[i]) > 8 : speed > 2);
+  weatherChapter(dt, i, away, passing);
+  if (away > 0.55 || passing) return;
   if (!armed[i]) return;
   armed[i] = false;
   if (i === LAUNCH && onGrid()) startSequence();

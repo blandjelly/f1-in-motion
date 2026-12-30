@@ -51,7 +51,7 @@ index.html
 | `F1.lights`, `F1.lightsOut` | `ui/start-lights.js` | scene (start gantry), autopilot |
 | `F1.uiS` | `ui/scroll.js` (`uiScale()`) | launch chart, scene (`fitEras()`) |
 | `F1.reduce` | `core.js` | scene (no camera shake), both outputs (no motion blur) |
-| `F1.weather` (`wet`, `rain`, 0 to 1) | `sim/weather.js` | scene: [rain](#rain) |
+| `F1.weather` (`wet`, `rain`, 0 to 1; `on`, `always`) | `sim/weather.js` | `sim/`, `ui/hud.js`, scene: [rain](#rain) |
 | `F1.pit` (`on`, `d`, `stat`, `gone`, `phase`, `tyre`) | `sim/physics.js` | `ui/hud.js` (Pit stop panel), scene (crew, camera, lights), tests |
 | `F1.where()` | `sim/physics.js` | scene: where the car is, on the track or in the pit lane |
 | `F1.render`, `F1.ready3d` | `scene/world.js` | `main.js` |
@@ -95,7 +95,7 @@ Each chapter is a `<section class="ch" …>` inside `<main>` in `src/index.html`
 
 | Attribute | Meaning |
 |---|---|
-| `id` | technical name (`start`, `reflex`, `launch`, `corners`, `straight`, `braking`, `power`, `pit`, `eras`, `finish`) |
+| `id` | technical name (`start`, `reflex`, `launch`, `corners`, `straight`, `braking`, `power`, `pit`, `rain`, `eras`, `finish`) |
 | `data-name` | label in the top menu (generated in `ui/scroll.js`) |
 | `data-side="l"` / `"r"` | which side the panel is on; the camera shifts the car to the other side |
 | `data-dwell="42"` | how many seconds autopilot stays at least: the time to read the text |
@@ -112,9 +112,9 @@ The order of the chapters is the order of the sections in `index.html` and nothi
 - `scene/world.js`, effect weights: `w('straight')` (sparks, shake), `w('corners')` (airflow),
   `w('power')` (x-ray), `w('eras')` (racing-line trail, overhead view), `w('reflex')` (cockpit camera); the lights and reflections follow
   the car and widen to the whole box around the pit stop;
-- `ui/scroll.js`: Pit stop, Launch, which starts the lights when the car still waits, and the chapters after it, which do not wait for them;
+- `ui/scroll.js`: Pit stop, Rain and the way from it to Eras (`weatherChapter()`), Launch, which starts the lights when the car still waits, and the chapters after it, which do not wait for them;
   `ui/autopilot.js`, `ui/start-lights.js` and `ui/reaction-game.js`: Reflexes and Launch around the start;
-- `sim/lookahead.js`: `EV`, the moment that Corners, Straight and Braking are about;
+- `sim/lookahead.js`: `EV`, the moment that Corners, Straight, Braking and Rain are about;
 - `ui/sound.js`: `RIDE`, for a camera that does not travel with the car; `ui/hud.js`: `PREDICTS`, the chapters with the
   "Next Straight Mode / braking zone / corner" lines;
 - `tests/depth.cjs`: which chapters follow the car, and Pit stop.
@@ -162,6 +162,7 @@ leaves at lights out. Whoever scrolls past the game sees the lights and the laun
   grip `mu` 1.62, power 760 kW. Speed envelope with braking computed backwards, 8 gears (`GV`), brake disc
   temperatures, ERS, active aero (Straight/Corner Mode) and a random change of sector grip every lap. The simulation
   step is `simStep(h)`; the car state lives in `car` (`F1.car`).
+- **`weather.js`** – how wet the road is and what that does to the grip, see [Rain](#rain).
 - **`lookahead.js`** – `predict()` estimates when an event will happen; `STR` finds the start of the longest straight,
   `BRKZ` the big stops; `timeTo()` says when the car passes a place; `arrive()` fast-forwards the lap for a chapter reached by hand
   (with a black flash on `#cut`), see [The car and the chapters](#the-car-and-the-chapters).
@@ -210,7 +211,8 @@ There is one car. When the page scrolls halfway into Pit stop, from either side,
 until the car passes the garages and puts it in the pit lane instead (`pitStop()` in `sim/lookahead.js`), with a cut of the picture.
 `laneStep()` in `sim/physics.js` then drives it: 80 km/h, 2.1 s in the box, back onto the track, where the lap goes on. So the
 dashboard, the map, the lap time and the sound all tell the same story. It happens once per visit; leaving the chapter by more than
-0.8 of its length arms it again, and going back to Power before the end cuts to the track. A glide that only passes the chapter starts nothing.
+0.8 of its length arms it again, and going back to Power, or on to a later chapter, before the end cuts to the track. A glide that only passes the chapter starts nothing.
+The car always comes in on Medium and leaves on Intermediate, because the rain begins while it stands in the box.
 
 Dependencies (arrow = imports):
 
@@ -218,7 +220,8 @@ Dependencies (arrow = imports):
 main ─► core, sim/*, ui/*
 sim/track ─► core
 sim/pit-lane ─► core, sim/track
-sim/physics ─► core, state, sim/track, sim/pit-lane
+sim/weather ─► core
+sim/physics ─► core, state, sim/track, sim/pit-lane, sim/weather
 sim/lookahead ─► core, sim/track, sim/pit-lane, sim/physics
 ui/* ─► core, state, sim/*   and each other (a cycle):
    hud ─► scroll        scroll ─► autopilot, reaction-game, start-lights
@@ -446,7 +449,15 @@ wheel really stands still. In Braking a wheel locks every time, elsewhere in abo
 
 ### Rain
 
-So far only the picture, only in ultra and only with `?rain=1`: the car drives as in the dry. `F1.weather.wet` and `.rain` drive all of it, and at 0 everything looks as before.
+It rains from the stop in the box to the end of Rain. `F1.weather.wet` and `.rain` drive all of it, and at 0 everything looks and drives as in the dry. `?rain=1` makes every chapter wet.
+The picture of it exists only in ultra so far; classic has the chapter, the slower car and the tyres, on a road that looks dry.
+
+- **When** (`weatherChapter()` in `ui/scroll.js`): it begins when the car stops in its box and fades while the camera climbs to Eras. A visitor who comes or leaves another way gets it
+  at once, under the dark wipe. Nowhere else may it change: the grip changes with it.
+- **The car** (`sim/physics.js`): `gripIn(wet)`, 0.77 on a wet road, goes into the speed envelope, the braking and the traction, and `predict()` counts with it. A lap takes about 116% of a dry one.
+  Wet laps are marked in the table of Finish and are never the best. Only the front wing opens (`car.partial`), and the rear light flashes all the time.
+- **The tyres**: green band and lettering in both modes, grooves only in ultra (`car-surfaces.js`); they fade into rings when the wheel is fast.
+- **The camera** stays close to the car, low and in front: from far away the wet road still flickers a little, most of all in Corners with `?rain=1`.
 
 - **Ground** (`asphalt()` in `ultra/surfaces.js`, uniform `T.wet`): darker, smoother, and pools that mirror, where the picture of `scene/water.js` is
   deepest. Rings of the drops show only close by and when the camera is slow.

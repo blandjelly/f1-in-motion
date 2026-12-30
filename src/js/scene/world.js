@@ -58,7 +58,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const [asset, lane, around, ground] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadSurface()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
-  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.wet = { value: 0 }; T.clock = { value: 0 }; if (kit.smoke) T.water = waterPicture(aniso); T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
+  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.wet = { value: 0 }; T.flow = { value: 0 }; T.clock = { value: 0 }; if (kit.smoke) T.water = waterPicture(aniso); T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
   const M = kit.surfaces(makeMaterials(T), T);
   kit.air(scene);
   const { sky } = addSky(scene, M, kit, T);
@@ -120,7 +120,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     const n = view.n, ps = clamp(view.ps, 0, n - 1), w = id => { const k = view.ids.indexOf(id); return k < 0 ? 0 : clamp(1 - Math.abs(ps - k) * 1.4, 0, 1); };
     const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex'), glow = car.temps.map(T => discGlow(T, w('braking')));
     const steer = clamp(Math.atan(3.4 * tr.k) * 1.4, -0.4, 0.4);
-    mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen, glow, smoke.lock);
+    mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen && (car.partial ? 'front' : true), glow, smoke.lock);
     const { wet, rain } = F1.weather; T.wet.value = wet; T.clock.value = t % 600;
     const blink = (car.light || wet > 0.5) && Math.floor(t * 8) % 2 === 0;
     mainCar.setRain(blink);
@@ -144,13 +144,13 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     /* how fast the camera travels, in m/s; a cut from one place to another is not a journey */
     const went = eye.distanceTo(camera.position) / Math.max(dt, 1e-3); eye.copy(camera.position);
     if (went < 130) pace += (went - pace) * Math.min(1, dt * 6);
-    T.pace.value = THREE.MathUtils.smoothstep(pace, 8, 40);
-    lights.update({ dt, camera, glow, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights, rush: wet * T.pace.value });
+    T.pace.value = THREE.MathUtils.smoothstep(pace, 8, 40); T.flow.value = THREE.MathUtils.smoothstep(pace, 3, 18);   /* flow: the same for water, which flashes sooner */
+    lights.update({ dt, camera, glow, focus: focus.lerpVectors(P, pit.BOX, inPit), index: tr.i, inPit, carRoot, wEra, blink, startLights: F1.lights, wet, rush: wet * T.flow.value });
     const high = sstep(40, 500, camera.position.y);
     M.lamp.color.copy(lampLevel).multiplyScalar(lerp(1, 0.015, high)); masts.set(sstep(0.5, 1, high));
     if (env) env.update(dt, camera, high);
     sky.position.copy(camera.position);
-    output.render(dt, { w, v: car.v, temps: car.temps, wEra, rain, wet });
+    output.render(dt, { w, v: car.v, temps: car.temps, wEra, rain, wet, flow: T.flow.value });
   };
   resize();
   /* build all shaders now, the x-ray looks included, so that no chapter stutters the first time: first in the background,

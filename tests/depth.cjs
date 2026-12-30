@@ -65,7 +65,7 @@ async function setup() {
 (async () => {
   const every = +arg('every', 60), min = +arg('min', 6), b = await launchGpu(), env = arg('env', '');
   /* parts of the lap at the same time, each in its own page */
-  const views = ['start', 'launch', 'straight', 'braking', 'reflex', 'finish'].flatMap(c => Array.from({ length: Math.ceil(3840 / every) }, (_, k) => [c, k * every])), jobs = [views.filter((_, i) => i % 3 === 0), views.filter((_, i) => i % 3 === 1), views.filter((_, i) => i % 3 === 2), 'pit', 'between', 'phone'], all = new Map(), bad = [], cut = [];
+  const views = ['start', 'launch', 'straight', 'braking', 'rain', 'reflex', 'finish'].flatMap(c => Array.from({ length: Math.ceil(3840 / every) }, (_, k) => [c, k * every])), jobs = [views.filter((_, i) => i % 3 === 0), views.filter((_, i) => i % 3 === 1), views.filter((_, i) => i % 3 === 2), 'pit', 'between', 'phone'], all = new Map(), bad = [], cut = [];
   const note = (where, found) => { for (const [k, [n, at]] of Object.entries(found)) { const o = all.get(k) || { views: 0, most: 0 }; o.views++; if (n > o.most) { o.most = n; o.where = `${where}: ${at}`; } all.set(k, o); } };
   const look = async (p, where) => { const [n, near, at] = await p.evaluate(() => __cut()); if (n) cut.push([n, `${where}, near ${near.toFixed(2)} m, camera ${at}`]); };
   await Promise.all(jobs.map(async job => {

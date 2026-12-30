@@ -28,7 +28,11 @@ const cases = {
     check('it stands for 2.1 s and keeps to 80 km/h in the lane', Math.abs(w.still - 2.1) < 0.15 && w.maxLane < 80.5 && w.shown === '2.10 s', w);
     check('the dashboard shows the car in the pit lane', w.seen > 100 && w.wrong / w.seen < 0.03, { wrong: w.wrong, seen: w.seen });
     check('the car goes back to the track without a jump', w.jump < 1, w.jump);
-    await go(p, 'eras'); await p.waitForTimeout(3500); await go(p, 'pit'); await p.waitForTimeout(3500);
+    const sky = () => p.evaluate(() => ({ wet: F1.weather.wet, rain: F1.weather.rain, tyre: F1.pit.tyre, going: document.querySelector('#lvTyre').textContent, wetLap: F1.car.wetLap }));
+    let k = await sky(); check('it rains after the stop, and the car is on intermediates', k.wet === 1 && k.rain === 1 && k.tyre === 'Intermediate' && k.wetLap, k);
+    await go(p, 'eras'); await p.waitForTimeout(3500);
+    k = await sky(); check('Eras is dry again', k.wet === 0 && k.rain === 0 && k.tyre === 'Medium', k);
+    await go(p, 'pit'); await p.waitForTimeout(3500);
     check('coming back from Eras starts a new one', await p.evaluate(() => __w.entries === 2 && F1.pit.on), await p.evaluate(() => __w.entries));
   },
   async back(p) {
@@ -39,6 +43,12 @@ const cases = {
     await go(p, 'pit'); await p.waitForTimeout(4000); await go(p, 'braking'); await p.waitForTimeout(6000);
     const c = await p.evaluate(() => ({ on: F1.pit.on, entries: __w.entries }));
     check('Braking after it is on the track', !c.on && c.entries === 2, c);
+  },
+  async rain(p) {
+    await race(p); const sky = () => p.evaluate(() => ({ wet: F1.weather.wet, tyre: F1.pit.tyre, worn: F1.pit.worn, on: F1.pit.on }));
+    await go(p, 'rain'); await p.waitForTimeout(3500); let k = await sky(); check('Rain from the menu is wet at once', k.wet === 1 && k.tyre === 'Intermediate' && !k.on, k);
+    await go(p, 'pit'); await p.waitForTimeout(3000); k = await sky(); check('back in Pit stop the rain begins again, for a car on dry tyres', k.on && k.wet > 0 && k.wet < 0.9 && k.worn === 'Medium' && k.tyre === 'Intermediate', k);
+    await p.waitForTimeout(3500); await go(p, 'power'); await p.waitForTimeout(3500); k = await sky(); check('Power is dry', k.wet === 0 && k.tyre === 'Medium' && !k.on, k);
   },
   async passing(p) {
     await race(p); await watch(p); await go(p, 'finish'); await p.waitForTimeout(4500); await go(p, 'launch'); await p.waitForTimeout(4500);

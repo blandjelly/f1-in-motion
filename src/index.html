@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Formula 1 in motion</title>
-<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops and seven decades of history. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game that launches the car, a synthesised V6 hybrid car sound and an optional ultra graphics mode on WebGPU.">
+<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops, racing in the rain and seven decades of history. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game that launches the car, a synthesised V6 hybrid car sound and an optional ultra graphics mode on WebGPU.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap">
@@ -162,7 +162,7 @@
     </div>
   </section>
 
-  <section class="ch" id="pit" data-name="Pit stop" data-side="r" data-from="214" data-dwell="36">
+  <section class="ch" id="pit" data-name="Pit stop" data-side="r" data-from="214" data-dwell="37">
     <div class="pan">
       <h2>Four new tyres in about two seconds</h2>
       <p>A pit stop is choreography for about 20 people: three per wheel, a jack at each end and two holding the car steady. The car arrives at the pit-lane speed limit, stops on its marks, rises, swaps all four wheels and drops back down. The fastest stop on record is McLaren's 1.80 seconds at the 2023 Qatar Grand Prix.</p>
@@ -170,13 +170,34 @@
         <h3>In the pit box, live</h3>
         <div class="kv">
           <div><b id="lvPitT">0.00 s</b><span>stationary</span></div>
-          <div><b id="lvTyre">Medium</b><span>tyres going on</span></div>
+          <div><b id="lvTyre">Medium</b><span>tyres going on for the rain</span></div>
           <div><b id="lvPitV">0</b><span>km/h in the pit lane</span></div>
         </div>
         <div class="phases" id="phases"><span>Jacks up</span><span>Wheels off</span><span>Wheels on</span><span>Go</span></div>
         <div class="tyres">
           <span><i style="--c:#e8312a"></i>Soft</span><span><i style="--c:#f6c21a"></i>Medium</span><span><i style="--c:#f2f2f2"></i>Hard</span><span><i style="--c:#2fb34a"></i>Intermediate</span><span><i style="--c:#2a7de1"></i>Wet</span>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" id="rain" data-name="Rain" data-side="l" data-from="1700" data-dwell="47">
+    <div class="pan">
+      <h2>Rain turns grip into guesswork</h2>
+      <p>Water keeps the rubber off the road, so the car brakes earlier, corners slower and slides sooner. Grooves in the tyre pump the water aside. When it builds up faster than they can clear it, the tyre floats: that is aquaplaning. What usually stops a race, though, is the spray. The driver behind can hardly see.</p>
+      <div class="live">
+        <h3>Live from the car</h3>
+        <div class="kv">
+          <div><b id="lvWater">0</b><span>litres a second, moved by four tyres</span></div>
+          <div><b id="lvGrip">100%</b><span>of the grip on a dry road</span></div>
+          <div><span class="chip" id="lvWing">Corner Mode</span><span style="display:block;margin-top:6px">active aero</span></div>
+        </div>
+        <p class="note">On a wet track only the front wing opens on the straights, and the red rear light flashes so that others can see the car.</p>
+      </div>
+      <div class="figs">
+        <div><b>30–40 L/s</b><span>one intermediate tyre at 300 km/h</span></div>
+        <div><b>~85 L/s</b><span>one full wet tyre at 300 km/h</span></div>
+        <div><b>~112%</b><span>of a dry lap time: time for intermediates</span></div>
       </div>
     </div>
   </section>

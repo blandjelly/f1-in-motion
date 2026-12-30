@@ -91,6 +91,7 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
       case 'corners': still(o, SHOTS.corners); o.sv = 0.1; break;
       case 'power': still(o, SHOTS.power); break;
       case 'pit': pitShot(o); break;
+      case 'rain': still(o, SHOTS.rain); break;
       case 'eras': o.p.copy(ERA.p); o.t.copy(OVER.t); o.fov = 45; o.sh = ERA.sh; o.sv = ERA.sv; break;
       case 'reflex': mainCar.body.updateMatrixWorld(); o.p.set(...mainCar.onboard.p); mainCar.body.localToWorld(o.p); o.t.set(...mainCar.onboard.t); o.t.y = lerp(SHOTS.reflex.grid, o.t.y, car.mode === 'grid' ? 0 : sstep(0, 2.5, car.t)); mainCar.body.localToWorld(o.t); o.fov = 72; break;
       default: {   /* finish */
@@ -116,7 +117,7 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
       else if (id === 'eras') { crane(PB, PA, 1 - f); PA.p.copy(PB.p); PA.t.copy(PB.t); }
       else if (next === 'reflex') cockpit(PA, PB, f);
       else if (id === 'reflex') { cockpit(PB, PA, 1 - f); PA.p.copy(PB.p); PA.t.copy(PB.t); }
-      else if (next === 'pit' || id === 'pit') { PA.p.lerp(PB.p, f); PA.t.lerp(PB.t, f); }
+      else if (next === 'pit' || (id === 'pit' && rig.follow < 1)) { PA.p.lerp(PB.p, f); PA.t.lerp(PB.t, f); }
       else { const far = around(PA.p, PB.p, f); PA.t.lerp(PB.t, f).lerp(rel(Q.t, 0, 0, 0.45), 0.8 * far * Math.sin(Math.PI * f)); }   /* on the way it looks at the car, or the car would leave the picture */
       PA.fov = lerp(PA.fov, PB.fov, f); offX = lerp(offX, sides[i + 1] * PB.sh, f); offY = lerp(offY, PB.sv, f);
     }
