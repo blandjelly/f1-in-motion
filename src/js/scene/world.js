@@ -6,14 +6,14 @@
      kit              materials with shaders of their own, see kit.js
      loadEnv()        promise of the models around the track (loadEnvironment() in environment.js), or of null for those built in code
      loadSurface()    promise of the two pictures of the ground, see loadGround() in wear.js
-     createLights({ scene, TR, M, circuit, car, pit, env, smoke })
+     createLights({ scene, TR, M, circuit, car, pit, env, smoke, spray })
                       { update({ dt, focus, index, ... }) }: the lights and everything that depends on them. circuit is the
                       result of buildCircuit(), pit of buildPit(), env of buildEnvironment() or null; update() is called every frame before output.render(),
                       its arguments are listed at the call
      loadCar(scene)   promise of the prepared car model, or of null for the car built in code
      loadLane()       promise of the pit lane's models (loadPitLane() in pit-lane.js), or of null for the one built in code
-     createOutput(renderer, scene, camera, { car, smoke })
-                      { render(dt, { w, v, temps, wEra }), resize(pixelRatio), degrade(), compile(), finished() }: post-processing. compile()
+     createOutput(renderer, scene, camera, { car, smoke, spray })
+                      { render(dt, { w, v, temps, wEra, rain, wet, flow }), resize(pixelRatio), degrade(), compile(), finished() }: post-processing. compile()
                       is a promise of the shaders of all visible objects, also outside the picture; finished() a promise
                       that the graphics card has drawn what it was given. degrade() gives up one quality feature and
                       returns true, or false when only the resolution is left to lower                                   */
@@ -23,6 +23,7 @@ import { makeTextures } from './textures.js';
 import { makeMaterials } from './materials.js';
 import { AIR, addSky, cloudPicture } from './sky.js';
 import { waterPicture } from './water.js';
+import { sidePicture } from './wet.js';
 import { makeWear } from './wear.js';
 import { buildMarkings } from './markings.js';
 import { makeRibbons } from './ribbons.js';
@@ -58,7 +59,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const [asset, lane, around, ground] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadSurface()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
-  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.wet = { value: 0 }; T.flow = { value: 0 }; T.clock = { value: 0 }; if (kit.smoke) T.water = waterPicture(aniso); T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
+  const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.wet = { value: 0 }; T.flow = { value: 0 }; T.clock = { value: 0 }; T.water = waterPicture(aniso); T.side = sidePicture(TR); T.lap = TR.Lc; T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
   const M = kit.surfaces(makeMaterials(T), T);
   kit.air(scene);
   const { sky } = addSky(scene, M, kit, T);
@@ -100,7 +101,8 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     perf.t0 = now; perf.n = 0;
     if (perf.slow < 2) return;
     perf.slow = 0;
-    if (!output.degrade()) { if (perf.cuts >= 3) return; perf.cuts++; quality.prCut *= 0.82; }
+    if (F1.weather.rain && spray.share === 1) spray.share = 0.5;   /* in the rain half of the spray goes first */
+    else if (!output.degrade()) { if (perf.cuts >= 3) return; perf.cuts++; quality.prCut *= 0.82; }
     resize();
   }
 

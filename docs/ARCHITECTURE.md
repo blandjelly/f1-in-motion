@@ -205,6 +205,13 @@ F1.car ─► Drivetrain ─► EngineSynth ─► Propagation ─► HRTF + rev
 camera is kilometres away, so the sound is played as from 400 m (`rideMax`). When the car jumps (a chapter cut, a restart),
 `sound.js` calls `reset()`. `sndStep` runs after `F1.render`, because it needs the camera of the current frame.
 
+**Rain** (`F1.weather`, passed by `ui/sound.js`) adds two sounds, both exactly 0 and not computed on a dry page:
+
+- The **spray** belongs to the car. `EngineSynth` makes a band of noise from `wet` and the speed, so it gets the same distance, direction, Doppler effect and echo. About 13 dB under the engine at 250 km/h.
+- The **falling rain** belongs to the listener. The class `Rain` makes two independent hisses with faint drops, about 21 dB under the engine heard from just behind the car. It leaves the worklet through its own stereo output, with no direction, distance or echo.
+
+The worklet smooths both, so the weather may switch at once under a cut. Volumes: `spray` and `rain` in `DEFAULTS`.
+
 ### The pit stop
 
 There is one car. When the page scrolls halfway into Pit stop, from either side, `pitChapter()` in `ui/scroll.js` fast-forwards the lap
@@ -212,7 +219,7 @@ until the car passes the garages and puts it in the pit lane instead (`pitStop()
 `laneStep()` in `sim/physics.js` then drives it: 80 km/h, 2.1 s in the box, back onto the track, where the lap goes on. So the
 dashboard, the map, the lap time and the sound all tell the same story. It happens once per visit; leaving the chapter by more than
 0.8 of its length arms it again, and going back to Power, or on to a later chapter, before the end cuts to the track. A glide that only passes the chapter starts nothing.
-The car always comes in on Medium and leaves on Intermediate, because the rain begins while it stands in the box.
+The car always comes in on Medium and leaves on Intermediate, because the rain begins as it drives into the pit lane.
 
 Dependencies (arrow = imports):
 
@@ -251,7 +258,9 @@ several modules write on an object, such as `ui` in `state.js`.
 | `textures.js` | textures drawn on `<canvas>` (concrete wall, kerbs, LED boards, city windows, grass, carbon weave, garages, car number, boards). Image files are only those inside the models and the two of the ground (`wear.js`) |
 | `materials.js` | shared materials `M` for the circuit and its surroundings; those of the ground come from the kits' `surfaces()` |
 | `wear.js` | what the cars leave on the asphalt: one picture of the whole lap with rubber, dust, patches and the edge line, drawn from the racing line and the speeds of the model, and the rubber once more, smeared for a fast camera. `wearAt()` gives a place in it. Also loads the pictures of grain and grime |
-| `water.js` | where the water lies on a wet road: a repeating picture in which every depth covers the same area; ultra only, see [Rain](#rain) |
+| `water.js` | where the water lies on a wet road: a repeating picture in which every depth covers the same area. See [Rain](#rain) |
+| `wet.js` | the wet road of the classic mode: the reflections drawn by the shader of the ground, and the lamps that light spray and rain. See [Rain](#rain) |
+| `rain.js` | falling rain in the classic mode, drawn by `post.js`; ultra has its own |
 | `markings.js` | what is painted on the ground: the grid, start line and chequered band, the circuit's name, run-off areas, corner numbers, pit exit, Straight Mode line. One mesh, one draw |
 | `ground.js` | the streets and dark blocks between the track and the skyline; one mesh |
 | `sky.js` | the colours of the sky (`SKY`), the picture of its clouds, how thick the haze is (`AIR`), ground |
@@ -272,7 +281,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
 | `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
 | `smoke.js` | smoke of the tyres: in the start, and from a front wheel that locks for a moment under heavy braking; only where the kit has `smoke()`, which is ultra |
-| `spray.js` | the water behind the car on a wet road, puffs like those of `smoke.js`; ultra only, see [Rain](#rain) |
+| `spray.js` | the water behind the car on a wet road, puffs like those of `smoke.js`. See [Rain](#rain) |
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models: loads the two files it is given, puts up the garages, gantry, tyres and pit wall, takes away the building made in code, which stays when a file does not load. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
@@ -282,7 +291,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `glare.js` | the numbers of the glare, shared with `ultra/glare.js`. See [Glare and haze](#glare-and-haze) |
 | `post.js` | classic post-processing: 4x multisampling, [motion blur](#motion-blur-in-classic) and the glare |
 | `index.js` | entry point of the classic mode, loads the light models of the car and the pit lane |
-| `world.js` | assembly, `resize()`, `perfWatch()` (if the page stays below the mode's limit for ~4 s, first asks the output to give up an effect with `degrade()`, then lowers the 3D resolution; the limit is 40 fps in classic and 54 in ultra, less on a screen under 60 Hz), `F1.render` |
+| `world.js` | assembly, `resize()`, `perfWatch()` (if the page stays below the mode's limit for ~4 s, first gives up half of the spray if it rains, then asks the output to give up an effect with `degrade()`, then lowers the 3D resolution; the limit is 40 fps in classic and 54 in ultra, less on a screen under 60 Hz), `F1.render` |
 
 **Randomness is deterministic.** Textures, crowd and city share one `rnd` generator (seed 11). The build
 order in `world.js` decides which numbers each element gets, so changing it (or adding a new `rnd()` call in the
@@ -449,10 +458,10 @@ wheel really stands still. In Braking a wheel locks every time, elsewhere in abo
 
 ### Rain
 
-It rains from the stop in the box to the end of Rain. `F1.weather.wet` and `.rain` drive all of it, and at 0 everything looks and drives as in the dry. `?rain=1` makes every chapter wet.
-The picture of it exists only in ultra so far; classic has the chapter, the slower car and the tyres, on a road that looks dry.
+It rains from the drive into the pit lane to the end of Rain. `F1.weather.wet` and `.rain` drive all of it, and at 0 everything looks and drives as in the dry. `?rain=1` makes every chapter wet.
+Both modes have the wet road, the rain and the spray; [classic](#rain-in-classic) draws them in a simpler way.
 
-- **When** (`weatherChapter()` in `ui/scroll.js`): it begins when the car stops in its box and fades while the camera climbs to Eras. A visitor who comes or leaves another way gets it
+- **When** (`weatherChapter()` in `ui/scroll.js`): it begins as the car drives into the pit lane, so the road is wet with pools before the car leaves the box, and fades while the camera climbs to Eras. A visitor who comes or leaves another way gets it
   at once, under the dark wipe. Nowhere else may it change: the grip changes with it.
 - **The car** (`sim/physics.js`): `gripIn(wet)`, 0.77 on a wet road, goes into the speed envelope, the braking and the traction, and `predict()` counts with it. A lap takes about 116% of a dry one.
   Wet laps are marked in the table of Finish and are never the best. Only the front wing opens (`car.partial`), and the rear light flashes all the time.
@@ -461,17 +470,30 @@ The picture of it exists only in ultra so far; classic has the chapter, the slow
 
 - **Ground** (`asphalt()` in `ultra/surfaces.js`, uniform `T.wet`): darker, smoother, and pools that mirror, where the picture of `scene/water.js` is
   deepest. Rings of the drops show only close by and when the camera is slow.
-- **What keeps the wet road calm.** Four things flashed or shimmered before; check them again after every change, over a whole braking zone and pit entry, not in one place:
-  - at speed (`T.pace`) the pools are longer and the road between them is nearly as smooth, or the streak of a floodlight jumps from one to the other;
+- **What keeps the wet road calm.** These flashed or shimmered before; check them again after every change, over a whole braking zone, the pit entry and the way out of the pits behind the car, not in one place:
+  - at speed (`T.flow`, from 3 to 18 m/s of the camera) the pools are longer and the road between them is nearly as smooth, or the streak of a floodlight jumps from one to the other;
   - the lamps of the LED boards go out at speed (`rush` in `ultra/night.js`): a row of bright spots on the water is a strobe. The boards themselves are still reflected;
   - the ground never sees the reflection map sharp (`surroundings()` in `ultra/reflections.js`): its few bright points jump with every new picture of it;
-  - screen reflections on water use the exact ray of a mirror instead of a random one (`uWet` in `ultra/post.js`), or a standing pool is full of noise.
+  - screen reflections on water use the exact ray of a mirror instead of a random one (`uWet` in `ultra/post.js`), or a standing pool is full of noise. At speed the whole road does (`uFlow`), and the
+    brightest reflections are capped (`rays.maxLuminance`), or the LED boards leave dashes;
+  - the red light flashes four times a second, but what it lights on the water hardly pulses (`redness` in `ultra/night.js`).
 - **Falling rain** (`ultra/rain.js`): 14,000 streaks in a box around the camera, worked out on the graphics card. A pass of its own, added after antialiasing and motion blur:
   the first would wipe out what is there for one frame only, the second would smear it with the road.
 - **Spray** (`scene/spray.js`): up to 1,900 puffs from the rear tyres, the diffuser and the front tyres, in one instanced draw. It is drawn after everything else that is see-through
   (`renderOrder`), or the paint on the road shows through it. Right in front of the camera it fades, so that it does not hide the car.
 - **Light in the spray** (`lightSpray()` in `ultra/night.js`): worked out for every puff on the processor. Bright against a floodlight, red near the rear light, less where the car
   stands between a puff and the lamp. The car counts as an egg there; no shadow map is read.
+
+#### Rain in classic
+
+Classic has no real lamps and no picture of the scene to reflect, and no draw calls to spare, so `scene/wet.js` works the reflections out in the shader of the ground (`ground()` in `scene/kit.js`):
+
+- **Lamps, rear light:** the highlight of a rough mirror for the 7 nearest masts, a row of lamps over the pit lane, and the red light. At a low angle that is a long streak.
+- **LED boards:** where the mirrored ray meets the wall (`sidePicture()` holds the walls' distance for every point of the lap), a band in the four colours of the boards. It is not the picture of the board itself.
+- **The car** is not reflected, it only hides what is behind it, as an egg.
+- **Spray:** the same `scene/spray.js` with 900 puffs instead of 1,900, lit in the shader. **Falling rain:** `scene/rain.js`, 9,000 streaks, drawn over the picture after the motion blur.
+
+It costs two draw calls and about 9% of the frame rate of Straight. On a dry road the shader skips all of it.
 
 ## Styles and scaling
 

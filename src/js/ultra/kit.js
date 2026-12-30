@@ -59,6 +59,8 @@ export const kit = {
   },
   /* puffs of smoke: pictures of a small cloud that face the camera. They fade out where they meet something solid, which the depth of the pre-pass tells
      (post.js puts it into `solid`), and take their light from `lamps`: its colour and strength, and `from`, the way it comes from (night.js) */
+  sprays: 1900,
+  spray: n => kit.smoke(n, true),
   smoke(n, spray = false) {
     const size = 128, c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(size, size), rnd = makeRnd(77); c.width = c.height = size;
     const grid = [4, 8, 16, 32].map(m => ({ m, v: Float32Array.from({ length: m * m }, rnd) })), smooth = t => t * t * (3 - 2 * t);

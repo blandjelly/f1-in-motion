@@ -1,4 +1,4 @@
-// Car sound synthesis (V6 turbo + MGU-K) and its propagation to the camera.
+// Car sound synthesis (V6 turbo + MGU-K, tyres on a dry or wet road), its propagation to the camera, and the rain around the listener.
 // Runs on the audio thread. Don't import this file: index.html names it and f1-audio.js loads it.
 
 const TAU = Math.PI * 2;
@@ -54,7 +54,7 @@ export class EngineSynth {
   constructor(fs) {
     this.fs = fs;
     const os = this.os = fs * 2; // exhaust runs at 2x oversampling
-    this.t = { rpm: 5000, load: 0, boost: 0, harvest: 0, speed: 0, cut: 0 };
+    this.t = { rpm: 5000, load: 0, boost: 0, harvest: 0, speed: 0, cut: 0, wet: 0 };
     this.s = { ...this.t }; this.rpm1 = 5000;
     // jitter: variation between firings, steep: wave steepening (rasp), body: resonance,
     // grit: roughness and noise, low/high: EQ [dB], level: loudness matching
@@ -82,6 +82,7 @@ export class EngineSynth {
     this.whNoise = new Biquad().set('bp', 5000, 6, fs);
     this.dump = 0; this.dumpBP = new Biquad().set('bp', 2600, 0.7, fs);
     this.tyreLP = new Biquad().set('bp', 750, 0.5, fs); this.windLP = new Biquad().set('lp', 380, 0.7, fs);
+    this.sprayBP = new Biquad(); this.spray = 0; this.flut = 0;
     this.ex = 0; this.me = 0; this.ai = 0; this.n = 0;
   }
 
@@ -108,6 +109,14 @@ export class EngineSynth {
       s.load += (t.load - s.load) * e(0.018); s.boost += (t.boost - s.boost) * e(0.05);
       s.harvest += (t.harvest - s.harvest) * e(0.06); s.speed += (t.speed - s.speed) * e(0.05);
       s.cut += (t.cut - s.cut) * e(0.003);
+      // The end of a fade is an exact 0: on a dry road the spray is not computed at all and the sound stays as it was
+      s.wet += (t.wet - s.wet) * e(0.12); if (!t.wet && s.wet < 1e-4) s.wet = 0;
+      if (s.wet) {
+        const v = s.speed / 90;
+        this.flut += (Math.random() * 2 - 1 - this.flut) * e(0.02); // water does not leave the tread evenly
+        this.spray = 0.9 * s.wet * v ** 1.8 * (1 + 2.5 * this.flut);
+        this.sprayBP.set('bp', 2600 + 2600 * v, 0.45, fs);          // faster = finer drops = brighter
+      }
       this.drift += (Math.random() * 2 - 1 - this.drift) * e(0.03);
       if (t.load < 0.2 && this.prevLoad >= 0.2 && s.boost > 0.4) this.dump = s.boost;
       this.prevLoad = t.load; this.dump *= Math.exp(-k / 0.11);
@@ -179,6 +188,7 @@ export class EngineSynth {
     // --- TYRES AND AIR ---
     const v2 = (s.speed / 90) ** 2;
     this.ai = (this.tyreLP.run(w) * 0.28 + this.windLP.run(w) * 0.5) * v2 * this.mix.air;
+    if (s.wet) this.ai += this.sprayBP.run(Math.random() * 2 - 1) * this.spray;
   }
 }
 
@@ -229,20 +239,48 @@ export class Propagation {
   }
 }
 
+// Rain around the listener: it does not come from the car, so it skips Propagation. Two independent noises make it wide.
+export class Rain {
+  constructor(fs) {
+    this.fs = fs; this.t = 0; this.s = 0; this.l = this.r = 0; this.n = 0;
+    this.hiss = [0, 1].map(() => new Biquad().set('bp', 3000, 0.35, fs)); this.soft = [0, 1].map(() => new Biquad().set('lp', 7000, 0.6, fs));
+    this.gust = 1; this.drop = new Biquad().set('bp', 2500, 5, fs); this.dl = this.dr = 0;
+  }
+  step() { // one sample; result in this.l / r
+    if ((this.n++ & 15) === 0) {
+      const k = 16 / this.fs;
+      this.s += (this.t - this.s) * (1 - Math.exp(-k / 0.2)); if (!this.t && this.s < 1e-4) this.s = 0;
+      if (this.s) this.gust += (1 + 9 * (Math.random() * 2 - 1) - this.gust) * (1 - Math.exp(-k / 0.8)); // slow and slight, or it sounds like a detuned radio
+    }
+    const { s } = this;
+    if (!s) { this.l = this.r = 0; return; }
+    let hit = 0;
+    if (Math.random() < 26 * s / this.fs) { // a drop close by: a short tick of its own pitch and place
+      const a = Math.random(), side = Math.random();
+      hit = 0.3 + 1.7 * a * a * a; this.dl = 1 - 0.8 * side; this.dr = 0.2 + 0.8 * side;
+      this.drop.set('bp', 1400 + 3600 * Math.random(), 5, this.fs);
+    }
+    const d = this.drop.run(hit) * 1.7, g = 0.145 * this.gust;
+    this.l = (this.soft[0].run(this.hiss[0].run(Math.random() * 2 - 1)) * g + d * this.dl) * s;
+    this.r = (this.soft[1].run(this.hiss[1].run(Math.random() * 2 - 1)) * g + d * this.dr) * s;
+  }
+}
+
 class F1Processor extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.e = new EngineSynth(sampleRate); this.p = new Propagation(sampleRate);
+    this.e = new EngineSynth(sampleRate); this.p = new Propagation(sampleRate); this.r = new Rain(sampleRate);
     this.port.onmessage = ({ data }) => {
       if (data.engine) Object.assign(this.e.t, data.engine);
       if (data.prop) Object.assign(this.p.t, data.prop);
       if (data.mix) Object.assign(this.e.mix, data.mix);
+      if (data.rain !== undefined) this.r.t = data.rain;
       if (data.voice) this.e.setVoice(data.voice);
     };
   }
-  process(_, [dry, wet]) {
-    const { e, p } = this, a = dry[0], b = wet[0];
-    for (let i = 0; i < a.length; i++) { e.step(); p.step(e.ex, e.me, e.ai); a[i] = p.out; b[i] = p.rev; }
+  process(_, [dry, wet, rain]) {
+    const { e, p, r } = this, a = dry[0], b = wet[0], left = rain[0], right = rain[1];
+    for (let i = 0; i < a.length; i++) { e.step(); p.step(e.ex, e.me, e.ai); a[i] = p.out; b[i] = p.rev; r.step(); left[i] = r.l; right[i] = r.r; }
     return true;
   }
 }

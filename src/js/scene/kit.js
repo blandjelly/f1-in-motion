@@ -9,6 +9,7 @@
                                                      attribute sv: distance along the lap
      xray()         { material, set(alpha) }         glowing outlines of the bodywork
      smoke(n)       only in ultra: n soft puffs lit by the lamps, { object, place, look, tone, touch() }, see smoke.js
+     spray(n)       the same for the water behind the car, see spray.js; sprays: how many. In classic without `tone`: the shader works out their light
      ghostDepth()   material that is seen only by the depth buffer; missing in ultra, which has stand-ins for that
      points({ positions, colors?, size, color?, opacity?, additive? })
                     { object, material, touch() }    square points of `size` metres; call touch() after changing the arrays
@@ -16,10 +17,13 @@
      surfaces(M, T) adds the materials of the ground to those of materials.js, and replaces any the mode wants to
      paint(map, T)  material of markings on the ground: a picture with alpha on ribbons just above it, worn like the asphalt.
                     T.wear, T.smear, T.grain and T.grime are the pictures of wear.js; ribbons carry the attribute `wear`.
-                    T.pace.value: 0 for a slow camera, 1 for a fast one. What it would only see for a frame fades out */
+                    T.pace.value: 0 for a slow camera, 1 for a fast one. What it would only see for a frame fades out;
+                    T.flow.value: the same for water; T.wet.value: 0 dry, 1 wet; T.water: see water.js */
 import * as THREE from 'three';
 import { AIR, SKY } from './sky.js';
+import { makeRnd } from './util.js';
 import { SHADED } from './wear.js';
+import { LAMPS, LAMP_COLOUR, WET_GROUND, WET_LIGHT, wetGround, wetLight } from './wet.js';
 
 const PROJECT = 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);';
 const glowing = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
@@ -36,11 +40,12 @@ function ground(T, { base = [0, 0, 0], rough, smooth, worn, line, painted, fade 
   const m = new THREE.MeshStandardMaterial({ roughness: rough, ...more }), key = JSON.stringify([base, rough, smooth, worn, line, painted, fade]), f = x => x.toFixed(4);
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uWear: { value: T.wear }, uSmear: { value: T.smear }, uGrain: { value: T.grain }, uGrime: { value: T.grime }, uPace: T.pace });
+    Object.assign(s.uniforms, { uWear: { value: T.wear }, uSmear: { value: T.smear }, uGrain: { value: T.grain }, uGrime: { value: T.grime }, uPace: T.pace, ...wetGround(T) });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 wear; varying vec3 vWear; varying vec2 vGround;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = wear; vGround = (modelMatrix * vec4(position, 1.0)).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         uniform sampler2D uWear, uSmear, uGrain, uGrime; uniform float uPace; varying vec3 vWear; varying vec2 vGround; float groundRough, groundBump;
+        ${WET_GROUND}
         float stripe(float off, float half_) { float px = fwidth(off); return clamp((half_ - abs(off)) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * half_ / px); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 grain = texture2D(uGrain, vGround / 2.6, uPace * 2.0).rgb, grime = mix(texture2D(uGrime, vGround / 9.0).rgb, vec3(0.5, 0.0, 0.5), uPace);
@@ -62,8 +67,10 @@ function ground(T, { base = [0, 0, 0], rough, smooth, worn, line, painted, fade 
         ${fade ? 'diffuseColor.rgb = coat; diffuseColor.a *= 1.0 - 0.9 * chip;' : `painted_ *= 1.0 - 0.9 * chip; diffuseColor.rgb = mix(${painted ? 'vec3(0.075, 0.072, 0.068) * (1.0 + speck * 1.5)' : 'road'}, coat, painted_);`}
         groundRough = mix(groundRough, 0.5 + 0.4 * dirt + speck * 0.3, ${fade ? '1.0' : 'painted_'}); groundBump = mix(groundBump, 0.7, ${fade ? '1.0' : 'painted_'});
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.005) * (1.0 + speck * 1.2), ${painted ? 'w.r * 0.72' : 'min(1.0, w.r * 1.15) * 0.9'});
-        groundRough = clamp(mix(groundRough, ${f(smooth)} + (streak - 0.5) * 0.08, w.r) + 0.08 * smoothstep(0.01, 0.2, length(fwidth(vGround))), 0.3, 1.0);`)
-      .replace('#include <opaque_fragment>', 'outgoingLight *= shaded;\n#include <opaque_fragment>')
+        groundRough = clamp(mix(groundRough, ${f(smooth)} + (streak - 0.5) * 0.08, w.r) + 0.08 * smoothstep(0.01, 0.2, length(fwidth(vGround))), 0.3, 1.0);
+        /* water darkens the road and fills its grain; what it mirrors is added at the end */
+        pool_ = film_ = 0.0; if (uWet > 0.0) { pool_ = wetPool(vGround, vWear, w.r)${fade ? ' * 0.7' : ''}; film_ = uWet * mix(0.75, 1.0, pool_); diffuseColor.rgb *= mix(1.0, mix(0.4, 0.28, pool_), uWet); groundBump *= 1.0 - film_ * mix(0.6, 1.0, max(pool_, uFlow)); }`)
+      .replace('#include <opaque_fragment>', 'if (uWet > 0.0) outgoingLight += wetShine(vGround, vWear, grain.rg - 0.5);\noutgoingLight *= shaded;\n#include <opaque_fragment>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = groundRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(grain.r - 0.5, 0.0, 0.5 - grain.g, 0.0)).xyz * groundBump * (1.0 - 0.5 * w.r));');
   };
@@ -136,6 +143,34 @@ export const kit = {
       fragmentShader: 'uniform float uA; varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vec3(0.35, 0.62, 1.15), (0.02 + 0.5 * f * f * f) * uA); }'
     });
     return { material, set(a) { material.uniforms.uA.value = a; } };
+  },
+  /* puffs of water that face the camera, as smoke() of the ultra kit draws them; here the lamps light them in the shader, and near the ground they fade by their height */
+  sprays: 900,
+  spray(n) {
+    const size = 128, c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(size, size), rnd = makeRnd(77); c.width = c.height = size;
+    const grid = [4, 8, 16, 32].map(m => ({ m, v: Float32Array.from({ length: m * m }, rnd) })), smooth = t => t * t * (3 - 2 * t);
+    const noise = (x, y) => grid.reduce((sum, { m, v }, k) => { const u = x * m, w = y * m, i = Math.floor(u), j = Math.floor(w), f = smooth(u - i), h = smooth(w - j), at = (a, b) => v[(b % m) * m + a % m]; return sum + 0.5 ** (k + 1) * ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - h) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * h); }, 0);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) img.data.set([255 * noise(x / size, y / size), 0, 0, 255], (y * size + x) * 4);
+    g.putImageData(img, 0, 0);
+    const cloud = new THREE.CanvasTexture(c); cloud.wrapS = cloud.wrapT = THREE.RepeatWrapping;
+    const place = new Float32Array(n * 4), look = new Float32Array(n * 4), at = [place, look].map(a => new THREE.InstancedBufferAttribute(a, 4).setUsage(THREE.DynamicDrawUsage)), quad = new THREE.InstancedBufferGeometry();
+    quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]); quad.setAttribute('place', at[0]); quad.setAttribute('look', at[1]); quad.instanceCount = n;
+    const material = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { tCloud: { value: cloud }, ...wetLight },
+      vertexShader: `attribute vec4 place, look; varying vec2 vQ; varying vec3 vLook, vTone; varying float vHigh, vFar; ${WET_LIGHT}
+        void main(){ vQ = position.xy; vLook = look.xyz; vec4 p = viewMatrix * vec4(place.xyz, 1.0); float s = sin(look.x), k = cos(look.x); vec2 turned = mat2(k, s, -s, k) * position.xy * place.w * 0.5; p.xy += turned;
+          vHigh = place.y + turned.y * viewMatrix[1][1]; vFar = -p.z; gl_Position = projectionMatrix * p; if (look.y <= 0.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+          /* much brighter when it is between the camera and a lamp: water sends most light on in the way it came */
+          vec3 way = normalize(place.xyz - cameraPosition), L; float sum = 0.16;
+          for (int i = 0; i < ${LAMPS}; i++) { float e = lampAt(i, place.xyz, L); if (e > 0.0) sum += e * (0.5 + 2.6 * pow(max(dot(way, L), 0.0), 5.0)) * mix(0.25, 1.0, carFree(place.xyz, L)) * 0.17; }
+          sum *= (0.45 + 0.55 * smoothstep(0.0, 2.4, place.y)) * (0.7 + 0.6 * look.z); vec3 q = place.xyz - uRed.xyz;
+          vTone = sum * mix(${LAMP_COLOUR}, vec3(0.8, 0.9, 1.05), 0.7) + vec3(1.0, 0.05, 0.03) * (uRed.w * 0.5 / (0.5 + dot(q, q) * 1.4)); }`,
+      fragmentShader: `uniform sampler2D tCloud; varying vec2 vQ; varying vec3 vLook, vTone; varying float vHigh, vFar;
+        void main(){ float r = length(vQ); vec2 uv_ = vQ * 0.5 + 0.5; float a = texture2D(tCloud, uv_ * 0.55 + vLook.z * 7.0).r, b = texture2D(tCloud, uv_ * 1.3 - vLook.z * 3.0).r, wisps = smoothstep(0.32, 0.72, a * 0.65 + b * 0.35 + (1.0 - r) * 0.35 - 0.08);
+          gl_FragColor = vec4(vTone * (a * 1.3 + b * 0.7), smoothstep(1.0, 0.1, r) * (wisps * 0.8 + 0.2) * vLook.y * smoothstep(-0.05, 0.6, vHigh) * smoothstep(1.0, 7.0, vFar)); }`
+    });
+    const object = new THREE.Mesh(quad, material); object.frustumCulled = false;
+    return { object, place, look, touch() { for (const a of at) a.needsUpdate = true; } };
   },
   ghostDepth: () => new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, fog: false }),
   points({ positions, colors, size, color = 0xffffff, opacity = 1, additive = false }) {

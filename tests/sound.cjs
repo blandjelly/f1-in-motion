@@ -1,4 +1,4 @@
-// The car sound: the button, the level in every chapter, revs equal to the dashboard, cuts without a false Doppler effect.
+// The car sound: the button, the level in every chapter, revs equal to the dashboard, cuts without a false Doppler effect, rain and spray.
 // Usage: node tests/sound.cjs [src] [3d] [ultra] [file]     default: dist/ without 3D
 //   3d, ultra   with the scene on the real graphics card (its camera is the listener)
 //   file        dist/index.html opened from disk, as with a double click
@@ -50,6 +50,51 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
   const cut = await p.evaluate(async () => { let resets = 0; const o = F1.sound.reset; F1.sound.reset = function (c) { resets++; return o.call(this, c); };
     await new Promise(r => setTimeout(r, 1000)); const before = resets; F1.pitStop(); await new Promise(r => setTimeout(r, 300)); F1.sound.reset = o; return { before, after: resets }; });
   check('only a cut resets the sound', cut.before === 0 && cut.after === 1, JSON.stringify(cut));
+
+  /* Rain and spray, rendered offline through the page's own synthesizer and nodes, a few metres behind the car: the levels do not depend on what the page is doing (the noise is random, so they vary by about 1 dB).
+     Without the parts of the car that are left out (0) only the one that is measured remains. high: the share above 4 kHz, in dB. */
+  const heard = await p.evaluate(async () => {
+    const A = F1.sound, fs = 48000, OFF = { exhaust: 0, turbo: 0, mguk: 0, air: 0 };
+    const db = e => +(10 * Math.log10(e + 1e-12)).toFixed(1);
+    const at = kmh => { const v = kmh / 3.6; return { v, gear: v ? 6 : 1, rpm: v ? 10500 : 4200, thr: v ? 1 : 0, brk: 0, aL: v ? 3 : 0, mode: 'race' }; };
+    const cam = { matrixWorld: { elements: [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, -6, 1.2, 0, 1] }, updateMatrixWorld() {} };
+    /* weather: from the start, then: what it changes to at once in the middle */
+    const render = async (kmh, weather, opt, then) => {
+      const s = new A.constructor({ worklet: A.opt.worklet, volume: A.opt.volume, voice: A.opt.voice, ...opt }), car = at(kmh);
+      const ctx = s.ctx = new OfflineAudioContext(2, fs * 4, fs); await s._build();
+      s.master.disconnect(); s.master.connect(ctx.destination); s.master.gain.value = s.opt.volume;   /* before the limiter, as above */
+      const say = w => { for (let i = 0; i < 60; i++) s.update(1 / 60, { position: { x: 0, y: 0.4, z: 0 }, forward: { x: 1, y: 0, z: 0 }, car, camera: cam, ride: 1, weather: w }); };
+      /* the messages need a moment to reach the audio thread */
+      const stop = (t, w) => ctx.suspend(t).then(async () => { say(w); await new Promise(r => setTimeout(r, 60)); ctx.resume(); });
+      s.reset(car); stop(0, weather); if (then) stop(2.5, then);
+      const buf = await ctx.startRendering(), hp = [0, 0]; let e = 0, hi = 0, lr = 0, peak = 0, bad = false;
+      const [L, R] = [buf.getChannelData(0), buf.getChannelData(1)], a = Math.exp(-2 * Math.PI * 4000 / fs), from = fs * 1.5;
+      for (let i = from; i < L.length; i++) {
+        [L, R].forEach((d, c) => { const v = d[i]; hp[c] = a * (hp[c] + v - d[i - 1]); e += v * v; hi += hp[c] * hp[c]; peak = Math.max(peak, Math.abs(v)); if (!Number.isFinite(v)) bad = true; });
+        lr += L[i] * R[i];
+      }
+      const power = (a, b) => { let e = 0; for (let i = a * fs; i < b * fs; i++) e += L[i] * L[i]; return e / (b - a) / fs; };
+      const n = 2 * (L.length - from);
+      return { db: db(e / n), high: db(hi / n), peak: +peak.toFixed(3), onset: db(power(2.5, 2.53) / (power(3, 4) + 1e-12)), alike: +(2 * lr / (e + 1e-12)).toFixed(2), bad };
+    };
+    const dry = { wet: 0, rain: 0 }, wet = { wet: 1, rain: 1 };
+    return {
+      none: await render(250, dry, OFF), engine: await render(250, dry, { air: 0 }), air: await render(250, dry, { ...OFF, air: 1 }),
+      rain: await render(250, wet, { ...OFF, spray: 0 }), stand: await render(0, wet, OFF), spray: await render(250, wet, { ...OFF, rain: 0 }),
+      slow: await render(80, wet, { ...OFF, rain: 0 }), still: await render(0, wet, { ...OFF, rain: 0 }),
+      dry: await render(250, dry), wet: await render(250, wet), fast: await render(340, wet), cut: await render(250, dry, OFF, wet),
+    };
+  });
+  const H = heard, under = k => +(H.engine.db - H[k].db).toFixed(1), show = (...k) => k.map(k => k + ' ' + JSON.stringify(H[k])).join('  ');
+  check('dry: no rain, no spray', H.none.peak === 0, show('none'));
+  check('rain stays under the engine', under('rain') >= 18 && under('rain') <= 26, under('rain') + ' dB  ' + show('engine', 'rain'));
+  check('spray stays under the engine', under('spray') >= 10 && under('spray') <= 16, under('spray') + ' dB  ' + show('spray', 'air'));
+  check('spray grows with speed', H.still.peak === 0 && H.spray.db - H.slow.db > 12, show('still', 'slow'));
+  check('rain is heard at a standstill', H.stand.db > -60 && Math.abs(H.stand.db - H.rain.db) < 1.5, show('stand'));
+  check('rain is all around', Math.abs(H.rain.alike) < 0.3, 'left and right alike: ' + H.rain.alike);
+  check('wet is brighter than dry', H.wet.high > H.dry.high + 1 && H.wet.db < H.dry.db + 2, show('dry', 'wet'));
+  check('a cut into the rain fades in', H.cut.onset < -8 && H.cut.db > -45, 'first 30 ms against the end: ' + H.cut.onset + ' dB');
+  check('no clipping, no NaN', Object.values(H).every(r => !r.bad && r.peak < 4), show('fast'));
 
   await p.click('#snd'); await p.waitForTimeout(500);
   check('the button turns it off', await state() === 'Sound off, false, suspended', await state());

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { V3 } from './util.js';
+import { lightWet } from './wet.js';
 
 /* ---------- lights of the classic mode: a key and a fill light that travel with the car ----------
    The interface is described in world.js. */
-export function createLights({ scene }) {
+export function createLights({ scene, circuit }) {
   scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x2a2018, 0.6));
   const key = new THREE.DirectionalLight(0xfff2e0, 2.6);
   key.castShadow = true;
@@ -15,7 +16,8 @@ export function createLights({ scene }) {
   scene.add(fill, fill.target);
   const tmpV = new V3();
   return {
-    update({ focus, index }) {
+    update({ dt, focus, index, camera, carRoot, blink, wet }) {
+      if (wet) lightWet({ dt, camera, carRoot, masts: circuit.masts, blink });
       key.position.copy(focus).add(tmpV.set(26, 60, 18)); key.target.position.copy(focus);
       fill.position.copy(focus).add(tmpV.set(-30, 25, -20)); fill.target.position.copy(focus);
       const ph = ((index % 28) / 28) * Math.PI * 2;   /* a flicker as the car passes each floodlight */
