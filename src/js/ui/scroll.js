@@ -58,19 +58,19 @@ function pitChapter() {
    when it is not data-from: on autopilot Corners begins with the slow corners, but the first 5 g then come after 21 s. */
 const armed = secs.map(() => true);
 let before = 0;
-/* It begins to rain when the car comes to its box, and stops while the camera climbs away to Eras (see sim/weather.js). Whoever comes to Rain or leaves it by another
+/* It begins to rain when the car comes into the pit lane, and stops while the camera climbs away to Eras (see sim/weather.js). Whoever comes to Rain or leaves it by another
    way gets the other weather halfway through the scroll, under a cut. A chapter that only passes by changes nothing */
 function weatherChapter(dt, i, away, passing) {
   const climb = clamp(view.ps - RAIN, 0, 1);
   if (!weather.always) {
     if (climb > 0.7) { if (weather.on) { setRain(false, true); newWeather(); } }
     else if (!passing && (i === RAIN ? away < 0.7 : away < 0.55 && climb === 0)) {   /* on the way up the rain only fades */
-      const wanted = i === RAIN || (i === PIT && (!pit.on || pit.d > -4));
+      const wanted = i === RAIN || i === PIT;
       if (wanted !== weather.on) {
-        const first = wanted && i === PIT, above = climb > 0.45, stop = !wanted && i === PIT;   /* stop: pitStop() has just cut the picture */
+        const first = i === PIT, above = climb > 0.45;   /* first: pitStop() cuts the picture at the same moment */
         setRain(wanted, !first); weatherStep(0, climb);
-        if (!wanted && !stop) pitLeave();
-        if (!first) { newWeather(); if (!above && !stop) flash(); }
+        if (!wanted) pitLeave();
+        if (!first) { newWeather(); if (!above) flash(); }
       }
     }
   }

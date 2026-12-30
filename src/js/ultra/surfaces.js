@@ -47,12 +47,12 @@ function asphalt(T, { base = [0, 0, 0], rough, smooth, worn, line, map, fade }, 
   }
   color = mix(color, vec3(0.005).mul(speck.mul(1.2).add(1)), map ? w.r.mul(0.72) : w.r.mul(1.15).min(1).mul(0.9));
   /* Rain: the water darkens the road and fills its grain. Where more of it lies it is a mirror (scene/water.js): less where the tyres sweep the line dry, more towards
-     the edges. At speed the pools are longer, their shores soft and
+     the edges; the pools grow while it gets wetter. As soon as the camera travels (T.flow, much sooner than T.pace) they are longer, their shores soft and
      the road between them is nearly as smooth, or the streak of a lamp jumps from one to the other and flashes */
-  const wet = uniform(0).onRenderUpdate(() => T.wet.value), clock = uniform(0).onRenderUpdate(() => T.clock.value);
+  const wet = uniform(0).onRenderUpdate(() => T.wet.value), clock = uniform(0).onRenderUpdate(() => T.clock.value), flow = uniform(0).onRenderUpdate(() => T.flow.value);
   const still = texture(T.water, at.div(24)).r.mul(0.7).add(texture(T.water, at.yx.div(8.7)).r.mul(0.3)), fast = texture(T.water, vec2(place.z.div(15), place.y.mul(48))).bias(1).r;
-  const deep = mix(still, fast, pace).add(smoothstep(2.5, 7, place.z.abs()).mul(0.1)).sub(w.r.mul(0.14));
-  const pool = mix(smoothstep(mix(0.6, 0.5, pace), mix(0.67, 0.85, pace), deep), 0.5, pace.mul(0.6)).mul(fade ? 0.7 : 1).mul(wet), film = wet.mul(mix(0.75, 1, pool));
+  const deep = mix(still, fast, flow).add(wet.oneMinus().mul(-0.3)).add(smoothstep(2.5, 7, place.z.abs()).mul(0.1)).sub(w.r.mul(0.14));
+  const pool = mix(smoothstep(mix(0.6, 0.5, flow), mix(0.67, 0.85, flow), deep), 0.5, flow.mul(0.6)).mul(fade ? 0.7 : 1).mul(wet.mul(3).min(1)), film = wet.mul(mix(0.75, 1, pool));
   /* rings of the drops, seen from close by and at rest: in every cell of a grid one drop after another, each at a place of its own */
   const calm = wet.mul(smoothstep(14, 5, positionView.z.negate())).mul(pace.oneMinus());
   const rings = [[5.3, 0], [7.9, 0.37]].map(([many, off]) => {
@@ -66,7 +66,7 @@ function asphalt(T, { base = [0, 0, 0], rough, smooth, worn, line, map, fade }, 
   m.envNode = surroundings(wet.mul(0.55));
   m.aoNode = lit; const dry = mix(shine, streak.sub(0.5).mul(0.08).add(smooth), w.r).add(smoothstep(0.01, 0.2, fwidth(at).length()).mul(0.08)).clamp(0.3, 1);
   m.roughnessNode = mix(dry, mix(dry.mul(0.5), 0.07, pool), film);
-  m.normalNode = cameraViewMatrix.transformDirection(normalWorldGeometry.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5).negate()).mul(bump).mul(w.r.mul(-0.5).add(1)).mul(film.mul(mix(0.6, 1, pool)).oneMinus()).add(vec3(ripple.x, 0, ripple.y))).normalize());
+  m.normalNode = cameraViewMatrix.transformDirection(normalWorldGeometry.add(vec3(grain.r.sub(0.5), 0, grain.g.sub(0.5).negate()).mul(bump).mul(w.r.mul(-0.5).add(1)).mul(film.mul(mix(0.6, 1, pool.max(flow))).oneMinus()).add(vec3(ripple.x, 0, ripple.y))).normalize());
   return m;
 }
 export const paint = (map, T) => asphalt(T, { rough: 0.55, smooth: 0.44, worn: true, map, fade: true }, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 });

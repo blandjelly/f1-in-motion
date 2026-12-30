@@ -153,11 +153,11 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
   reflections.build(scene, M, [pit.site && pit.site.mirror, env && env.mirror].filter(Boolean));
   return {
     lamps, shadowed: slots.map(s => s.light),
-    update({ dt, camera, glow: discGlow, focus, index, inPit, carRoot, blink, startLights, wEra, rush }) {
+    update({ dt, camera, glow: discGlow, focus, index, inPit, carRoot, blink, startLights, wEra, wet, rush }) {
       subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 18 : 6.2, inPit);
       shareShadows(focus); turnShadows(window.F1.reduce);
       placeLeds(index, rush);
-      rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = blink ? 4 : 0;
+      rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = 4 * lerp(blink ? 1 : 0, redness, wet);
       start.intensity = startLights * 5;
       placeCar(carRoot);
       /* a quarter turn away from the camera, so that it does not look like a flash; none in the cockpit and far away */
@@ -170,7 +170,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
         let sum = 0; side.set(0, 0, 0); for (const l of lamps) if (l.e > 0) { sum += l.e; side.addScaledVector(l.dir, -l.e); }
         smoke.cloud.lamps.value.set(1, 0.95, 0.87).multiplyScalar((sum + SOFT + 0.15) / Math.PI); smoke.cloud.from.value.copy(side.normalize());
       }
-      redness += ((blink ? 1 : 0) - redness) * Math.min(1, dt * 6);   /* the light flashes, but the cloud behind the car, which can fill a good part of the picture, only pulses */
+      redness += ((blink ? 1 : 0) - redness) * Math.min(1, dt * 2);   /* the light flashes, but what it lights hardly pulses: the cloud behind the car and the wet road below it can fill a good part of the picture */
       if (spray.any) lightSpray(spray.cloud, camera.position, focus, carRoot, redness);
       glow.intensity = lerp(0.12, 0.8, wEra);   /* from far above the roofs of the city would be black */
       if (wEra < 1) reflections.update(dt, focus);

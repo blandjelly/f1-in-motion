@@ -47,7 +47,7 @@ const cases = {
   async rain(p) {
     await race(p); const sky = () => p.evaluate(() => ({ wet: F1.weather.wet, tyre: F1.pit.tyre, worn: F1.pit.worn, on: F1.pit.on }));
     await go(p, 'rain'); await p.waitForTimeout(3500); let k = await sky(); check('Rain from the menu is wet at once', k.wet === 1 && k.tyre === 'Intermediate' && !k.on, k);
-    await go(p, 'pit'); await p.waitForTimeout(3000); k = await sky(); check('back in Pit stop the car comes in dry, for intermediates', k.on && k.wet === 0 && k.worn === 'Medium' && k.tyre === 'Intermediate', k);
+    await go(p, 'pit'); await p.waitForTimeout(3000); k = await sky(); check('back in Pit stop the rain begins again, for a car on dry tyres', k.on && k.wet > 0 && k.wet < 0.9 && k.worn === 'Medium' && k.tyre === 'Intermediate', k);
     await p.waitForTimeout(3500); await go(p, 'power'); await p.waitForTimeout(3500); k = await sky(); check('Power is dry', k.wet === 0 && k.tyre === 'Medium' && !k.on, k);
   },
   async passing(p) {

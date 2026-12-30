@@ -2,7 +2,7 @@ import { F1, clamp, lerp } from '../core.js';
 import { ui } from '../state.js';
 import { N, kap, ds, cum, L, idxAt, at } from './track.js';
 import { lane } from './pit-lane.js';
-import { weather, gripIn } from './weather.js';
+import { weather, setRain, gripIn } from './weather.js';
 
 /* ---------- physics: quasi-steady point mass ---------- */
 const PH = { g: 9.81, m: 850, rho: 1.225, CdA: 1.32, ClA: 3.9, mu: 1.62, P: 760000, trac: 1.06 };
@@ -50,6 +50,7 @@ const car = F1.car = {};
 const LANE = { v: 80 / 3.6, from: -86, brake: 12, acc: 9, stop: 2.1 }, LONG_AGO = 1e3;
 const pit = F1.pit = { on: false, d: 0, v: 0, stat: 0, gone: LONG_AGO, tyre: weather.always ? 'Intermediate' : 'Medium', worn: 'Medium', phase: -1, hold: false };
 function pitIn() {
+  setRain(true);
   Object.assign(pit, { on: true, d: LANE.from, stat: 0, gone: 0, phase: -1, worn: weather.always ? pit.tyre : 'Medium', tyre: 'Intermediate' });   /* it is about to rain */
   Object.assign(car, { v: LANE.v, s: lane.at(pit.d).s, aL: 0, aeroOpen: false, brakeEv: null });
 }
