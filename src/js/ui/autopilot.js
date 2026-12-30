@@ -19,7 +19,7 @@ function apUI() {
     b.setAttribute('aria-pressed', AP.on ? 'true' : 'false');
     const l = b.querySelector('.lbl');
     if (b.id === 'auto') l.textContent = AP.on ? 'Pause' : AP.done ? 'Ride again' : 'Autopilot';
-    else if (b.classList.contains('big')) l.textContent = AP.on ? 'Pause autopilot' : 'Ride the lap on autopilot';
+    else if (b.classList.contains('big')) l.textContent = AP.on ? 'Pause autopilot' : 'Ride along on autopilot';
     else l.textContent = AP.on ? 'Pause autopilot' : 'Ride again on autopilot';
   });
   if (!AP.on) { nextEl.textContent = ''; autoBtns.forEach(b => b.style.setProperty('--w', '0%')); }
@@ -65,9 +65,9 @@ function apStep(now) {
     if (now > AP.check && !(AP.leave - now < 1500 && AP.check)) { AP.leave = leaveAt(now); AP.check = now + 500; }   /* close to the end the last estimate counts: past the place, the next one is a lap away */
     const left = Math.max(0, AP.leave - now), k = left ? clamp((now - AP.t0) / (now - AP.t0 + left), 0, 1) : 1;
     autoBtns.forEach(b => b.style.setProperty('--w', (k * 100).toFixed(1) + '%'));
-    nextEl.textContent = !nx ? 'Lap complete' : `${here === 'reflex' ? 'Lights' : `Next: ${nx.dataset.name}`} in ${isFinite(left) ? Math.ceil(left / 1000) : '–'} s`;
+    nextEl.textContent = !nx ? 'The flag is out' : `${here === 'reflex' ? 'Lights' : `Next: ${nx.dataset.name}`} in ${isFinite(left) ? Math.ceil(left / 1000) : '–'} s`;
     if (left > 0) return;
-    if (!nx) { AP.done = true; apStop('Autopilot finished the lap'); }
+    if (!nx) { AP.done = true; apStop('Autopilot has reached the finish'); }
     else if (here === 'reflex') { if (car.mode === 'race') flash(); startSequence(); AP.mode = 'lights'; }
     else driveTo(AP.i + 1);
   }

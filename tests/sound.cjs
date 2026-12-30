@@ -50,6 +50,10 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
   const cut = await p.evaluate(async () => { let resets = 0; const o = F1.sound.reset; F1.sound.reset = function (c) { resets++; return o.call(this, c); };
     await new Promise(r => setTimeout(r, 1000)); const before = resets; F1.pitStop(); await new Promise(r => setTimeout(r, 300)); F1.sound.reset = o; return { before, after: resets }; });
   check('only a cut resets the sound', cut.before === 0 && cut.after === 1, JSON.stringify(cut));
+  // the rain is quieter while the car stands in the box than when it has driven off
+  const box = await p.evaluate(async () => { const o = F1.sound.update, share = { in: null, out: null }; F1.sound.update = function (dt, a) { const k = a.weather.rain / F1.weather.rain; if (F1.weather.rain > 0.5) { if (F1.pit.on && !F1.pit.gone) share.in = k; else if (F1.pit.gone > 9) share.out = k; } return o.call(this, dt, a); };
+    const end = performance.now() + 25000; while (share.out === null && performance.now() < end) await new Promise(r => setTimeout(r, 200)); F1.sound.update = o; return share; });
+  check('the rain is quieter in the pit box', box.in > 0.3 && box.in < 0.5 && box.out === 1, JSON.stringify(box));
 
   /* Rain and spray, rendered offline through the page's own synthesizer and nodes, a few metres behind the car: the levels do not depend on what the page is doing (the noise is random, so they vary by about 1 dB).
      Without the parts of the car that are left out (0) only the one that is measured remains. high: the share above 4 kHz, in dB. */

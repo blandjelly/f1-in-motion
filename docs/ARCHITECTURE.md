@@ -134,7 +134,6 @@ The car never jumps between two shots that travel with it.
   fast-forwarded to `data-from` (or `data-hand`) under a short dark wipe. Once per visit, never after the camera has settled, and not when
   the chapter only passes by (`arrivals()` in `ui/scroll.js`).
 - **Pit stop** keeps its own cut. On autopilot the car is at the pit entry just then.
-- `?order=b` shows another order, only for comparing; to be removed.
 
 ### The start
 
@@ -160,7 +159,8 @@ leaves at lights out. Whoever scrolls past the game sees the lights and the laun
   racing line before the first corner. `lane.at(d)` works like `at(s)`; `F1.track.pit` has the edges of the exit road for the scene.
 - **`physics.js`** – point-mass model. Constants in `PH`: mass 850 kg, `CdA` 1.32 (drag), `ClA` 3.9 (downforce),
   grip `mu` 1.62, power 760 kW. Speed envelope with braking computed backwards, 8 gears (`GV`), brake disc
-  temperatures, ERS, active aero (Straight/Corner Mode) and a random change of sector grip every lap. The simulation
+  temperatures, active aero (Straight/Corner Mode) and a random change of sector grip every lap. The energy store charges under braking and in
+  the corners and gives up to 350 kW, less above 290 km/h (`DRAIN`, `LIFT`): it swings between about 37 and 72% on every lap. The simulation
   step is `simStep(h)`; the car state lives in `car` (`F1.car`).
 - **`weather.js`** – how wet the road is and what that does to the grip, see [Rain](#rain).
 - **`lookahead.js`** – `predict()` estimates when an event will happen; `STR` finds the start of the longest straight,
@@ -205,7 +205,7 @@ F1.car ─► Drivetrain ─► EngineSynth ─► Propagation ─► HRTF + rev
 camera is kilometres away, so the sound is played as from 400 m (`rideMax`). When the car jumps (a chapter cut, a restart),
 `sound.js` calls `reset()`. `sndStep` runs after `F1.render`, because it needs the camera of the current frame.
 
-**Rain** (`F1.weather`, passed by `ui/sound.js`) adds two sounds, both exactly 0 and not computed on a dry page:
+**Rain** (`F1.weather`, passed by `ui/sound.js`, which makes the rain quieter while the car is in the pit box, `BOX_RAIN`) adds two sounds, both exactly 0 and not computed on a dry page:
 
 - The **spray** belongs to the car. `EngineSynth` makes a band of noise from `wet` and the speed, so it gets the same distance, direction, Doppler effect and echo. About 13 dB under the engine at 250 km/h.
 - The **falling rain** belongs to the listener. The class `Rain` makes two independent hisses with faint drops, about 21 dB under the engine heard from just behind the car. It leaves the worklet through its own stereo output, with no direction, distance or echo.

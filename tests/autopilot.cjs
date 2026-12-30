@@ -1,14 +1,13 @@
 // The autopilot from the grid to the end, without 3D and on a clock of its own: about 7 minutes of film in well under one. Prints when each chapter begins and
 // where the car is, and checks the order, that every text can be read, that each chapter begins at its place (data-from) and that the car never jumps, except into Pit stop.
 // Exits with 1 if a check fails.
-// Usage: node tests/autopilot.cjs [src] [order=b]
+// Usage: node tests/autopilot.cjs [src]
 const { launch2d, open } = require('./_page.cjs');
 let bad = 0;
 const check = (what, ok, got) => { if (!ok) bad++; console.log(ok ? 'ok    ' : 'FAILED', what, got === undefined ? '' : JSON.stringify(got)); };
-const order = process.argv.includes('order=b') ? '?order=b' : '';
 (async () => {
   const b = await launch2d();
-  const { page: p, errors } = await open(b, { three: false, folder: process.argv.includes('src') ? 'src' : 'dist', query: order, before: p => p.clock.install() });
+  const { page: p, errors } = await open(b, { three: false, folder: process.argv.includes('src') ? 'src' : 'dist', before: p => p.clock.install() });
   await p.waitForFunction(() => window.F1 && F1.view); await p.clock.runFor(25000);   // the page gives up waiting for the 3D view
   await p.evaluate(() => {
     document.documentElement.style.scrollBehavior = 'auto';
