@@ -3,6 +3,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { EVEN, GHOSTS, SPREAD, SQUARES, TAPS, WIDE, levelSizes } from './glare.js';
 import { kit } from './kit.js';
+import { createRain } from './rain.js';
 
 /* ---------- post-processing of the classic mode: antialiasing, motion blur, glare around the bright lights ---------- */
 const LOOK = { from: 1.05, knee: 0.7, lamp: 2.6, glow: 0.62, halo: 0.36, veil: 0.7, ghosts: 0.05 };   /* from: brightness that starts to glow; lamp: that of a floodlight, which is white: glowing brakes and red lights have no halo; then the strength of each part */
@@ -93,14 +94,16 @@ class MotionBlur {
 export function createOutput(renderer, scene, camera, { car }) {
   /* the scene is drawn into `drawn`, so the canvas's own antialiasing does not apply: 4x MSAA here. The passes after it need no such thing: `ready` */
   const half = { type: THREE.HalfFloatType }, drawn = new THREE.WebGLRenderTarget(2, 2, { ...half, samples: 4, depthTexture: new THREE.DepthTexture(2, 2, THREE.UnsignedIntType) }), ready = new THREE.WebGLRenderTarget(2, 2, { ...half, depthBuffer: false });
-  const glare = new GlarePass(), blur = new MotionBlur(car), last = new OutputPass(); last.renderToScreen = true;
-  const parts = { glare, blur, moving: true }, setMoving = on => { parts.moving = kit.motionBlur = on; };
+  const glare = new GlarePass(), blur = new MotionBlur(car), rain = createRain(camera), last = new OutputPass(); last.renderToScreen = true;
+  const parts = { glare, blur, rain, moving: true }, setMoving = on => { parts.moving = kit.motionBlur = on; };
   setMoving(!window.F1.reduce);
   return {
     parts,
-    render(dt) {
+    render(dt, now) {
       renderer.setRenderTarget(drawn); renderer.render(scene, camera);
-      let picture = drawn; if (parts.moving) { blur.render(renderer, drawn, ready, camera, dt); picture = ready; }
+      let picture = drawn; const much = now.rain * (1 - now.wEra), falls = much > 0.01 || !window.F1.ready3d;
+      if (parts.moving || falls) { blur.render(renderer, drawn, ready, camera, parts.moving ? dt : 0); picture = ready; }   /* the rain needs a picture whose depth it can read, blurred or not */
+      if (falls) rain.render(renderer, dt, much, ready, drawn.depthTexture);
       glare.render(renderer, null, picture);
       last.render(renderer, null, picture);
     },

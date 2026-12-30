@@ -73,7 +73,7 @@ simulation runs in slow motion, which says nothing about real performance.
 | `tests/depth.cjs` | surfaces too close together that flicker from far away, and whether the near plane cuts something off, on the graphics card |
 | `tests/graphics.cjs` | the graphics mode switch and its fallbacks, on the graphics card |
 | `tests/start.cjs` | the car stays on the grid until the visitor comes to Launch or the autopilot has left time to read Reflexes, and the lights wait for the 3D view; on the graphics card |
-| `tests/sound.cjs` | the car sound: button, loudness in every chapter, revs equal to the dashboard, chapter cuts. `3d` and `ultra` use the scene's camera, `file` opens `dist/index.html` from disk |
+| `tests/sound.cjs` | the car sound: button, loudness in every chapter, revs equal to the dashboard, chapter cuts, levels of rain and spray (rendered offline). `3d` and `ultra` use the scene's camera, `file` opens `dist/index.html` from disk |
 | `tests/screenshots.cjs` | 3D screenshots of every chapter with the software renderer |
 | `tests/all.cjs` | runs `layout`, `interactions`, `model`, `pit` and `autopilot` in parallel for `npm test` |
 | `tests/_page.cjs` | shared helpers: local server, page address (`F1_PAGE`), launching the 2D, 3D and GPU browser |

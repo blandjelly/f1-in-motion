@@ -62,7 +62,7 @@ page; `?gfx=ultra` or `?gfx=classic` in the address overrides the stored choice,
 ultra cannot run (no WebGPU, no suitable graphics card, a failed download, a lost device), the page goes back to classic and
 says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 
-`?rain=1` makes it rain in every chapter (seen only in ultra so far): [ARCHITECTURE.md](ARCHITECTURE.md#rain).
+`?rain=1` makes it rain in every chapter: [ARCHITECTURE.md](ARCHITECTURE.md#rain).
 
 ## Adding a model to the surroundings
 
@@ -138,7 +138,9 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | change the tyre smoke in ultra | `START` and `LOCK` in `src/js/scene/smoke.js` |
 | change the shape and number of the pools | `src/js/scene/water.js`, and `still`, `fast` and `pool` in `asphalt()` in `src/js/ultra/surfaces.js` |
 | change when it rains, the grip on a wet road | `weatherChapter()` in `src/js/ui/scroll.js`; the top of `src/js/sim/weather.js`, then `npm run test:model` |
-| change the spray, its light, the falling rain | `FROM` in `src/js/scene/spray.js`, `SPRAY` in `src/js/ultra/night.js`, the top of `src/js/ultra/rain.js` |
+| change the spray, its light, the falling rain | `FROM` in `src/js/scene/spray.js`, `SPRAY` in `src/js/ultra/night.js`, the top of `src/js/ultra/rain.js`; in classic `spray()` in `src/js/scene/kit.js` and the top of `src/js/scene/rain.js` |
+| change what a wet road reflects in classic | `src/js/scene/wet.js` |
+| change how loud rain and spray are | `rain` and `spray` in `DEFAULTS` in `src/js/audio/f1-audio.js` |
 | change how hot the brake discs look | `discGlow()` in `src/js/scene/car.js` (how strong, in Braking and elsewhere), `heatMap()` in `src/js/scene/car-model.js` (colours) |
 | move something around the track, release a finished model (`READY`) | `src/js/scene/env-layout.js` |
 | change the pit stop: speed, how long it takes | `LANE` in `src/js/sim/physics.js`; the way the car takes in `src/js/sim/pit-lane.js`; the camera in `pitShot()` in `src/js/scene/camera.js` |
