@@ -1,5 +1,6 @@
 import { F1, $, clamp } from '../core.js';
 import { car, where } from '../sim/physics.js';
+import { weather } from '../sim/weather.js';
 import { F1Audio } from '../audio/f1-audio.js';
 import { toast } from './autopilot.js';
 
@@ -42,7 +43,7 @@ function sndStep(dt) {
   placed = true;
   pos.x = x; pos.z = z; fwd.x = tr.tx; fwd.z = -tr.ty;
   const { ps, n, ids } = F1.view, p = clamp(ps, 0, n - 1), i = Math.floor(p), k = clamp((p - i - 0.15) / 0.7, 0, 1), f = k * k * (3 - 2 * k);   /* as the camera does */
-  audio.update(dt, { position: pos, forward: fwd, car, camera: F1.stage ? F1.stage.camera : chase, ride: RIDE(ids[i]) + (RIDE(ids[i + 1]) - RIDE(ids[i])) * f });
+  audio.update(dt, { position: pos, forward: fwd, car, weather, camera: F1.stage ? F1.stage.camera : chase, ride: RIDE(ids[i]) + (RIDE(ids[i + 1]) - RIDE(ids[i])) * f });
 }
 
 export { sndStep };

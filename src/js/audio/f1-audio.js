@@ -14,10 +14,13 @@ const DEFAULTS = {
   voice: 'raw',      // a name from VOICES or your own object
   metersPerUnit: 1,  // how many metres one unit of your scene is
   volume: 0.8, exhaust: 1, turbo: 1, mguk: 1, air: 1, reverb: 1,
+  spray: 1, rain: 1, // tyres on water (part of the car), rain around the listener
   doppler: 1,        // 0 = none, 1 = realistic
   rolloff: 0.6,      // 1 = physical 1/distance; lower = distant car is louder
   rideMax: 400,      // metres: a camera that rides along never sounds farther away than this
 };
+
+const DRY = { wet: 0, rain: 0 };
 
 export class F1Audio {
   constructor(options = {}) {
@@ -43,7 +46,7 @@ export class F1Audio {
   async _build() {
     const { ctx } = this;
     await ctx.audioWorklet.addModule(this.opt.worklet);
-    const node = this.node = new AudioWorkletNode(ctx, 'f1-engine', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [1, 1] });
+    const node = this.node = new AudioWorkletNode(ctx, 'f1-engine', { numberOfInputs: 0, numberOfOutputs: 3, outputChannelCount: [1, 1, 2] });
     this.panner = new PannerNode(ctx, { panningModel: 'HRTF', distanceModel: 'linear', rolloffFactor: 0, positionZ: -1 });
     const conv = new ConvolverNode(ctx, { buffer: this._impulse() });
     this.wet = new GainNode(ctx, { gain: this.opt.reverb });
@@ -51,6 +54,7 @@ export class F1Audio {
     const limiter = new DynamicsCompressorNode(ctx, { threshold: -9, knee: 6, ratio: 12, attack: 0.002, release: 0.12 });
     node.connect(this.panner, 0).connect(this.master);
     node.connect(conv, 1).connect(this.wet).connect(this.master);
+    node.connect(this.master, 2);   // the rain falls all around: no direction, distance or echo
     this.master.connect(limiter).connect(ctx.destination);
     this.ready = true; this.set({});
     // In a hidden tab the animation stops, so the sound must go quiet too
@@ -82,8 +86,8 @@ export class F1Audio {
 
   /* Every frame, after placing the camera:
      position, forward - { x, y, z } in the 3D world (forward normalized), car - the simulation's F1.car,
-     ride: 0 = trackside camera, 1 = camera moves with the car (no Doppler) */
-  update(dt, { position: p, forward: f, car, camera, ride = 0 }) {
+     ride: 0 = trackside camera, 1 = camera moves with the car (no Doppler), weather: the simulation's F1.weather */
+  update(dt, { position: p, forward: f, car, camera, ride = 0, weather = DRY }) {
     const speed = car.v;
     this.drive.update(dt, car); this.time += dt;
     const m = this.opt.metersPerUnit, now = this.time, h = this.hist;
@@ -119,7 +123,7 @@ export class F1Audio {
     const near = Math.max(d, REF), gain = (REF / near) ** this.opt.rolloff;
     const hs = 0.5, hr = Math.min(Math.abs(cy), 60);
     this.node.port.postMessage({
-      engine: this.drive.engine,
+      engine: { ...this.drive.engine, wet: weather.wet * this.opt.spray }, rain: weather.rain * this.opt.rain,
       prop: {
         delay: d / C * k + 0.002, rate, gain, rear: 0.5 + 0.5 * facing * (1 - 0.3 * ride),
         echo: Math.max(0.00005, 2 * hs * hr / d / C),
