@@ -51,7 +51,7 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
     await new Promise(r => setTimeout(r, 1000)); const before = resets; F1.pitStop(); await new Promise(r => setTimeout(r, 300)); F1.sound.reset = o; return { before, after: resets }; });
   check('only a cut resets the sound', cut.before === 0 && cut.after === 1, JSON.stringify(cut));
   // the rain is quieter while the car stands in the box than when it has driven off
-  const box = await p.evaluate(async () => { const o = F1.sound.update, share = { in: null, out: null }; F1.sound.update = function (dt, a) { const k = a.weather.rain / F1.weather.rain; if (F1.weather.rain > 0.5) { if (F1.pit.on && !F1.pit.gone) share.in = k; else if (F1.pit.gone > 9) share.out = k; } return o.call(this, dt, a); };
+  const box = await p.evaluate(async () => { const o = F1.sound.update, share = { in: null, out: null }; const i = F1.view.ids.indexOf('pit'); document.querySelectorAll('main .ch')[i].scrollIntoView({ block: 'center' }); F1.view.ps = i; F1.sound.update = function (dt, a) { const k = a.weather.rain / F1.weather.rain; if (F1.weather.rain > 0.5) { if (F1.pit.on && !F1.pit.gone) share.in = k; else if (F1.pit.gone > 9) share.out = k; } return o.call(this, dt, a); };
     const end = performance.now() + 25000; while (share.out === null && performance.now() < end) await new Promise(r => setTimeout(r, 200)); F1.sound.update = o; return share; });
   check('the rain is quieter in the pit box', box.in > 0.3 && box.in < 0.5 && box.out === 1, JSON.stringify(box));
 
