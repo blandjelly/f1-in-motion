@@ -2,6 +2,7 @@ import { F1, $, $$, clamp, reduce } from '../core.js';
 import { ui } from '../state.js';
 import { N, R, at } from '../sim/track.js';
 import { PH, kL, car } from '../sim/physics.js';
+import { weather, gripIn, waterOut } from '../sim/weather.js';
 import { EV, kAt, predict } from '../sim/lookahead.js';
 import { secs, activeCh } from './scroll.js';
 
@@ -36,7 +37,8 @@ const secPath = k => { const a = Math.floor(N * k / 3), b = Math.floor(N * (k + 
 map.innerHTML = [0, 1, 2].map(k => `<path id="ms${k}" d="${secPath(k)}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`).join('') +
   `<line x1="${mx(R[0][0])}" y1="${(+my(R[0][1]) - 6).toFixed(1)}" x2="${mx(R[0][0])}" y2="${(+my(R[0][1]) + 6).toFixed(1)}" stroke="#f3f1ec" stroke-width="2"/><circle id="mCar" r="5" fill="#ff2d1f" stroke="#fff" stroke-width="1.5"/>`;
 const mCar = $('#mCar'), mSecs = [0, 1, 2].map(k => $('#ms' + k));
-const LV = { snext: $('#lvSnext'), bnext: $('#lvBnext'), cnext: $('#lvCnext'), ms: $('#lvMs'), kmh: $('#lvKmh'), aero: $('#lvAero'), bv: $('#lvBv'), bt: $('#lvBt'), bg: $('#lvBg'), lat: $('#lvLat'), peak: $('#lvPeak'), df: $('#lvDf'), soc: $('#lvSoc'), kw: $('#lvKw'), ersC: $('#lvErs'), light: $('#lvLight'), socBar: $('#lvSocBar'), pitT: $('#lvPitT'), tyre: $('#lvTyre'), pitV: $('#lvPitV') };
+const LV = { snext: $('#lvSnext'), bnext: $('#lvBnext'), cnext: $('#lvCnext'), ms: $('#lvMs'), kmh: $('#lvKmh'), aero: $('#lvAero'), bv: $('#lvBv'), bt: $('#lvBt'), bg: $('#lvBg'), lat: $('#lvLat'), peak: $('#lvPeak'), df: $('#lvDf'), soc: $('#lvSoc'), kw: $('#lvKw'), ersC: $('#lvErs'), light: $('#lvLight'), socBar: $('#lvSocBar'), pitT: $('#lvPitT'), tyre: $('#lvTyre'), pitV: $('#lvPitV'), water: $('#lvWater'), grip: $('#lvGrip'), wing: $('#lvWing') };
+const aeroName = () => (!car.aeroOpen ? 'Corner Mode' : car.partial ? 'Partial Mode' : 'Straight Mode');
 const phaseEls = $$('#phases span'), PREDICTS = ['straight', 'braking', 'corners'];   /* chapters during which the next braking zone and corner are worked out */
 let hudT = 0, predT = 0, shownBrake = null;
 const cssW = (el, x) => el.style.setProperty('--w', (clamp(x, 0, 1) * 100).toFixed(1) + '%');
@@ -51,7 +53,7 @@ function hud(now) {
   const lit = Math.round(clamp((car.rpm - 9300) / 2300, 0, 1) * 15);
   leds.forEach((el, i) => { el.className = i < lit ? (i < 5 ? 'g' : i < 10 ? 'r' : 'b') : ''; });
   ledWrap.classList.toggle('lim', car.rpm > 11650 && !reduce);
-  H.aero.textContent = car.aeroOpen ? 'Straight Mode' : 'Corner Mode';
+  H.aero.textContent = aeroName();
   H.aero.className = 'chip' + (car.aeroOpen ? ' on' : '');
   H.ers.textContent = car.ers === 'Deploy' ? 'ERS deploy' : car.ers === 'Harvest' ? 'ERS harvest' : 'ERS hold';
   H.ers.className = 'chip' + (car.ers === 'Deploy' ? ' blue' : car.ers === 'Harvest' ? ' on' : '');
@@ -62,7 +64,7 @@ function hud(now) {
   H.best.textContent = isFinite(car.best) ? fmt(car.best) : '–';
   secEls.forEach((el, k) => {
     const cur = car.secT[k];
-    if (cur != null) { el.textContent = fmtS(cur); el.className = cur <= car.bestSec[k] ? 'p' : cur <= car.bestSec[k] + 0.08 ? 'g' : 'y'; }
+    if (cur != null) { el.textContent = fmtS(cur); el.className = !car.wetLap && cur <= car.bestSec[k] ? 'p' : cur <= car.bestSec[k] + 0.08 ? 'g' : 'y'; }
     else if (car.lastLap && car.secT.every((x, j) => j >= k || x != null)) { el.textContent = fmtS(car.lastLap.sec[k]); el.className = car.lastLap.cls[k]; }
     else { el.textContent = 'S' + (k + 1); el.className = ''; }
   });
@@ -72,8 +74,9 @@ function hud(now) {
   /* chapter widgets */
   LV.ms.textContent = car.v.toFixed(1);
   LV.kmh.textContent = Math.round(kmh);
-  LV.aero.textContent = car.aeroOpen ? 'Straight Mode' : 'Corner Mode';
-  LV.aero.className = 'chip' + (car.aeroOpen ? ' on' : '');
+  LV.aero.textContent = LV.wing.textContent = aeroName();
+  LV.aero.className = LV.wing.className = 'chip' + (car.aeroOpen ? ' on' : '');
+  LV.water.textContent = Math.round(waterOut(car.v)); LV.grip.textContent = Math.round(gripIn(weather.wet) * 100) + '%';
   if (car.lastBrake && car.lastBrake !== shownBrake && (!shownBrake || secs[activeCh]?.id !== 'braking' || car.lastBrake.v0 - car.lastBrake.v1 > 150)) shownBrake = car.lastBrake;
   const lb = shownBrake;
   if (lb) { LV.bv.textContent = `${Math.round(lb.v0)} → ${Math.round(lb.v1)}`; LV.bt.textContent = `${lb.dt.toFixed(1)} s, ${Math.round(lb.dist)} m`; LV.bg.textContent = `${lb.peak.toFixed(1)} g`; }
@@ -100,7 +103,7 @@ function hud(now) {
     else {
       const b = car.brakeEv ? 0 : predict(EV.braking, 45), cNow = Math.abs(car.aT) > 3.9 * PH.g, c = cNow ? 0 : predict((s, v) => v * v * Math.abs(kAt(s)) > 3.9 * PH.g, 45);
       const o = car.aeroOpen ? 0 : predict(EV.straight, 45);
-      LV.snext.textContent = car.aeroOpen ? 'Straight Mode now: the flaps on both wings are open.' : isFinite(o) ? `Next Straight Mode in ${o.toFixed(1)} s.` : '';
+      LV.snext.textContent = car.aeroOpen ? (car.partial ? 'Partial Mode now: only the front wing is open.' : 'Straight Mode now: the flaps on both wings are open.') : isFinite(o) ? `Next Straight Mode in ${o.toFixed(1)} s.` : '';
       LV.bnext.textContent = car.brakeEv ? 'Braking now: watch the discs glow.' : isFinite(b) ? `Next big braking zone in ${b.toFixed(1)} s.` : '';
       LV.cnext.textContent = cNow ? 'Cornering at over 4 g right now.' : isFinite(c) ? `Next corner above 4 g in ${c.toFixed(1)} s.` : '';
     }
@@ -113,7 +116,7 @@ function hud(now) {
 }
 function renderLaps() {
   const rows = car.laps.slice(0, 6);
-  $('#lapRows').innerHTML = rows.length ? rows.map(r => `<tr><td>${r.n}</td>${r.sec.map((x, k) => `<td class="${r.cls[k] === 'p' ? 'p' : ''}">${fmtS(x)}</td>`).join('')}<td class="${r.best ? 'p' : ''}">${fmt(r.time)}</td></tr>`).join('')
+  $('#lapRows').innerHTML = rows.length ? rows.map(r => `<tr><td>${r.n}${r.wet ? '<i>wet</i>' : ''}</td>${r.sec.map((x, k) => `<td class="${r.cls[k] === 'p' ? 'p' : ''}">${fmtS(x)}</td>`).join('')}<td class="${r.best ? 'p' : ''}">${fmt(r.time)}</td></tr>`).join('')
     : '<tr><td colspan="5" style="text-align:left;color:var(--mute)">The first lap is still under way.</td></tr>';
 }
 

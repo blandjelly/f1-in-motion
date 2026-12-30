@@ -101,10 +101,10 @@ function blurRing(w, side) {
   return g;
 }
 
-/* sidewall lettering per compound. The atlas has the soft tyre only, so the other two are drawn over a copy of
+/* sidewall lettering per compound. The atlas has the soft tyre only, so the others are drawn over a copy of
    its two tyre strips (x, y, w, h in the 4096 x 2048 atlas). */
 const STRIP = { x: 8, y: 317, w: 1448, h: 404 }, LABEL = { x: 16, y: 325, w: 1426, h: 158 };
-const GRADE = { Soft: 'S3', Medium: 'S2', Hard: 'S1' };
+const GRADE = { Soft: 'S3', Medium: 'S2', Hard: 'S1', Intermediate: '' };   /* the slicks have a number too */
 function tyreMaps(model) {
   const atlas = materialOf(model.getObjectByName('Wheel_FL_Spin'), 'M_Decal').material.map, img = atlas.image, k = img.width / 4096, out = {};
   for (const name in GRADE) {
@@ -117,9 +117,12 @@ function tyreMaps(model) {
       g.font = 'italic 800 150px "Barlow Condensed", Impact, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = '#eef1f4';
       const mid = LABEL.h / 2 + 8, put = (s, x, w) => { const m = g.measureText(s).width; g.save(); g.translate(x, 0); g.scale(w / m, 1); g.fillText(s, 0, mid); g.restore(); };
       put('GRIPLINE', 30, 640);
-      g.beginPath(); g.moveTo(752, 14); g.lineTo(962, 14); g.lineTo(930, 144); g.lineTo(720, 144); g.fill();
-      put(name.toUpperCase(), 1010, name === 'Hard' ? 330 : 390);
-      g.globalCompositeOperation = 'destination-out'; put(GRADE[name], 782, 120);
+      if (!GRADE[name]) put(name.toUpperCase(), 730, 660);
+      else {
+        g.beginPath(); g.moveTo(752, 14); g.lineTo(962, 14); g.lineTo(930, 144); g.lineTo(720, 144); g.fill();
+        put(name.toUpperCase(), 1010, name === 'Hard' ? 330 : 390);
+        g.globalCompositeOperation = 'destination-out'; put(GRADE[name], 782, 120);
+      }
     }
     const t = out[name] = new THREE.CanvasTexture(c);
     t.colorSpace = atlas.colorSpace; t.flipY = false; t.anisotropy = 8; t.channel = atlas.channel;
@@ -188,7 +191,7 @@ export function makeModelCar(asset, opt = {}) {
     onboard: { p: [-0.36, 1.27, 0], t: [14, 0.62, 0] },
     wheelPos: [[1.7, 0.8], [1.7, -0.8], [-1.7, 0.755], [-1.7, -0.755]], ends: [2.93, -2.5],
     air: { top: 1.2, tip: [-2.42, 0.97, 0.59] },
-    setCompound(name) { bandM.color.set(COMPOUND[name]); textM.map = asset.tyreMaps[name]; },
+    setCompound(name) { bandM.color.set(COMPOUND[name]); textM.map = asset.tyreMaps[name]; for (const w of wheels) w.tyre.userData.grooves = name === 'Intermediate' ? 1 : 0; },
     setRain(on) { for (const m of rainMats) m.emissiveIntensity = on ? lightOn : 0.05; },
     slideWheels(out, shown = true) { for (const w of wheels) { w.spin.visible = shown; w.spin.position.x = w.x0 + w.side * out; } },
     spareWheel() {
@@ -201,7 +204,7 @@ export function makeModelCar(asset, opt = {}) {
   };
   api.setCompound('Medium'); api.setRain(false);
 
-  let flap = 0;
+  let flap = 0, flapF = 0;
   api.update = (dt, v, steer, pitch, roll, flapOpen, glow, lock) => {
     /* a stiff ground-effect car: small angles, or the floor would dip into the track */
     body.rotation.z = pitch * 0.35; body.rotation.x = roll * 0.5;
@@ -216,8 +219,8 @@ if (glow) { const g = glow[k]; w.discM.emissiveIntensity = g * 4.2; w.discM.emis
     });
     textM.opacity = lerp(1, 0.12, clamp((v - 3) / 6, 0, 1));
     rack.position.x = 0.09 * Math.sin(steer); steeringWheel.rotation.z = -steer * 4; setArms(steer);
-    flap += ((flapOpen ? 1 : 0) - flap) * Math.min(1, dt * 7);
-    rearFlap.rotation.x = FLAP_OPEN.rear * flap; frontFlaps.rotation.x = FLAP_OPEN.front * flap;
+    flap += ((flapOpen === true ? 1 : 0) - flap) * Math.min(1, dt * 7); flapF += ((flapOpen ? 1 : 0) - flapF) * Math.min(1, dt * 7);
+    rearFlap.rotation.x = FLAP_OPEN.rear * flap; frontFlaps.rotation.x = FLAP_OPEN.front * flapF;
   };
 
   /* x-ray: the body fades to a ghost with glowing outlines (opt.xray is the shader kit). Each material gets two see-through

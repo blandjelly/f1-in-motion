@@ -62,7 +62,7 @@ page; `?gfx=ultra` or `?gfx=classic` in the address overrides the stored choice,
 ultra cannot run (no WebGPU, no suitable graphics card, a failed download, a lost device), the page goes back to classic and
 says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 
-`?rain=1` makes it rain in every chapter, for now only in ultra: [ARCHITECTURE.md](ARCHITECTURE.md#rain).
+`?rain=1` makes it rain in every chapter (seen only in ultra so far): [ARCHITECTURE.md](ARCHITECTURE.md#rain).
 
 ## Adding a model to the surroundings
 
@@ -73,7 +73,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 
 ```
 ├─ src/                       page source (edit this)
-│  ├─ index.html              all the HTML: top bar, 10 chapters, HUD; links to the CSS and the two scripts
+│  ├─ index.html              all the HTML: top bar, 11 chapters, HUD; links to the CSS and the two scripts
 │  ├─ assets/                 f1_car.glb (full car model, ultra), f1_car_lite.glb (light one, classic);
 │  │                          pit_lane.glb, pit_crew.glb, environment.glb, asphalt.webp, grime.webp and their _lite versions in the same way
 │  ├─ css/                    styles, in cascade order
@@ -137,6 +137,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | change the logos on the crew's overalls | the table in `../track model/lib/suit.py`, then `pit.py crew` and `pit.py pack` |
 | change the tyre smoke in ultra | `START` and `LOCK` in `src/js/scene/smoke.js` |
 | change the shape and number of the pools | `src/js/scene/water.js`, and `still`, `fast` and `pool` in `asphalt()` in `src/js/ultra/surfaces.js` |
+| change when it rains, the grip on a wet road | `weatherChapter()` in `src/js/ui/scroll.js`; the top of `src/js/sim/weather.js`, then `npm run test:model` |
 | change the spray, its light, the falling rain | `FROM` in `src/js/scene/spray.js`, `SPRAY` in `src/js/ultra/night.js`, the top of `src/js/ultra/rain.js` |
 | change how hot the brake discs look | `discGlow()` in `src/js/scene/car.js` (how strong, in Braking and elsewhere), `heatMap()` in `src/js/scene/car-model.js` (colours) |
 | move something around the track, release a finished model (`READY`) | `src/js/scene/env-layout.js` |

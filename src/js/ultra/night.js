@@ -102,6 +102,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
   /* the light of every puff of spray, seen from the camera: the floodlights around it, much brighter when it is between the camera and the lamp (water sends most
      light on in the way it came), less where the car stands in between, and the red light at the back of the car. In the world, colours 0..1 and more */
   const byLamp = [], toCar = new THREE.Matrix4(), q = new V3(), e = new V3();
+  let redness = 0;
   function lightSpray({ place, look, tone, lamps: all }, eye, focus, carRoot, red) {
     byLamp.length = 0; toCar.copy(carRoot.matrixWorld).invert(); all.value.set(1, 1, 1);
     for (const l of lamps) if (l.power > 1000 && Math.abs(l.p.x - focus.x) + Math.abs(l.p.z - focus.z) < 260) byLamp.push({ l, power: l.power, own: q.copy(l.p).applyMatrix4(toCar).toArray(), edge: Math.cos(l.angle), full: Math.cos(l.angle * (1 - l.penumbra)) });
@@ -169,7 +170,8 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
         let sum = 0; side.set(0, 0, 0); for (const l of lamps) if (l.e > 0) { sum += l.e; side.addScaledVector(l.dir, -l.e); }
         smoke.cloud.lamps.value.set(1, 0.95, 0.87).multiplyScalar((sum + SOFT + 0.15) / Math.PI); smoke.cloud.from.value.copy(side.normalize());
       }
-      if (spray.any) lightSpray(spray.cloud, camera.position, focus, carRoot, blink ? 1 : 0);
+      redness += ((blink ? 1 : 0) - redness) * Math.min(1, dt * 6);   /* the light flashes, but the cloud behind the car, which can fill a good part of the picture, only pulses */
+      if (spray.any) lightSpray(spray.cloud, camera.position, focus, carRoot, redness);
       glow.intensity = lerp(0.12, 0.8, wEra);   /* from far above the roofs of the city would be black */
       if (wEra < 1) reflections.update(dt, focus);
     }

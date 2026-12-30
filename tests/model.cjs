@@ -14,8 +14,9 @@ const { launch2d, open } = require('./_page.cjs');
     }
     const out = { laps, top: Math.round(c.top) + ' km/h', peakLateral: c.peakLat.toFixed(2) + ' g', peakBraking: c.peakBrk.toFixed(2) + ' g', bigStops: brakes.slice(0, 3),
       longStraight: Math.round(F1.longStraight.s0) + ' m', bigStopsAt: F1.bigStops.map(Math.round), arrivals: {} };
-    const MOMENT = { corners: () => Math.abs(c.aT) > 3.6 * 9.81, straight: () => c.aeroOpen, braking: () => c.brk > 0.3 && c.v > 75 };
+    const MOMENT = { corners: () => Math.abs(c.aT) > 3.6 * 9.81, straight: () => c.aeroOpen, braking: () => c.brk > 0.3 && c.v > 75, rain: () => c.v > 61 };
     for (const [id, now] of Object.entries(MOMENT)) {
+      if (id === 'rain') { F1.weather.wet = 1; for (let k = 0; k < 9000 && c.laps.filter(x => x.wet).length < 2; k++) F1.simStep(0.02); out.wetLap = c.laps[0].time.toFixed(3) + ' s'; }   /* last: the road stays wet */
       const d = document.getElementById(id).dataset, waits = []; let jumps = 0;
       for (let n = 0; n < 40; n++) {
         for (let k = 0; k < 250 + n * 163; k++) F1.simStep(0.01);

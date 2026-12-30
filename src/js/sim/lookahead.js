@@ -1,6 +1,6 @@
 import { F1, $, lerp, reduce } from '../core.js';
 import { N, kap, L, idxAt } from './track.js';
-import { PH, aAcc, aBrk, envAt, car, pit, pitIn, pitOut, LANE, simStep } from './physics.js';
+import { PH, aAcc, aBrk, envAt, gripAt, car, pit, pitIn, pitOut, LANE, simStep } from './physics.js';
 import { lane } from './pit-lane.js';
 
 /* ---------- look-ahead: when is the next straight, braking zone or fast corner? ---------- */
@@ -11,10 +11,10 @@ function predict(test, maxT, minT = 0, now = false) {
   let s = car.s, v = car.v, t = 0, prev = true;
   const h = 0.02;
   while (t < maxT) {
-    const v0 = v;
-    let nv = v0 + aAcc(v0) * h;
+    const v0 = v, gr = gripAt(s);
+    let nv = v0 + aAcc(v0, gr) * h;
     const lim = envAt(s + v0 * h);
-    if (nv > lim) nv = Math.max(lim, v0 - aBrk(v0) * h);
+    if (nv > lim) nv = Math.max(lim, v0 - aBrk(v0, gr) * h);
     s += (v0 + nv) / 2 * h; v = nv; t += h;
     const hit = test(s, v, (nv - v0) / h);
     if (hit && (now || !prev) && t >= minT) return t;
@@ -58,9 +58,10 @@ const BRKZ = (() => {
 F1.bigStops = BRKZ;
 /* the moment each of these chapters is about, as a test for predict() */
 const EV = {
-  straight: (s, v, a) => v > 58 && a > aAcc(v) * 0.9 && Math.abs(kAt(s)) < 1 / 650 && envAt(s + 140) > v * 0.98,   /* Straight Mode, as in physics.js */
+  straight: (s, v, a) => v > 58 && a > aAcc(v, gripAt(s)) * 0.9 && Math.abs(kAt(s)) < 1 / 650 && envAt(s + 140) > v * 0.98,   /* Straight Mode, as in physics.js */
   braking: s => BRKZ.some(b => ((s - b) % L + L) % L < 12),
-  corners: (s, v) => v * v * Math.abs(kAt(s)) > 3.6 * PH.g
+  corners: (s, v) => v * v * Math.abs(kAt(s)) > 3.6 * PH.g,
+  rain: (s, v) => v > 61   /* where the spray is large */
 };
 const passing = place => s => ((s - place) % L + L) % L < 12;
 /* time until the car next drives past a place of the lap, no sooner than minT */
@@ -74,9 +75,9 @@ function skip(t) { while (t > 1e-6) { const h = Math.min(0.02, t); simStep(h); t
 const SOON = 12, SETTLED = 2.5;   /* seconds: how long the visitor may wait, and until the camera has arrived */
 function arrive(id, place, lead = 1) {
   if (!EV[id] || car.mode !== 'race') return false;
-  pitOut();
+  const inLane = pit.on; pitOut();
   const wait = predict(EV[id], 140, SETTLED, true);
-  if (wait < SOON) return false;
+  if (wait < SOON) { if (inLane) flash(); return false; }   /* out of the pit lane is a jump too */
   const there = timeTo(place, lead), then = predict(EV[id], 280, there + 1, true) - there;
   if (!isFinite(there) || wait < then + 5) return false;
   skip(there - lead); flash();

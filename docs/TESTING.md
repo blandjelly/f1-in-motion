@@ -67,7 +67,7 @@ simulation runs in slow motion, which says nothing about real performance.
 | `tests/interactions.cjs` | keyboard and mouse: autopilot, chapters reached by hand, the reaction game that starts the car, links, the no-3D message |
 | `tests/model.cjs` | lap times, top speed, g-forces, how long a visitor who scrolls waits for the moment of a chapter |
 | `tests/autopilot.cjs` | the whole autopilot run on a clock of its own: order, reading times, where each chapter begins, no jumps (`order=b` for the other order) |
-| `tests/pit.cjs` | the pit stop: once per visit, 2.1 s, speed limit, dashboard, back to the track, what cancels it |
+| `tests/pit.cjs` | the pit stop: once per visit, 2.1 s, speed limit, dashboard, back to the track, what cancels it; the rain that begins there: when it starts and ends, tyres, grip |
 | `tests/gpu.cjs` | screenshots and frame rate of every chapter on the graphics card |
 | `tests/motion.cjs` | flicker and smearing in motion, frame by frame, on the graphics card |
 | `tests/depth.cjs` | surfaces too close together that flicker from far away, and whether the near plane cuts something off, on the graphics card |

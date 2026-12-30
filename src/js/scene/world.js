@@ -120,7 +120,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     const n = view.n, ps = clamp(view.ps, 0, n - 1), w = id => { const k = view.ids.indexOf(id); return k < 0 ? 0 : clamp(1 - Math.abs(ps - k) * 1.4, 0, 1); };
     const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex'), glow = car.temps.map(T => discGlow(T, w('braking')));
     const steer = clamp(Math.atan(3.4 * tr.k) * 1.4, -0.4, 0.4);
-    mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen, glow, smoke.lock);
+    mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen && (car.partial ? 'front' : true), glow, smoke.lock);
     const { wet, rain } = F1.weather; T.wet.value = wet; T.clock.value = t % 600;
     const blink = (car.light || wet > 0.5) && Math.floor(t * 8) % 2 === 0;
     mainCar.setRain(blink);
