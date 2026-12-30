@@ -2,5 +2,11 @@
 body.ready .load{opacity:0;pointer-events:none}
 body.cutaway .hud,body.cutaway .load{opacity:0}
 body.cutaway .ch.wide .pan{max-height:calc(100vh - calc(100px*var(--s)))}
+.finish .pan,footer{transition:opacity .9s}
+body.film .finish .pan:not(:focus-within),body.film footer{opacity:0;pointer-events:none}
+.endtest{position:fixed;left:50%;bottom:calc(18px*var(--s));transform:translateX(-50%);z-index:30;display:none;gap:calc(6px*var(--s)) calc(16px*var(--s));flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw;padding:calc(10px*var(--s)) calc(14px*var(--s));background:var(--panel);border:calc(1px*var(--s)) solid var(--line);border-radius:calc(12px*var(--s))}
+body.cutaway .endtest.here{display:flex}
+.endtest div{display:flex;align-items:center;gap:calc(6px*var(--s));font-size:calc(13px*var(--s));color:var(--mute)}
+.endtest .ghost[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .toast{position:fixed;left:50%;top:calc(76px*var(--s));transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);font:600 calc(14px*var(--s)) Barlow;padding:calc(9px*var(--s)) calc(16px*var(--s));border-radius:calc(999px*var(--s));opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.show{opacity:1}

@@ -1,7 +1,8 @@
 import { F1, $, $$, clamp } from '../core.js';
 import { car, pit, newWeather } from '../sim/physics.js';
 import { weather, setRain, weatherStep } from '../sim/weather.js';
-import { arrive, flash, pitStop, pitLeave } from '../sim/lookahead.js';
+import { arrive, flash, pitStop, pitLeave, finishLap } from '../sim/lookahead.js';
+import { ending, TEXT, end } from '../sim/ending.js';
 import { start, skipStart, startSequence, onGrid, loaded } from './start-lights.js';
 import { AP, glideTo, dwellAt } from './autopilot.js';
 import { rxShow } from './reaction-game.js';
@@ -39,7 +40,7 @@ function scrollP() {
 }
 /* The pit stop happens once per visit: about halfway into the chapter, from either side, the picture cuts to the car coming down
    the pit lane. Going back to Power before it is over cuts to the track again. A glide that only passes by starts nothing. */
-const PIT = chapter('pit'), LAUNCH = chapter('launch'), RAIN = chapter('rain');
+const PIT = chapter('pit'), LAUNCH = chapter('launch'), RAIN = chapter('rain'), FINISH = chapter('finish');
 let pitArmed = true;
 function pitChapter() {
   const away = view.ps - PIT, passing = AP.mode === 'glide' && Math.abs(AP.to - anchors[PIT]) > 8;
@@ -83,12 +84,21 @@ function arrivals(dt) {
   if (i > LAUNCH) skipStart();   /* whoever scrolls past the start does not wait for the lights in front of a parked car */
   if (away > 0.2 && (AP.hand || !AP.on)) arrive(secs[i].id, +(secs[i].dataset.hand || secs[i].dataset.from));
 }
+/* The ending: halfway into Finish the picture cuts to the last metres of the lap. The panel waits until the car has crossed the line, except without 3D or
+   when the visitor wants no motion: then it is there at once */
+let finArmed = true;
+function endingChapter() {
+  const away = FINISH - view.ps, passing = AP.mode === 'glide' && Math.abs(AP.to - anchors[FINISH]) > 8;
+  if (away > 0.55) { finArmed = true; if (ending.on) { end(); if (!passing) flash(); } }
+  else if (finArmed && loaded() && away < 0.5 && !passing) { finArmed = false; skipStart(); finishLap(); }
+  document.body.classList.toggle('film', ending.on && ending.line < TEXT && !F1.reduce && !!F1.ready3d);
+}
 let activeCh = -1;
 function updateView(dt, now) {
   view.p = scrollP();
   view.ps += (view.p - view.ps) * Math.min(1, dt * 5);
   if (Math.abs(view.p - view.ps) < 0.0005) view.ps = view.p;
-  pitChapter(); arrivals(dt);
+  pitChapter(); arrivals(dt); endingChapter();
   const a = Math.round(view.p);
   if (a !== activeCh) { activeCh = a; document.body.classList.toggle('cutaway', secs[a].classList.contains('wide') || secs[a].classList.contains('finish')); if (secs[a].id === 'reflex' && start.st === 'idle') rxShow('ready'); railBtns.forEach((b, i) => { b.classList.toggle('on', i === a); b.classList.toggle('past', i < a); if (i === a) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); }
 }

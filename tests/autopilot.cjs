@@ -1,5 +1,5 @@
 // The autopilot from the grid to the end, without 3D and on a clock of its own: about 7 minutes of film in well under one. Prints when each chapter begins and
-// where the car is, and checks the order, that every text can be read, that each chapter begins at its place (data-from) and that the car never jumps, except into Pit stop.
+// where the car is, and checks the order, that every text can be read, that each chapter begins at its place (data-from) and that the car never jumps, except into Pit stop and into the ending in Finish.
 // Exits with 1 if a check fails.
 // Usage: node tests/autopilot.cjs [src]
 const { launch2d, open } = require('./_page.cjs');
@@ -33,7 +33,7 @@ const check = (what, ok, got) => { if (!ok) bad++; console.log(ok ? 'ok    ' : '
     if (x.end - x.t < dwell - 0.5 || x.end - x.t > dwell + 25) check(`${id} stays long enough and not a lap too long`, false, x);
     if (from && id !== 'pit' && Math.abs(x.s - from) > 90) check(`${id} begins at its place`, false, x);
   }
-  check('the car jumps only into Pit stop, and there only a little', jumps.every(j => j.in === 'pit' && Math.abs(j.to - j.from) < 60), jumps);
+  check('the car jumps only into Pit stop, there only a little, and once into Finish', jumps.every(j => (j.in === 'pit' && Math.abs(j.to - j.from) < 60) || (j.in === 'finish' && Math.abs(j.to - 3130) < 60)) && jumps.filter(j => j.in === 'finish').length <= 1, jumps);
   check('no console errors', !errors.length, errors);
   await b.close(); process.exitCode = bad ? 1 : 0;
 })();

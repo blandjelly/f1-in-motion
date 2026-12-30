@@ -3,6 +3,7 @@ import { ui } from '../state.js';
 import { N, kap, ds, cum, L, idxAt, at } from './track.js';
 import { lane } from './pit-lane.js';
 import { weather, setRain, gripIn } from './weather.js';
+import { ending, crossed, endingStep, rollOut } from './ending.js';
 
 /* ---------- physics: quasi-steady point mass ---------- */
 const PH = { g: 9.81, m: 850, rho: 1.225, CdA: 1.32, ClA: 3.9, mu: 1.62, P: 760000, trac: 1.06 };
@@ -100,7 +101,8 @@ resetCar();
 function launchCar() { car.mode = 'race'; car.t = 0; car.lapT = 0; }
 
 function lapDone() {
-  if (car.lap > 0 && car.secT[0] != null && car.secT[1] != null) {
+  const over = ending.line >= 0; crossed(car.v);   /* over: a lap after the flag does not count */
+  if (!over && car.lap > 0 && car.secT[0] != null && car.secT[1] != null) {
     car.secT[2] = car.t - car.secStart;
     const time = car.secT[0] + car.secT[1] + car.secT[2];
     const rec = { n: car.lap + car.lapOff, sec: car.secT.slice(), time, wet: car.wetLap, best: false, cls: ['y', 'y', 'y'] };
@@ -134,12 +136,13 @@ function simStep(dt) {
   const n = Math.max(1, Math.ceil(dt / 0.005)), h = dt / n;
   let aSum = 0;
   if (!pit.on) pit.gone += dt;
+  endingStep(dt);
   for (let k = 0; k < n; k++) {
     const v0 = car.v;
     if (pit.on) { laneStep(h); car.t += h; car.lapT += h; aSum += (car.v - v0) / h; continue; }
     const gr = gripAt(car.s);
     let v = v0 + aAcc(v0, gr) * h;
-    const lim = envAt(car.s + v0 * h);
+    const lim = Math.min(envAt(car.s + v0 * h), rollOut(car.s, v0, h));
     if (v > lim) v = Math.max(lim, v0 - aBrk(v0, gr) * h);
     const s0 = car.s;
     car.s += (v0 + v) / 2 * h;

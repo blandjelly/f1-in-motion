@@ -2,6 +2,7 @@ import { F1, $, lerp, reduce } from '../core.js';
 import { N, kap, L, idxAt } from './track.js';
 import { PH, aAcc, aBrk, envAt, gripAt, car, pit, pitIn, pitOut, LANE, simStep } from './physics.js';
 import { lane } from './pit-lane.js';
+import { FROM, begin, end } from './ending.js';
 
 /* ---------- look-ahead: when is the next straight, braking zone or fast corner? ---------- */
 const kAt = s => { const [i, f] = idxAt(s); return lerp(kap[i], kap[(i + 1) % N], f); };
@@ -92,7 +93,13 @@ function pitStop() {
   if (((car.s - LANE_S) % L + L) % L > 150) { const t = timeTo(LANE_S); if (!isFinite(t)) return; skip(t); }
   pitIn(); flash();
 }
+/* the ending: fast-forward to the run-up to the last corner */
+function finishLap() {
+  end(); pitOut();
+  const t = timeTo(FROM); if (isFinite(t)) skip(t);
+  begin(); flash();
+}
 function pitLeave() { if (pit.on) { pitOut(); flash(); } }
 F1.pitStop = pitStop;
 
-export { kAt, predict, timeTo, EV, arrive, flash, pitStop, pitLeave };
+export { kAt, predict, timeTo, EV, arrive, flash, pitStop, pitLeave, finishLap };

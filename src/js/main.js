@@ -7,7 +7,8 @@
 import { F1, $ } from './core.js';
 import './sim/track.js';
 import './sim/weather.js';
-import { simStep } from './sim/physics.js';
+import { car, simStep } from './sim/physics.js';
+import { tempo } from './sim/ending.js';
 import './sim/lookahead.js';
 import './ui/launch-chart.js';
 import './ui/eras.js';
@@ -18,6 +19,7 @@ import { apStep } from './ui/autopilot.js';
 import './ui/reaction-game.js';
 import { sndStep } from './ui/sound.js';
 import './ui/graphics.js';
+import './ui/ending-test.js';
 
 /* ---------- 3D fallback ---------- */
 F1.no3d = () => {
@@ -35,12 +37,13 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
-  simStep(dt);
+  const slow = dt * tempo(car.s, F1.track.L);   /* time in the scene; the page itself keeps its own */
+  simStep(slow);
   updateView(dt, now);
   apStep(now);
   hud(now);
-  if (F1.render) { try { F1.render(dt, now / 1000); } catch (e) { console.error(e); F1.render = null; } }
-  sndStep(dt);
+  if (F1.render) { try { F1.render(slow, now / 1000); } catch (e) { console.error(e); F1.render = null; } }
+  sndStep(slow);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

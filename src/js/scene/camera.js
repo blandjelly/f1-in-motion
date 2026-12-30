@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { V3, W3, clamp, lerp, sstep } from './util.js';
 import { CAMERA as PIT } from './pit-layout.js';
 import { SHIFT, SHOTS } from './shots.js';
+import { endingShots } from './ending-shots.js';
 
 /* ---------- camera rig: one pose per chapter, blended while scrolling ---------- */
 export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
@@ -75,6 +76,7 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
     rel(VIA.p, -5, 0, 2.5).lerp(eye.p, k); rel(VIA.t, 6, 0, 0.8).lerp(eye.t, k);
     around(out.p, VIA.p, g); out.t.lerp(VIA.t, g);
   }
+  const finish = endingShots({ TR, F1, P, rel, around, mainCar });
   function pose(id, o, t) {
     o.sh = SHIFT; o.sv = 0;
     switch (id) {
@@ -94,7 +96,8 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
       case 'rain': still(o, SHOTS.rain); break;
       case 'eras': o.p.copy(ERA.p); o.t.copy(OVER.t); o.fov = 45; o.sh = ERA.sh; o.sv = ERA.sv; break;
       case 'reflex': mainCar.body.updateMatrixWorld(); o.p.set(...mainCar.onboard.p); mainCar.body.localToWorld(o.p); o.t.set(...mainCar.onboard.t); o.t.y = lerp(SHOTS.reflex.grid, o.t.y, car.mode === 'grid' ? 0 : sstep(0, 2.5, car.t)); mainCar.body.localToWorld(o.t); o.fov = 72; break;
-      default: {   /* finish */
+      default: {   /* finish: the ending; without it (while the page loads) around the car */
+        if (F1.ending.on) { rig.follow = finish(o); o.sh = SHIFT * o.shift; break; }
         const a = t * 0.16; o.p.copy(P).addScaledVector(Fw, Math.cos(a) * 12).addScaledVector(Lw, Math.sin(a) * 12).addScaledVector(Up, 4.2); rel(o.t, 0, 0, 0.5); o.fov = 38; }
     }
   }
@@ -109,11 +112,15 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
     /* once the car is in the pit lane, the picture has cut to it: no way back towards the shot of Power until it is out */
     cutIn = F1.pit.on ? 1 : F1.pit.gone > 100 ? 0 : Math.max(0, cutIn - Math.max(0, t - tLast) / 1.5); tLast = t;
     if (next === 'pit') f = Math.max(f, sstep(0, 1, cutIn));
+    /* the way from Eras to Finish is a cut (endingChapter() in ui/scroll.js): until then the camera only begins to come down */
+    if (next === 'finish') f = F1.ending.on ? 1 : 0;
     pose(id, PA, t);
+    if (next === 'finish' && !f) PA.p.lerp(PA.t, 0.16 * sstep(0, 0.6, ps - i));
     let offX = sides[i] * PA.sh, offY = PA.sv;
     if (f > 0.0001 && i + 1 < n) {
       pose(next, PB, t);
-      if (up) crane(PA, PB, f);
+      if (next === 'finish') { PA.p.copy(PB.p); PA.t.copy(PB.t); }
+      else if (up) crane(PA, PB, f);
       else if (id === 'eras') { crane(PB, PA, 1 - f); PA.p.copy(PB.p); PA.t.copy(PB.t); }
       else if (next === 'reflex') cockpit(PA, PB, f);
       else if (id === 'reflex') { cockpit(PB, PA, 1 - f); PA.p.copy(PB.p); PA.t.copy(PB.t); }
