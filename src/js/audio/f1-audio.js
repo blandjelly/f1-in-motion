@@ -7,6 +7,7 @@ export const VOICES = {
   raw: { jitter: 0.45, steep: 0.9, body: 0.35, grit: 0.3, low: 1, high: 1, level: 0.87 },
   sharp: { jitter: 0.4, steep: 1.7, body: 0.25, grit: 0.4, low: -2, high: 4, level: 0.75 },
   deep: { jitter: 0.55, steep: 0.6, body: 0.5, grit: 0.25, low: 5, high: -3, level: 0.90 },
+  v10: { engine: 'v10', jitter: 0.4, steep: 1.1, body: 0.3, grit: 0.22, low: 0, high: 2, level: 0.87 },   // the ghost of 2004
   classic: { jitter: 0, steep: 0, body: 0, grit: 0, low: 0, high: 0, level: 1 },
 };
 const DEFAULTS = {
@@ -81,13 +82,17 @@ export class F1Audio {
     if (this.on) this.master.gain.setTargetAtTime(volume, t, 0.05);
   }
 
+  // Another car is heard from now on: a voice from VOICES and its gearbox (see drivetrain.js); without them the page's own
+  play(voice = DEFAULTS.voice, box) { this.drive.use(box); this.set({ voice }); }
+
   // After teleporting the car: clears history so the jump causes no false Doppler
   reset(car) { this.hist.length = 0; this.drive.reset(car); }
 
   /* Every frame, after placing the camera:
      position, forward - { x, y, z } in the 3D world (forward normalized), car - the simulation's F1.car,
-     ride: 0 = trackside camera, 1 = camera moves with the car (no Doppler), weather: the simulation's F1.weather */
-  update(dt, { position: p, forward: f, car, camera, ride = 0, weather = DRY }) {
+     ride: 0 = trackside camera, 1 = camera moves with the car (no Doppler), weather: the simulation's F1.weather,
+     rideMax: instead of the option of that name */
+  update(dt, { position: p, forward: f, car, camera, ride = 0, weather = DRY, rideMax = this.opt.rideMax }) {
     const speed = car.v;
     this.drive.update(dt, car); this.time += dt;
     const m = this.opt.metersPerUnit, now = this.time, h = this.hist;
@@ -98,8 +103,8 @@ export class F1Audio {
     const e = camera.matrixWorld.elements, own = h[h.length - 1];
     let cx = e[12] * m, cy = e[13] * m, cz = e[14] * m;
     const far = Math.hypot(own.x - cx, own.y - cy, own.z - cz);
-    if (ride >= 0.5 && far > this.opt.rideMax) {
-      const k = this.opt.rideMax / far; cx = own.x + (cx - own.x) * k; cy = own.y + (cy - own.y) * k; cz = own.z + (cz - own.z) * k;
+    if (ride >= 0.5 && far > rideMax) {
+      const k = rideMax / far; cx = own.x + (cx - own.x) * k; cy = own.y + (cy - own.y) * k; cz = own.z + (cz - own.z) * k;
     }
     const dist = q => Math.hypot(q.x - cx, q.y - cy, q.z - cz);
     // The sound heard now was emitted earlier: find where the car was then.

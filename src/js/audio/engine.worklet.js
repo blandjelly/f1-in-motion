@@ -1,4 +1,4 @@
-// Car sound synthesis (V6 turbo + MGU-K, tyres on a dry or wet road), its propagation to the camera, and the rain around the listener.
+// Car sound synthesis (V6 turbo + MGU-K or V10, tyres on a dry or wet road), its propagation to the camera, and the rain around the listener.
 // Runs on the audio thread. Don't import this file: index.html names it and f1-audio.js loads it.
 
 const TAU = Math.PI * 2;
@@ -50,6 +50,19 @@ function bodyImpulse(fs) {
   return h.map(v => v / Math.sqrt(e));
 }
 
+// The engines. off: when each cylinder fires, in degrees of the 720 of a cycle, in the order of firing, the banks in turn; trim: how loud each one is;
+// headers, tail: length of the pipes, in seconds; form: resonances [Hz, Q, dB]; open: how much of the highs gets through with the throttle closed, with load, with boost [Hz];
+// calm: how uneven the firings are, 1 as in the V6; over: how loud it stays with the throttle closed; hybrid: turbo and MGU-K are there.
+export const ENGINES = {
+  // 90-degree V6, 3 crankpins: firing intervals alternate between 90 and 150 degrees.
+  // This unevenness gives the V6 its rough character instead of a pure tone.
+  v6: { off: [0, 90, 240, 330, 480, 570], trim: [1, 0.93, 1.05, 0.97, 0.95, 1.06], headers: [0.00135, 0.00148], tail: 0.0031,
+    form: [[420, 1.1, 4], [1250, 1.3, 6], [2900, 1.2, 5]], open: [1500, 5200, 1200], calm: 1, over: 0.22, hybrid: true },
+  // 90-degree V10, 5 crankpins: 90 and 54 degrees in turn. At 18,000 rpm that is 1,500 firings a second, and each bank alone sings at half of that, evenly: the scream.
+  v10: { off: [0, 90, 144, 234, 288, 378, 432, 522, 576, 666], trim: [1, 0.97, 1.03, 0.98, 1.01, 0.96, 0.99, 1.04, 0.97, 1.02], headers: [0.00062, 0.00066], tail: 0.0017,
+    form: [[780, 1.0, 5], [1700, 1.1, 5], [3600, 1.0, 4]], open: [3200, 8200, 0], calm: 0.45, over: 0.36, hybrid: false },
+};
+
 export class EngineSynth {
   constructor(fs) {
     this.fs = fs;
@@ -59,22 +72,13 @@ export class EngineSynth {
     // jitter: variation between firings, steep: wave steepening (rasp), body: resonance,
     // grit: roughness and noise, low/high: EQ [dB], level: loudness matching
     this.voice = { jitter: 0, steep: 0, body: 0, grit: 0, low: 0, high: 0, level: 1 };
-    this.dt = new Float64Array(6); this.shape = new Float64Array(6).fill(1); this.armed = new Uint8Array(6);
     this.st = new Float32Array(256); this.si = 0;
     this.ir = bodyImpulse(fs); this.irN = this.ir.length; this.hb = new Float32Array(this.irN * 2); this.hi = 0;
     this.eqL = new Biquad(); this.eqH = new Biquad(); this.rough = new Biquad().set('bp', 170, 0.5, fs);
     this.air2 = new Biquad().set('bp', 5200, 0.6, os); this.fm = 0;
     this.mix = { exhaust: 1, turbo: 1, mguk: 1, air: 1 };
-    // 90-degree V6, 3 crankpins: firing intervals alternate between 90 and 150 degrees.
-    // This unevenness gives the V6 its rough character instead of a pure tone.
-    this.off = [0, 90, 240, 330, 480, 570].map(d => d / 720);
-    this.trim = [1, 0.93, 1.05, 0.97, 0.95, 1.06];
-    this.amp = new Float64Array(6); this.last = new Float64Array(6).fill(1); this.pop = new Float64Array(6);
-    this.cyc = 0;
-    this.headers = [new Pipe(0.00135, 0.55, 0.55, os), new Pipe(0.00148, 0.55, 0.55, os)];
-    this.tail = new Pipe(0.0031, 0.42, 0.4, os);
+    this.cyc = 0; this.fade = 1; this.name = this.next = ''; this.build('v6');
     this.turboLP = new Biquad();
-    this.form = [new Biquad().set('pk', 420, 1.1, os, 4), new Biquad().set('pk', 1250, 1.3, os, 6), new Biquad().set('pk', 2900, 1.2, os, 5)];
     this.dec = [new Biquad().set('lp', fs * 0.4, 0.54, os), new Biquad().set('lp', fs * 0.4, 1.31, os)];
     this.hiss = new Biquad().set('bp', 3400, 0.8, os);
     this.dcx = this.dcy = 0;
@@ -86,7 +90,19 @@ export class EngineSynth {
     this.ex = 0; this.me = 0; this.ai = 0; this.n = 0;
   }
 
-  setVoice(v) {
+  build(name) {
+    const { os } = this, k = this.kind = ENGINES[name], n = this.cyl = k.off.length; this.name = this.next = name;
+    this.off = k.off.map(d => d / 720); this.trim = k.trim;
+    this.dt = new Float64Array(n); this.shape = new Float64Array(n).fill(1); this.armed = new Uint8Array(n);
+    this.amp = new Float64Array(n); this.last = new Float64Array(n).fill(1); this.pop = new Float64Array(n);
+    this.headers = k.headers.map(t => new Pipe(t, 0.55, 0.55, os)); this.tail = new Pipe(k.tail, 0.42, 0.4, os);
+    this.form = k.form.map(([f, q, db]) => new Biquad().set('pk', f, q, os, db));
+  }
+
+  // `engine`: a name from ENGINES. Another engine comes in after a short fade, with its voice.
+  setVoice({ engine = 'v6', ...v }) {
+    if (engine !== this.name) { this.next = engine; this.later = v; return; }
+    this.next = engine; this.later = null;
     Object.assign(this.voice, v);
     this.eqL.set('pk', 230, 0.6, this.fs, this.voice.low); this.eqH.set('pk', 3600, 0.5, this.fs, this.voice.high);
   }
@@ -94,16 +110,16 @@ export class EngineSynth {
   fire(c) { // new firing in cylinder c: random cycle-to-cycle variation brings the sound to life
     const { load, cut, boost } = this.s;
     const on = load * (1 - cut);
-    const jitter = 0.05 + 0.3 * (1 - on) + 0.16 * this.voice.jitter;
-    this.shape[c] = Math.exp(this.voice.jitter * 0.4 * (Math.random() * 2 - 1));
-    this.amp[c] = (0.22 + 0.78 * on) * this.trim[c] * (1 + jitter * (Math.random() * 2 - 1));
+    const jitter = (0.05 + 0.3 * (1 - on) + 0.16 * this.voice.jitter) * this.kind.calm;
+    this.shape[c] = Math.exp(this.voice.jitter * this.kind.calm * 0.4 * (Math.random() * 2 - 1));
+    this.amp[c] = (this.kind.over + (1 - this.kind.over) * on) * this.trim[c] * (1 + jitter * (Math.random() * 2 - 1));
     // Unburnt fuel in a hot exhaust: pops on lift-off and on gear changes
     const p = cut > 0.5 ? 0.45 : on < 0.12 && this.s.rpm > 6500 ? 0.035 + 0.05 * boost : 0;
     this.pop[c] = Math.random() < p ? 0.5 + Math.random() * 0.9 : 0;
   }
 
   step() { // one sample; result in this.ex / me / ai
-    const { t, s, fs, voice: vo } = this;
+    const { t, s, fs, voice: vo, cyl, kind } = this;
     if ((this.n++ & 15) === 0) {
       const k = 16 / fs, e = (tau) => 1 - Math.exp(-k / tau);
       s.load += (t.load - s.load) * e(0.018); s.boost += (t.boost - s.boost) * e(0.05);
@@ -120,8 +136,13 @@ export class EngineSynth {
       this.drift += (Math.random() * 2 - 1 - this.drift) * e(0.03);
       if (t.load < 0.2 && this.prevLoad >= 0.2 && s.boost > 0.4) this.dump = s.boost;
       this.prevLoad = t.load; this.dump *= Math.exp(-k / 0.11);
-      this.turboLP.set('lp', 1500 + 5200 * s.load * (1 - 0.6 * s.cut) + 1200 * s.boost, 0.75, this.os);
+      this.turboLP.set('lp', kind.open[0] + kind.open[1] * s.load * (1 - 0.6 * s.cut) + kind.open[2] * s.boost, 0.75, this.os);
       this.whF = 2700 + 4600 * s.boost; this.whNoise.set('bp', this.whF, 9, fs);
+      if (this.next !== this.name || this.fade < 1) { // 50 ms down, the other engine, 50 ms up
+        this.fade += this.next !== this.name ? -k / 0.05 : k / 0.05;
+        if (this.fade <= 0) { this.fade = 0; this.build(this.next); if (this.later) this.setVoice({ engine: this.name, ...this.later }); s.rpm = this.rpm1 = t.rpm; s.load = t.load; s.boost = t.boost; this.dump = 0; }
+        this.fade = Math.min(1, this.fade);
+      }
     }
     const kr = 1 - Math.exp(-1 / (0.009 * fs));
     this.rpm1 += (t.rpm - this.rpm1) * kr; s.rpm += (this.rpm1 - s.rpm) * kr;
@@ -134,10 +155,10 @@ export class EngineSynth {
       this.cyc += inc; if (this.cyc >= 1) this.cyc -= 1;
       const bank = [0, 0]; let env = 0;
       const nz = Math.random() * 2 - 1;
-      for (let c = 0; c < 6; c++) {
+      for (let c = 0; c < cyl; c++) {
         let ph = this.cyc - this.off[c] - this.dt[c]; if (ph < 0) ph += 1;
         // Combustion never starts at exactly the same moment
-        if (ph > 0.5 && ph < 0.9) { if (!this.armed[c]) { this.armed[c] = 1; this.dt[c] = vo.jitter * 0.0042 * (Math.random() + Math.random() + Math.random() - 1.5); } }
+        if (ph > 0.5 && ph < 0.9) { if (!this.armed[c]) { this.armed[c] = 1; this.dt[c] = vo.jitter * kind.calm * 0.0042 * (Math.random() + Math.random() + Math.random() - 1.5); } }
         else if (ph < 0.4) this.armed[c] = 0;
         if (ph < this.last[c]) this.fire(c);
         this.last[c] = ph;
@@ -170,7 +191,7 @@ export class EngineSynth {
     }
     if (vo.grit) out *= 1 + clamp(this.rough.run(Math.random() * 2 - 1) * 2.5 * vo.grit, -0.5, 0.5);
     out = this.eqH.run(this.eqL.run(out)) * vo.level;
-    this.ex = out * (0.3 + 0.25 * s.load) * this.mix.exhaust;
+    this.ex = out * (0.3 + 0.25 * s.load) * this.mix.exhaust; if (this.fade < 1) this.ex *= this.fade;
 
     // --- TURBO, MGU-K, GEARBOX ---
     const w = Math.random() * 2 - 1;
@@ -183,7 +204,7 @@ export class EngineSynth {
     const mguk = (Math.sin(TAU * this.p2) * 0.6 + Math.sin(TAU * this.p3 + 0.6 * Math.sin(TAU * this.p2)) * 0.5) * (0.012 + 0.048 * s.harvest) * pure;
     this.p4 = (this.p4 + s.speed * 13.5 / fs) % 1;
     const gear = Math.sin(TAU * this.p4 + 0.8 * Math.sin(2 * TAU * this.p4)) * 0.02 * Math.min(1, s.speed / 40);
-    this.me = turbo * this.mix.turbo + (mguk + gear) * this.mix.mguk;
+    this.me = kind.hybrid ? turbo * this.mix.turbo + (mguk + gear) * this.mix.mguk : gear * this.mix.mguk;
 
     // --- TYRES AND AIR ---
     const v2 = (s.speed / 90) ** 2;
