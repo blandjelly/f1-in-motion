@@ -8,6 +8,7 @@ import { createOutput } from './post.js';
 import { loadCarModel } from './car-model.js';
 import { loadPitLane } from './pit-lane.js';
 import { loadEnvironment } from './environment.js';
+import { loadMarshal } from './marshal.js';
 import { loadGround } from './wear.js';
 import { download } from './util.js';
 
@@ -27,4 +28,4 @@ function loadCar(scene) {
 const loadLane = () => loadPitLane({ lane: 'assets/pit_lane_lite.glb', crew: 'assets/pit_crew_lite.glb', signal: 0.85, progress });
 const loadEnv = () => loadEnvironment({ file: 'assets/environment_lite.glb', look: { glow: 0.25, windows: 1.25, boards: 1.7, screens: 1.3, show: 0.9, fence: 0.3, ground: 1 }, progress });
 
-startScene({ createStage, kit, createLights, loadCar, loadLane, loadEnv, loadSurface: () => loadGround({ grain: 'assets/asphalt_lite.webp', grime: 'assets/grime_lite.webp' }), createOutput }).catch(err => { console.error(err); window.F1.no3d(); });
+startScene({ createStage, kit, createLights, loadCar, loadLane, loadEnv, loadSurface: () => loadGround({ grain: 'assets/asphalt_lite.webp', grime: 'assets/grime_lite.webp' }), loadFigure: () => loadMarshal({ file: 'assets/flag_marshal_lite.glb', progress }), createOutput }).catch(err => { console.error(err); window.F1.no3d(); });

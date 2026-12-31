@@ -4,6 +4,7 @@ import { startScene } from '../scene/world.js';
 import { loadCarModel } from '../scene/car-model.js';
 import { loadPitLane } from '../scene/pit-lane.js';
 import { loadEnvironment } from '../scene/environment.js';
+import { loadMarshal } from '../scene/marshal.js';
 import { loadGround } from '../scene/wear.js';
 import { createStage } from './stage.js';
 import { kit } from './kit.js';
@@ -39,5 +40,6 @@ startScene({
   loadLane,
   loadEnv,
   loadSurface: () => loadGround({ grain: 'assets/asphalt.webp', grime: 'assets/grime.webp' }),
+  loadFigure: () => loadMarshal({ file: 'assets/flag_marshal.glb', progress }),
   createOutput: (renderer, scene, camera, parts) => createOutput(renderer, scene, camera, night, stage.reflections, parts)
 }).catch(err => { console.error(err); F1.no3d(); });

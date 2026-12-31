@@ -1,9 +1,11 @@
 /* ---------- the parts of the scene with shaders of their own, for the ultra mode (WebGPU, TSL) ----------
    The same interface and look as js/scene/kit.js, where it is described. */
 import * as THREE from 'three/webgpu';
-import { attribute, cameraFar, cameraNear, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, exp, float, fog, fract, instancedBufferAttribute, max, mix, mod, modelViewMatrix, normalView, perspectiveDepthToViewZ, positionGeometry, positionLocal, positionView, positionViewDirection, screenUV, select, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
-import { AIR, SKY } from '../scene/sky.js';
-import { makeRnd } from '../scene/util.js';
+import { Fn, If, attribute, bool, cameraFar, cameraNear, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, exp, float, fog, fract, instancedBufferAttribute, int, max, mix, mod, modelViewMatrix, normalView, perspectiveDepthToViewZ, positionGeometry, positionLocal, positionView, positionViewDirection, screenUV, select, smoothstep, texture, uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
+import { AIR, SKY, puffPicture } from '../scene/sky.js';
+import { BODY, BURN, GOLD, JOINTS, POOL, TALL } from '../scene/fountains.js';
+import { FLASH, GLOW, HOT, NIGHT, RIBBON, RISE, THIN, WIND } from '../scene/fireworks.js';
+import { onTop } from '../scene/util.js';
 import { paint, surfaces } from './surfaces.js';
 
 const glowing = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
@@ -62,12 +64,7 @@ export const kit = {
   sprays: 1900,
   spray: n => kit.smoke(n, true),
   smoke(n, spray = false) {
-    const size = 128, c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(size, size), rnd = makeRnd(77); c.width = c.height = size;
-    const grid = [4, 8, 16, 32].map(m => ({ m, v: Float32Array.from({ length: m * m }, rnd) })), smooth = t => t * t * (3 - 2 * t);
-    const noise = (x, y) => grid.reduce((sum, { m, v }, k) => { const u = x * m, w = y * m, i = Math.floor(u), j = Math.floor(w), f = smooth(u - i), h = smooth(w - j), at = (a, b) => v[(b % m) * m + a % m]; return sum + 0.5 ** (k + 1) * ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - h) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * h); }, 0);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) img.data.set([255 * noise(x / size, y / size), 0, 0, 255], (y * size + x) * 4);
-    g.putImageData(img, 0, 0);
-    const cloud = new THREE.CanvasTexture(c); cloud.wrapS = cloud.wrapT = THREE.RepeatWrapping;
+    const cloud = puffPicture();
     const place = new Float32Array(n * 4), look = new Float32Array(n * 4), tone = new Float32Array(n * 4), at = [place, look, tone].map(a => new THREE.InstancedBufferAttribute(a, 4).setUsage(THREE.DynamicDrawUsage)), [P, K, C] = at.map(a => instancedBufferAttribute(a));
     const lamps = uniform(new THREE.Vector3(1, 1, 1)), from = uniform(new THREE.Vector3(0, 1, 0)), solid = texture(new THREE.DepthTexture(1, 1), screenUV);
     const material = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, fog: false }), look_ = varying(K), q = uv().sub(0.5).mul(2), r = q.length();
@@ -80,6 +77,93 @@ export const kit = {
     material.colorNode = varying(C).rgb.mul(lamps).mul(lit.mul(spray ? n1.mul(1.3).add(n2.mul(0.7)) : n2.mul(0.5).add(0.75)));
     const object = new THREE.Sprite(material); object.count = n; object.frustumCulled = false;
     return { object, place, look, tone, lamps, from, solid, touch() { for (const a of at) a.needsUpdate = true; } };
+  },
+  bursts(way, who, count) {
+    const data = Array.from({ length: count * 5 }, () => new THREE.Vector4(0, 0, 0, -9)), shell = uniformArray(data, 'vec4'), ribbon = new THREE.InstancedBufferGeometry(), at = [], index = [];
+    for (let k = 0; k < RIBBON; k++) { at.push(-1, k - 1, 0, 1, k - 1, 0); if (k) index.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2, k * 2 - 1, k * 2 + 1); }
+    ribbon.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); ribbon.setIndex(index); ribbon.setAttribute('way', new THREE.InstancedBufferAttribute(way, 4)); ribbon.setAttribute('who', new THREE.InstancedBufferAttribute(who, 4)); ribbon.instanceCount = who.length / 4;
+    const tint = varyingProperty('vec3', 'vTint'), on_ = varyingProperty('vec3', 'vAt'), hot = vec3(...HOT), P = cameraProjectionMatrix, V = cameraViewMatrix;
+    const material = new THREE.MeshBasicNodeMaterial({ ...glowing, side: THREE.DoubleSide, fog: false });
+    material.vertexNode = Fn(() => {
+      const W = attribute('way', 'vec4'), Q = attribute('who', 'vec4'), i = int(Q.x).mul(5).toVar(), [A, B, C, D, E] = [0, 1, 2, 3, 4].map(k => shell.element(i.add(k)).toVar()), side = positionGeometry.x, row = positionGeometry.y;
+      const t = A.w, v = row.div(RIBBON - 2).clamp(0, 1).toVar(), seed = Q.z, seed2 = fract(seed.mul(17.31)).toVar(), wide = V.mul(vec4(A.xyz, 1)).z.negate().mul(THIN).div(P.element(1).element(1)).toVar(), p = A.xyz.toVar(), go = vec3(0, 1, 0).toVar(), out = vec4(0, 0, 2, 1).toVar(), drawn = bool(false).toVar();
+      on_.assign(vec3(side, 1, 0)); tint.assign(vec3(0));
+      If(Q.w.greaterThan(2.5), () => {              /* on its way up */
+        If(t.lessThan(0).and(t.greaterThan(-RISE)), () => { const u = t.add(RISE).sub(v.mul(0.3)).div(RISE).clamp(0, 1).oneMinus().toVar(); p.y.mulAssign(u.mul(u).oneMinus()); tint.assign(hot.mul(1.5).mul(v.oneMinus().pow(2))); wide.mulAssign(0.8); drawn.assign(true); });
+      }).ElseIf(Q.w.greaterThan(1.5), () => {       /* the flash in the middle */
+        If(t.greaterThanEqual(0).and(t.lessThan(0.8)), () => { const q = vec2(side, v.mul(2).sub(1)).toVar(), c = V.mul(vec4(p, 1)).toVar(); c.xy.addAssign(q.mul(B.x).mul(exp(t.mul(-10)).mul(-0.3).add(0.5))); on_.assign(vec3(q, 1)); tint.assign(vec3(...FLASH).mul(exp(t.mul(-9))).mul(smoothstep(0.5, 0.8, t).oneMinus())); out.assign(P.mul(c)); });
+      }).Else(() => {
+        const life = B.y.mul(Q.y).toVar();
+        If(t.greaterThanEqual(0).and(t.lessThan(life)), () => {
+          const heart = Q.w.greaterThan(0.5), d = select(heart, W.xyz, W.xyz.mul(vec3(1, E.x, 1)).normalize()).toVar(), s = E.w.sin().toVar(), k = E.w.cos().toVar();
+          d.assign(vec3(d.x, k.mul(d.y).sub(s.mul(d.z)), s.mul(d.y).add(k.mul(d.z)))); s.assign(C.w.sin()); k.assign(C.w.cos()); d.assign(vec3(k.mul(d.x).sub(s.mul(d.z)), d.y, s.mul(d.x).add(k.mul(d.z))));
+          const reach = B.x.mul(W.w).mul(select(heart, D.w, 1)).toVar(), a = t.sub(v.mul(B.w.mul(seed2.mul(0.6).add(0.7)).min(t))).toVar(), slow = exp(E.y.negate().mul(a)).toVar();
+          p.addAssign(d.mul(reach).mul(slow.oneMinus()).add(vec3(...WIND).mul(a))); p.y.subAssign(B.z.mul(a.sub(slow.oneMinus().div(E.y)))); go.assign(d.mul(reach).mul(E.y).mul(slow)); go.y.subAssign(B.z.mul(slow.oneMinus()));
+          const left = t.div(life).oneMinus().toVar(), open = exp(E.y.negate().mul(t)).oneMinus().mul(2).min(1).pow(2).mul(smoothstep(0, 0.14, a));
+          const level = left.pow(0.8).mul(GLOW).mul(smoothstep(0, 0.3, left)).add(exp(t.mul(-6)).mul(3)).mul(open).mul(seed.mul(1.1).add(0.45)).mul(v.oneMinus().pow(1.6)).mul(E.z.mul(smoothstep(0.3, 0.55, left).oneMinus()).mul(t.mul(seed2.mul(10).add(14)).add(seed.mul(60)).sin().mul(0.5).add(0.5)).oneMinus());
+          tint.assign(mix(select(heart, D.xyz, C.xyz), hot, exp(a.mul(-6))).mul(level)); wide.mulAssign(seed.mul(0.4).add(0.8).mul(v.mul(0.6).oneMinus())); drawn.assign(true);
+        });
+      });
+      If(drawn, () => {
+        const c = V.mul(vec4(p, 1)).xyz.toVar(), to = V.mul(vec4(go, 0)).xyz.toVar(), way_ = to.xy.div(c.z).sub(c.xy.mul(to.z).div(c.z.mul(c.z))).toVar(); way_.assign(select(way_.length().greaterThan(1e-6), way_.normalize().negate(), vec2(0, 1)));   /* its way on the screen */
+        If(row.lessThan(0), () => { c.xy.addAssign(way_.mul(wide)); on_.y.assign(0); });
+        c.xy.addAssign(vec2(way_.y.negate(), way_.x).mul(side).mul(wide)); out.assign(P.mul(vec4(c, 1)));
+      });
+      return out;
+    })();
+    const r = select(on_.z.greaterThan(0.5), on_.xy.length().oneMinus().max(0).pow(2.4), on_.x.mul(on_.x).oneMinus().mul(on_.y));
+    material.colorNode = tint.mul(r.mul(r));
+    const object = new THREE.Mesh(ribbon, material); object.frustumCulled = false;
+    return { object, data };
+  },
+  fountains(who, count) {
+    const data = Array.from({ length: count }, () => new THREE.Vector4(0, 0, 0, -1)), jet = uniformArray(data, 'vec4'), ribbon = new THREE.InstancedBufferGeometry(), at = [], index = [];
+    for (let k = 0; k < JOINTS; k++) { at.push(-1, k, 0, 1, k, 0); if (k) index.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2, k * 2 - 1, k * 2 + 1); }
+    ribbon.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); ribbon.setIndex(index); ribbon.setAttribute('who', new THREE.InstancedBufferAttribute(who, 4)); ribbon.instanceCount = who.length / 4;
+    const tint = varyingProperty('vec3', 'vTint'), on_ = varyingProperty('vec3', 'vAt'), rise = varyingProperty('float', 'vRise'), P = cameraProjectionMatrix, V = cameraViewMatrix, dice = (a, b) => fract(a.mul(127.1).add(float(b).mul(311.7)).sin().mul(4375.85));
+    const material = onTop(new THREE.MeshBasicNodeMaterial({ ...glowing, side: THREE.DoubleSide, fog: false }));
+    material.vertexNode = Fn(() => {
+      const Q = attribute('who', 'vec4'), A = jet.element(int(Q.x)).toVar(), t = A.w, side = positionGeometry.x, v = positionGeometry.y.div(JOINTS - 1).toVar(), p = A.xyz.toVar(), out = vec4(0, 0, 2, 1).toVar();
+      on_.assign(vec3(side, v, Q.w)); tint.assign(vec3(0)); rise.assign(t.mul(2.6).add(Q.y.mul(9)));
+      const lit = smoothstep(0, 0.12, t).mul(smoothstep(BURN - 0.5, BURN, t).oneMinus()).mul(t.mul(41).add(Q.y.mul(40)).sin().mul(0.12).add(0.88)).toVar();
+      If(t.greaterThanEqual(0), () => {
+        If(Q.w.greaterThan(1.5), () => {              /* its light on the ground */
+          If(lit.greaterThan(0), () => { out.assign(P.mul(V).mul(vec4(p.x.add(side.mul(POOL)), 0.03, p.z.add(v.mul(2).sub(1).mul(POOL)), 1))); tint.assign(vec3(...BODY).mul(0.03).mul(lit)); });
+        }).ElseIf(Q.w.greaterThan(0.5), () => {       /* the body, a leaf of light that turns to the camera */
+          If(lit.greaterThan(0), () => {
+            const to = cameraPosition.sub(p).toVar(); p.addAssign(vec3(to.z, 0, to.x.negate()).normalize().mul(side).mul(0.85)); p.y.addAssign(v.mul(TALL).mul(exp(t.mul(-8)).oneMinus()).mul(Q.y.mul(0.16).add(0.92)));
+            tint.assign(vec3(...BODY).mul(lit)); out.assign(P.mul(V).mul(vec4(p, 1)));
+          });
+        }).Else(() => {                               /* a spark flies again and again, every time another way */
+          const life = Q.y.mul(Q.y).mul(0.9).add(0.7).toVar(), turn = t.div(life).add(Q.z.mul(7)).toVar(), cycle = turn.floor().toVar(), age = turn.sub(cycle).mul(life).toVar(), born = t.sub(age);
+          If(born.greaterThanEqual(0).and(born.lessThanEqual(BURN)), () => {
+            const a1 = dice(Q.y, cycle).mul(6.2832).toVar(), spread = dice(Q.z, cycle.add(3)).sqrt().mul(0.21).toVar(), reach = dice(Q.y.add(2), cycle).mul(0.5).add(0.7).mul(TALL).toVar(), a = age.sub(v.mul(age.min(0.09))).toVar(), slow = exp(a.mul(-4.2)).toVar();
+            const d = vec3(a1.cos().mul(spread), 1, a1.sin().mul(spread)).toVar(), go = d.mul(reach).mul(4.2).mul(slow).toVar(); p.addAssign(d.mul(reach).mul(slow.oneMinus())); p.y.assign(p.y.sub(a.sub(slow.oneMinus().div(4.2)).mul(2.6)).max(0.02)); go.y.subAssign(slow.oneMinus().mul(2.6));
+            const left = age.div(life).oneMinus().max(0).toVar(), blink = smoothstep(0.35, 0.7, left).oneMinus().mul(0.8).mul(t.mul(47).add(Q.z.mul(60)).sin().mul(0.5).add(0.5)).oneMinus();
+            tint.assign(vec3(...GOLD).mul(left.pow(0.7).mul(smoothstep(0, 0.1, age)).mul(v.oneMinus().max(0).pow(1.3)).mul(blink).mul(Q.z.add(0.5))));
+            const c = V.mul(vec4(p, 1)).xyz.toVar(), w = V.mul(vec4(go, 0)).xyz.toVar(), wide = c.z.negate().mul(THIN * 0.6).div(P.element(1).element(1)).max(0.012), way = w.xy.div(c.z).sub(c.xy.mul(w.z).div(c.z.mul(c.z))).toVar(); way.assign(select(way.length().greaterThan(1e-6), way.normalize(), vec2(0, 1)));
+            c.xy.addAssign(vec2(way.y.negate(), way.x).mul(side).mul(wide)); out.assign(P.mul(vec4(c, 1)));
+          });
+        });
+      });
+      return out;
+    })();
+    const x = on_.x, y = on_.y, round = vec2(x, y.mul(2).sub(1)).length().oneMinus().max(0), slim = x.div(mix(0.1, 0.62, smoothstep(0, 0.6, y)).mul(smoothstep(0.6, 1, y).mul(0.75).oneMinus())),
+      ray = slim.mul(9).add(rise.mul(1.7).sin().mul(3)).sin().mul(slim.mul(17).sub(rise.mul(3)).add(y.mul(4)).sin()).mul(0.5).add(0.5),
+      leaf = exp(slim.mul(slim).mul(-2.5)).mul(smoothstep(0.3, 1, y).oneMinus()).mul(smoothstep(0.8, 1, x.abs()).oneMinus()).mul(mix(1, ray.mul(1.3), smoothstep(0.1, 0.7, y)));
+    material.colorNode = tint.mul(select(on_.z.greaterThan(1.5), round.mul(round), select(on_.z.greaterThan(0.5), leaf, x.mul(x).oneMinus())));
+    const object = new THREE.Mesh(ribbon, material); object.frustumCulled = false;
+    return { object, data };
+  },
+  haze(n) {
+    const place = new Float32Array(n * 4), look = new Float32Array(n * 4), tone = new Float32Array(n * 4), at = [place, look, tone].map(a => new THREE.InstancedBufferAttribute(a, 4).setUsage(THREE.DynamicDrawUsage)), [P, K, C] = at.map(a => instancedBufferAttribute(a)), cloud = puffPicture();
+    const material = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false }), look_ = varying(K), r = uv().sub(0.5).mul(2).length();
+    material.positionNode = P.xyz; material.scaleNode = P.w; material.rotationNode = K.x;
+    const a = texture(cloud, uv().mul(0.5).add(look_.z.mul(7))).r, b = texture(cloud, uv().mul(1.2).sub(look_.z.mul(3))).r, wisps = smoothstep(0.3, 0.75, a.mul(0.6).add(b.mul(0.4)).add(r.oneMinus().mul(0.3)).sub(0.1));
+    material.opacityNode = smoothstep(0, 1, r).oneMinus().mul(wisps).mul(look_.y);
+    material.colorNode = varying(C).rgb.mul(0.8).add(vec3(...NIGHT).mul(LEVEL * 1.3)).mul(b.mul(0.8).add(0.6));
+    const object = new THREE.Sprite(material); object.count = n; object.frustumCulled = false;
+    return { object, place, look, tone, touch() { for (const a of at) a.needsUpdate = true; } };
   },
   /* WebGPU draws real points one pixel wide. Glowing ones (sparks) are instanced sprites here; the others (people in the
      stand) are small solid bodies, which take light and have the exact motion the temporal effects need */

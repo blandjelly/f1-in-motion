@@ -48,7 +48,7 @@ export class F1Audio {
     await ctx.audioWorklet.addModule(this.opt.worklet);
     const node = this.node = new AudioWorkletNode(ctx, 'f1-engine', { numberOfInputs: 0, numberOfOutputs: 3, outputChannelCount: [1, 1, 2] });
     this.panner = new PannerNode(ctx, { panningModel: 'HRTF', distanceModel: 'linear', rolloffFactor: 0, positionZ: -1 });
-    const conv = new ConvolverNode(ctx, { buffer: this._impulse() });
+    const conv = this.conv = new ConvolverNode(ctx, { buffer: this._impulse() });
     this.wet = new GainNode(ctx, { gain: this.opt.reverb });
     this.master = new GainNode(ctx, { gain: 0 });
     const limiter = new DynamicsCompressorNode(ctx, { threshold: -9, knee: 6, ratio: 12, attack: 0.002, release: 0.12 });

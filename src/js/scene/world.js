@@ -6,6 +6,7 @@
      kit              materials with shaders of their own, see kit.js
      loadEnv()        promise of the models around the track (loadEnvironment() in environment.js), or of null for those built in code
      loadSurface()    promise of the two pictures of the ground, see loadGround() in wear.js
+     loadFigure()     promise of the marshal with the flag (loadMarshal() in marshal.js), or of null for flags without him
      createLights({ scene, TR, M, circuit, car, pit, env, smoke, spray })
                       { update({ dt, focus, index, ... }) }: the lights and everything that depends on them. circuit is the
                       result of buildCircuit(), pit of buildPit(), env of buildEnvironment() or null; update() is called every frame before output.render(),
@@ -49,7 +50,7 @@ function measureRefresh() {
   return () => { on = false; gaps.sort((a, b) => a - b); return gaps.length > 20 ? 1000 / Math.max(1, gaps[gaps.length >> 2]) : 50; };
 }
 
-export async function startScene({ createStage, kit, createLights, loadCar, loadLane, loadEnv, loadSurface, createOutput }) {
+export async function startScene({ createStage, kit, createLights, loadCar, loadLane, loadEnv, loadSurface, loadFigure, createOutput }) {
   const refresh = measureRefresh();
   const TR = F1.track, car = F1.car, view = F1.view;
   /* one seeded sequence for the whole scene: keep the build order below, or the look changes */
@@ -57,7 +58,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   try { await document.fonts.ready; } catch (e) { /* fonts optional */ }
 
   const { renderer, scene, camera, aniso, quality, targetPR, minFps } = await createStage();
-  const [asset, lane, around, ground] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadSurface()]);
+  const [asset, lane, around, ground, figure] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadSurface(), loadFigure()]);
   const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
   preparing();
   const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.wet = { value: 0 }; T.flow = { value: 0 }; T.clock = { value: 0 }; T.water = waterPicture(aniso); T.side = sidePicture(TR); T.lap = TR.Lc; T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
@@ -79,7 +80,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
      the next. So they are toned down there, and every mast gets a soft light of a few pixels, which stays calm */
   const masts = kit.glows(circuit.masts.map(m => m.p)), lampLevel = M.lamp.color.clone(); scene.add(masts.object);
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
-  const { P, Fw, Lw } = rig, ending = buildEnding(scene, TR, kit, F1, camera);
+  const { P, Fw, Lw } = rig, ending = buildEnding(scene, TR, kit, F1, camera, figure);
   const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env, smoke, spray });
   const output = createOutput(renderer, scene, camera, { car: mainCar, smoke, spray });
 

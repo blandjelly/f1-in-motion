@@ -72,6 +72,7 @@ index.html
 | car model | `f1_car_lite.glb` | `f1_car.glb` |
 | surroundings | `environment_lite.glb`, `asphalt_lite.webp`, `grime_lite.webp` | `environment.glb`, `asphalt.webp`, `grime.webp` |
 | pit lane and crew | `pit_lane_lite.glb`, `pit_crew_lite.glb` | `pit_lane.glb`, `pit_crew.glb` |
+| marshal of the ending | `flag_marshal_lite.glb` | `flag_marshal.glb` |
 | shaders | `scene/kit.js` (GLSL) | `ultra/kit.js` (TSL) |
 | lights | `scene/lights.js`: one key light that follows the car | `ultra/night.js`: every floodlight and LED board |
 | output | `scene/post.js` | `ultra/post.js` (`RenderPipeline`) |
@@ -139,13 +140,33 @@ The car never jumps between two shots that travel with it.
 ### The ending
 
 Coming to Finish cuts to 3,130 m of the lap, before the last corner (`endingChapter()` in `ui/scroll.js`, `finishLap()` in `sim/lookahead.js`), once per visit. The car takes the
-corner, crosses the line in slow motion under two waving flags (`tempo()` in `sim/ending.js` slows the clock of the whole page), and fireworks go up behind the dome.
+corner, crosses the line in slow motion beside a marshal who waves the chequered flag (`tempo()` in `sim/ending.js` slows the clock of the whole page), and fireworks go up behind the dome.
 The panel stays away until 8.5 s after the line (`body.film`), so nothing covers the picture. The car brakes and stands on the straight, 335 m after the line. Leaving the chapter lets it
 race again; the lap with the parked car in it is not recorded.
 
 The shots, chosen by the user from seven: on the helmet through the corner, a standing camera at the line, behind the car as the fireworks begin, then slowly around the back of the parked
-car, with the dome and the fireworks ahead. They are in `scene/ending-shots.js`, the flags and the fireworks in `scene/ending.js`. The fireworks are points of the kit, one draw call; their
-colours have little blue, because white light would get the halo of a floodlight. They are drawn once while the page loads, so that no shader is built during the ending.
+car, with the dome and the fireworks ahead. They are in `scene/ending-shots.js`, the place of the marshal in `scene/ending.js`, he and his flag in `scene/marshal.js`, the fireworks in `scene/fireworks.js`.
+
+The marshal (`flag_marshal.glb`, light version for classic) is the user's figure, prepared by `../track model/lib/marshal.py`: one skinned mesh, one material and one clip, `Marshal_Wave`, a loop of three
+figures of eight. He stands with his back to the camera at the line; code turns his head after the car. The bone `Prop` is the lower end of the pole. The flag, 1.20 x 0.95 m, is a small cloth simulation (a net
+of 14 x 11 points in steps of 1/120 s): it hangs on the pole, the air pushes across it, and it runs on the page's clock, so it slows down with everything else. A light wind blows it away from the
+track, so it does not hide the car. A soft picture under his shoes stands in for his shadow, because the shadow maps follow the car. If the file does not load, two flags wave by themselves, as in the first version.
+
+The fireworks have three parts. Two are drawn once while the page loads, so that no shader is built during the ending:
+
+- **Sparks** (`kit.bursts()`), one draw call for all shells. Every spark is a thin ribbon along the way it went; the shader works it out from the age of the shell, so
+  the processor only sends the ages. The same draw has the flash in the middle and the shell on its way up. Kinds: round, round with a heart, ring, long
+  trails, willow. Their colours have little blue and sparks close together are dimmed, because white light would get the halo of a floodlight.
+- **Smoke** (`kit.haze()`), one draw call, up to 60 puffs. They stay where a shell burst, drift with the wind (`WIND`), spread for about 13 s, and shine with the bursts near them; otherwise they are
+  a little brighter than the night sky.
+- **Light on the track and the car** (`FLARE`: colour and direction, smoothed so that many bursts make a swell and not a strobe). Ultra has one more lamp among the clustered ones, which reaches nothing
+  outside the ending. Classic has no new lamp: the light of the sky takes the colour and leans towards the bursts, and the ground's shader adds a sheen.
+
+Every burst is written into `F1.ending.bursts` for the sound.
+
+**Fountains of sparks** (`scene/fountains.js`) stand in two rows in front of the walls, from 64 to 424 m after the line, a pair every 7 m. A pair goes off 45 m ahead of the car (90 m when it has nearly
+stopped, so that the last one goes off too) and burns for 2.3 s, so they run ahead of the car at its own pace. `kit.fountains()` draws all of them in one call: sparks, the bright body, and a pool of
+light on the ground; a second `kit.haze()` is their smoke. They add a little to `FLARE`.
 
 ### The start
 
@@ -213,6 +234,7 @@ F1.car ─► Drivetrain ─► EngineSynth ─► Propagation ─► HRTF + rev
   firing of six cylinders, exhaust, turbo, MGU-K, gearbox, tyres and air; `Propagation` delays it by distance / 343 m/s, which gives the
   Doppler effect. It is not imported: `index.html` names it in `<script type="audio/worklet">` and the build puts it inline.
 - **`f1-audio.js`** – `F1Audio`: `start()`, `stop()`, `set(options)`, `reset(car)`, `update(dt, state)`; the voices and the levels.
+- **`fireworks.js`** – the distant fireworks of the ending, see below.
 
 `ride` is 1 while the camera travels with the car (no Doppler) and 0 in Pit stop until the car leaves the box, because the camera stands there. In Eras the
 camera is kilometres away, so the sound is played as from 400 m (`rideMax`). When the car jumps (a chapter cut, a restart),
@@ -224,6 +246,11 @@ camera is kilometres away, so the sound is played as from 400 m (`rideMax`). Whe
 - The **falling rain** belongs to the listener. The class `Rain` makes two independent hisses with faint drops, about 21 dB under the engine heard from just behind the car. It leaves the worklet through its own stereo output, with no direction, distance or echo.
 
 The worklet smooths both, so the weather may switch at once under a cut. Volumes: `spray` and `rain` in `DEFAULTS`.
+
+**Fireworks** (`fireworks.js`, class `Fireworks`, `F1.sound.fireworks`) are the only part outside the worklet: Web Audio nodes into `F1Audio`'s master, with a little of its reverb. `ui/sound.js`
+calls `update()` every frame; it takes the bursts out of `F1.ending.bursts` (with the sound off they are thrown away). A bang is one of four noise buffers, computed once, played late
+by half of what sound needs in life (or the first one would come when the car has almost stopped), lower and longer for a bigger shell, panned by the camera's matrix; a willow adds a crackle 16 dB under it. Together they are about as loud as the car that coasts
+to a stop (`LEVEL`, `MOVING`). The fountains (`jet: true`, one of each pair) hiss close by (`HISS`). At most 16 bangs and 24 fountains sound at a time. All are dropped when the ending stops or begins again, the sound is switched off or the tab is hidden.
 
 ### The pit stop
 
@@ -296,7 +323,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
 | `smoke.js` | smoke of the tyres: in the start, and from a front wheel that locks for a moment under heavy braking; only where the kit has `smoke()`, which is ultra |
 | `spray.js` | the water behind the car on a wet road, puffs like those of `smoke.js`. See [Rain](#rain) |
-| `ending-shots.js`, `ending.js` | the cameras of Finish; the flags at the line and the fireworks. See [The ending](#the-ending) |
+| `ending-shots.js`, `ending.js`, `marshal.js`, `fireworks.js`, `fountains.js` | the cameras of Finish; what happens at the line; the marshal with his flag; the fireworks; the sparks beside the track. See [The ending](#the-ending) |
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models: loads the two files it is given, puts up the garages, gantry, tyres and pit wall, takes away the building made in code, which stays when a file does not load. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |
