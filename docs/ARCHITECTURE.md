@@ -213,6 +213,7 @@ F1.car ─► Drivetrain ─► EngineSynth ─► Propagation ─► HRTF + rev
   firing of six cylinders, exhaust, turbo, MGU-K, gearbox, tyres and air; `Propagation` delays it by distance / 343 m/s, which gives the
   Doppler effect. It is not imported: `index.html` names it in `<script type="audio/worklet">` and the build puts it inline.
 - **`f1-audio.js`** – `F1Audio`: `start()`, `stop()`, `set(options)`, `reset(car)`, `update(dt, state)`; the voices and the levels.
+- **`fireworks.js`** – the distant fireworks of the ending, see below.
 
 `ride` is 1 while the camera travels with the car (no Doppler) and 0 in Pit stop until the car leaves the box, because the camera stands there. In Eras the
 camera is kilometres away, so the sound is played as from 400 m (`rideMax`). When the car jumps (a chapter cut, a restart),
@@ -224,6 +225,11 @@ camera is kilometres away, so the sound is played as from 400 m (`rideMax`). Whe
 - The **falling rain** belongs to the listener. The class `Rain` makes two independent hisses with faint drops, about 21 dB under the engine heard from just behind the car. It leaves the worklet through its own stereo output, with no direction, distance or echo.
 
 The worklet smooths both, so the weather may switch at once under a cut. Volumes: `spray` and `rain` in `DEFAULTS`.
+
+**Fireworks** (`fireworks.js`, class `Fireworks`, `F1.sound.fireworks`) are the only part outside the worklet: Web Audio nodes into `F1Audio`'s master, with a little of its reverb. `ui/sound.js`
+calls `update()` every frame; it takes the bursts out of `F1.ending.bursts` (with the sound off they are thrown away). A bang is one of four noise buffers, computed once, played distance / 343 m/s
+late, lower and longer for a bigger shell, panned by the camera's matrix; a willow adds a crackle 16 dB under it. They are kept well under the car, and quieter still while it moves (`MOVING`).
+At most 16 sound at a time. All are dropped when the ending stops or begins again, the sound is switched off or the tab is hidden.
 
 ### The pit stop
 

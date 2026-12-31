@@ -2,6 +2,7 @@ import { F1, $, clamp } from '../core.js';
 import { car, pit, where } from '../sim/physics.js';
 import { weather } from '../sim/weather.js';
 import { F1Audio } from '../audio/f1-audio.js';
+import { Fireworks } from '../audio/fireworks.js';
 import { toast } from './autopilot.js';
 
 /* ---------- car sound (synthesised, off by default) ----------
@@ -10,6 +11,7 @@ const tag = $('script[type="audio/worklet"]');
 /* the build puts the synthesizer inline, so it needs an address: a page opened from disk may load it only from data: */
 const address = code => (location.protocol === 'file:' ? 'data:text/javascript;charset=utf-8,' + encodeURIComponent(code) : URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
 const audio = F1.sound = new F1Audio({ worklet: tag.src || address(tag.textContent) });
+audio.fireworks = new Fireworks(audio);
 const sndBtn = $('#snd');
 let busy = false;
 sndBtn.addEventListener('click', async () => {
@@ -38,7 +40,8 @@ const chase = { matrixWorld: { elements: new Array(16).fill(0) }, updateMatrixWo
 let placed = false;
 /* every frame, after the scene has placed its camera */
 function sndStep(dt) {
-  if (!audio.on) return;
+  /* without the sound the bursts of the ending are thrown away, or turning it on late would play them all at once */
+  if (!audio.on) { F1.ending.bursts.length = 0; audio.fireworks.stop(); return; }
   const tr = where(), x = tr.x - tr.tx * EXHAUST.back, z = -tr.y + tr.ty * EXHAUST.back;
   /* a chapter cut or a restart moves the car at once: that is no Doppler effect */
   if (!placed || Math.hypot(x - pos.x, z - pos.z) > car.v * dt + 10) audio.reset(car);
@@ -46,6 +49,7 @@ function sndStep(dt) {
   pos.x = x; pos.z = z; fwd.x = tr.tx; fwd.z = -tr.ty;
   const { ps, n, ids } = F1.view, p = clamp(ps, 0, n - 1), i = Math.floor(p), k = clamp((p - i - 0.15) / 0.7, 0, 1), f = k * k * (3 - 2 * k);   /* as the camera does */
   audio.update(dt, { position: pos, forward: fwd, car, weather: { wet: weather.wet, rain: weather.rain * rainHeard(pit) }, camera: F1.stage ? F1.stage.camera : chase, ride: RIDE(ids[i]) + (RIDE(ids[i + 1]) - RIDE(ids[i])) * f });
+  audio.fireworks.update(F1.ending, F1.stage ? F1.stage.camera : chase, car.v);
 }
 
 export { sndStep };

@@ -1,4 +1,4 @@
-// The car sound: the button, the level in every chapter, revs equal to the dashboard, cuts without a false Doppler effect, rain and spray.
+// The car sound: the button, the level in every chapter, revs equal to the dashboard, cuts without a false Doppler effect, rain and spray, the fireworks of the ending.
 // Usage: node tests/sound.cjs [src] [3d] [ultra] [file]     default: dist/ without 3D
 //   3d, ultra   with the scene on the real graphics card (its camera is the listener)
 //   file        dist/index.html opened from disk, as with a double click
@@ -54,6 +54,69 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
   const box = await p.evaluate(async () => { const o = F1.sound.update, share = { in: null, out: null }; const i = F1.view.ids.indexOf('pit'); document.querySelectorAll('main .ch')[i].scrollIntoView({ block: 'center' }); F1.view.ps = i; F1.sound.update = function (dt, a) { const k = a.weather.rain / F1.weather.rain; if (F1.weather.rain > 0.5) { if (F1.pit.on && !F1.pit.gone) share.in = k; else if (F1.pit.gone > 9) share.out = k; } return o.call(this, dt, a); };
     const end = performance.now() + 25000; while (share.out === null && performance.now() < end) await new Promise(r => setTimeout(r, 200)); F1.sound.update = o; return share; });
   check('the rain is quieter in the pit box', box.in > 0.3 && box.in < 0.5 && box.out === 1, JSON.stringify(box));
+
+  /* The fireworks of the ending, on their own bus. Their bursts are pushed by hand (without 3D there are no others; with it those of the scene are held back meanwhile). */
+  const toChapter = id => p.evaluate(id => { const i = F1.view.ids.indexOf(id); document.querySelectorAll('main .ch')[i].scrollIntoView({ block: 'center' }); F1.view.ps = i; }, id);
+  await toChapter('finish');
+  await p.waitForFunction(() => F1.ending.on && F1.sound.fireworks.bus, null, { timeout: 10000 });
+  await p.evaluate(() => {
+    const A = F1.sound, q = F1.ending.bursts, tap = node => { const an = A.ctx.createAnalyser(); an.fftSize = 2048; node.connect(an); return an; };
+    const bus = tap(A.fireworks.bus), car = tap(A.panner), all = tap(A.master), d = new Float32Array(2048), vol = 20 * Math.log10(A.opt.volume);
+    const power = an => { an.getFloatTimeDomainData(d); let e = 0, peak = 0; for (const v of d) { e += v * v; peak = Math.max(peak, Math.abs(v)); } return [e / d.length, peak]; };
+    const db = e => +(10 * Math.log10(e + 1e-12)).toFixed(1), wait = ms => new Promise(r => setTimeout(r, ms));
+    q.push = () => 0;
+    /* a shell of middle size 650 m to the side of the car */
+    window.__burst = (willow = false) => { const t = F1.where(); Array.prototype.push.call(q, { x: t.x, y: 200, z: -t.y + 650, big: 115, willow }); };
+    /* a salvo as scene/fireworks.js sends it, heard for ms: the loudest half second of the fireworks against the car at that time */
+    window.__salvo = async ms => {
+      for (let i = 0; i < 6; i++) setTimeout(__burst, 120 * i, i === 3);
+      const got = [], end = performance.now() + ms; let peak = 0;
+      while (performance.now() < end) { await wait(45); const [b] = power(bus), [c] = power(car); peak = Math.max(peak, power(all)[1]); got.push([b, c]); }
+      let best = [0, 0]; for (let i = 0; i + 10 <= got.length; i++) { const m = [0, 1].map(k => got.slice(i, i + 10).reduce((a, g) => a + g[k], 0) / 10); if (m[0] > best[0]) best = m; }
+      return { fireworks: +(db(best[0]) + vol).toFixed(1), car: +(db(best[1]) + vol).toFixed(1), peak: +peak.toFixed(2), v: Math.round(F1.car.v) };
+    };
+    /* seconds from the burst to its sound */
+    window.__delay = async () => {
+      const t = A.ctx.currentTime; __burst();
+      while (A.ctx.currentTime - t < 4) { await wait(5); if (power(bus)[1] > 0.002) return +(A.ctx.currentTime - t).toFixed(2); }
+      return -1;
+    };
+    window.__silence = async ms => { let peak = 0; const end = performance.now() + ms; while (performance.now() < end) { await wait(40); peak = Math.max(peak, power(bus)[1]); } return +peak.toFixed(4); };
+  });
+  await p.waitForFunction(() => F1.ending.line > 1, null, { timeout: 40000 });
+  const moving = await p.evaluate(() => __salvo(3500));
+  check('fireworks stay well under a car that moves', moving.v > 5 && moving.fireworks > -60 && moving.car - moving.fireworks >= 7, JSON.stringify(moving));
+  await p.waitForFunction(() => F1.car.v === 0, null, { timeout: 30000 });
+  await p.waitForTimeout(5000);
+  const delay = await p.evaluate(() => __delay());   // 680 m: about 2 s
+  check('a bang is heard late, as far as it is', delay > 1.8 && delay < 2.25, delay + ' s');
+  await p.waitForTimeout(3500);
+  const parked = await p.evaluate(() => __salvo(4500));
+  check('and clearly beside one that stands, without clipping', parked.fireworks > parked.car - 12 && parked.fireworks < parked.car + 3 && parked.peak < 1, JSON.stringify(parked));
+  const many = await p.evaluate(async () => { for (let i = 0; i < 40; i++) __burst(); await new Promise(r => setTimeout(r, 200)); return F1.sound.fireworks.voices.size; });
+  check('at most 16 at a time', many === 16, many);
+  /* what is on its way is dropped, and nothing comes afterwards */
+  const dropped = async how => {
+    await p.evaluate(async () => { F1.sound.fireworks.stop(); __burst(true); await new Promise(r => setTimeout(r, 200)); });
+    const had = await p.evaluate(() => F1.sound.fireworks.voices.size);
+    await how(); await p.waitForTimeout(200);
+    const r = await p.evaluate(async () => ({ left: F1.sound.fireworks.voices.size, waiting: F1.ending.bursts.length, peak: await __silence(2500) }));
+    return { had, ...r };
+  };
+  const gone = r => r.had === 1 && r.left === 0 && r.waiting === 0 && r.peak < 0.001;
+  const hide = h => p.evaluate(h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  const hidden = await dropped(async () => { await hide(true); await p.waitForTimeout(400); await hide(false); });
+  check('a hidden tab drops them', gone(hidden), JSON.stringify(hidden));
+  const off = await dropped(async () => { await p.click('#snd'); await p.waitForTimeout(400); await p.evaluate(() => { for (let i = 0; i < 5; i++) __burst(); }); await p.waitForTimeout(400); await p.click('#snd'); });
+  check('so does the button, and no backlog when it is on again', gone(off), JSON.stringify(off));
+  const left = await dropped(() => toChapter('eras'));
+  check('and leaving Finish', gone(left), JSON.stringify(left));
+  await p.evaluate(() => delete F1.ending.bursts.push);
+  if (three) {
+    await toChapter('finish');
+    await p.waitForFunction(() => F1.sound.fireworks.voices.size > 0, null, { timeout: 40000 }).catch(() => {});
+    check('the bursts of the scene are heard', await p.evaluate(() => F1.sound.fireworks.voices.size > 0));
+  }
 
   /* Rain and spray, rendered offline through the page's own synthesizer and nodes, a few metres behind the car: the levels do not depend on what the page is doing (the noise is random, so they vary by about 1 dB).
      Without the parts of the car that are left out (0) only the one that is measured remains. high: the share above 4 kHz, in dB. */
