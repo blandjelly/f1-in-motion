@@ -45,12 +45,12 @@ export const kit = {
     material.opacityNode = smoothstep(0, 0.08, d).mul(tail).mul(tail).mul(smoothstep(0, 0.08, u)).mul(smoothstep(0.85, 1, u).oneMinus()).mul(edge.mul(edge).oneMinus()).mul(mix(0.4, 1, varying(float(0.006).div(wide)))).mul(uA);
     return { material, set(t, a) { uT.value = t; uA.value = a; } };
   },
-  trail(L) {
-    const uS = uniform(0), uA = uniform(0), d = max(mod(uS.sub(attribute('sv', 'float')).add(L), L), 0);
+  trail(L, tail, head) {
+    const uS = uniform(0), uA = uniform(0), uLong = uniform(2 * L), uFade = uniform(900), d = max(mod(uS.sub(attribute('sv', 'float')).add(L), L), 0);
     const material = new THREE.MeshBasicNodeMaterial({ ...glowing, fog: false });
-    material.colorNode = mix(vec3(3.0, 0.25, 0.12), vec3(4.0, 3.4, 3.0), exp(d.div(-50)));
-    material.opacityNode = exp(d.div(-900)).mul(uA);
-    return { material, set(s, a) { uS.value = s; uA.value = a; } };
+    material.colorNode = mix(vec3(...tail), vec3(...head), exp(d.div(-50)));
+    material.opacityNode = exp(d.div(uFade).negate()).mul(uA).mul(smoothstep(0, 60, uLong.sub(d)));
+    return { material, set(s, a, fade = 900, long = 2 * L) { uFade.value = fade; uS.value = s; uA.value = a; uLong.value = long < L ? long : 2 * L; } };
   },
   xray() {
     const uA = uniform(0), f = float(1).sub(normalView.dot(positionViewDirection).abs());

@@ -110,6 +110,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | I want to… | Where |
 |---|---|
 | change a chapter's text | `src/index.html`, the matching `<section id="…">` |
+| change a ghost or add one | `CARS` in `src/js/sim/ghost.js`, `GHOSTS` in `src/js/ui/eras.js`, then `npm run test:eras` |
 | add an era to the history | the `ERAS` array in `src/js/ui/eras.js` |
 | change how long autopilot stays on a chapter, or where on the lap a chapter begins | the section's `data-dwell` and `data-from` in `src/index.html`, then `npm run test:autopilot` |
 | change the car's performance | the `PH` object in `src/js/sim/physics.js`; then `npm run test:model` and fix the numbers in the texts |

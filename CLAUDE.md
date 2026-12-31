@@ -15,7 +15,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 ## Commands
 
 - `npm run dev`: serves `src/` at http://localhost:8080
-- `npm test`: build + `layout`, `interactions`, `model`, `pit`, `autopilot`, `ending` tests, run in parallel (~1.5 min)
+- `npm test`: build + `layout`, `interactions`, `model`, `pit`, `autopilot`, `eras`, `ending` tests, run in parallel (~1.5 min)
 - `npm run test:gpu`: screenshots and fps of every chapter on the real graphics card (~30 s), from `dist/` or, with `-- src`, from `src/`
 - `npm run test:gpu -- ultra`: the same in the ultra graphics mode; `npm run test:graphics`: the mode switch and its fallbacks
 - `npm run test:motion -- <chapter id> [ultra] [env=mockup]`: consecutive frames of a chapter, finds flicker
@@ -42,6 +42,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - Ultra draws the cars as `REAL` and as `STAND_IN` layers (`ultra/stand-ins.js`): a new moving part must be in `MOVERS` in `ultra/night.js`, or its shadow stays still.
 - The pit lane comes from models (`scene/pit-lane.js`, `crew.js`, `hoses.js`); when a file fails, `pit.js` and `trackside.js` build a simpler one in code. Keep both working. Every model has a full and a light version with the same nodes, places and clips: change them together. Positions live only in `scene/pit-layout.js`, which Blender reads too: plain data, no imports.
 - Rain (`sim/weather.js`) lasts from the drive into the pit lane to the climb to Eras. It changes the grip, so it may switch only where nobody sees a jump: `weatherChapter()` in `ui/scroll.js`. Whatever uses the grip of the car takes it from `gripAt`.
+- The ghosts in Eras (`sim/ghost.js`, `F1.ghost`) only look up where they are on a lap worked out once; they never touch the page's car, its laps or best times. The data of the cars are estimates, fitted to pole laps in Monaco: the panel says so.
 - The ending (`sim/ending.js`, `F1.ending`) begins with a cut into Finish. Its cameras are in `scene/ending-shots.js`; the user chose them, do not change them without asking.
 - The marshal of the ending (`scene/marshal.js`): the length of the pole and the clip belong together with `../track model/lib/marshal.py`; after changing him run `pit.py marshal`, then `npm run pit:pack -- --marshal`.
 - The crew's clips fit the times in `scene/pit.js` and the places in `CREW` exactly: change them only together with `../track model/lib/crew.py`.

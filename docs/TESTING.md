@@ -66,6 +66,7 @@ simulation runs in slow motion, which says nothing about real performance.
 | `tests/layout.cjs` | panels and the top bar fit on screen and stay clear of the HUD (from 1200×610 to 3840×2160) |
 | `tests/interactions.cjs` | keyboard and mouse: autopilot, chapters reached by hand, the reaction game that starts the car, links, the no-3D message |
 | `tests/model.cjs` | lap times, top speed, g-forces, how long a visitor who scrolls waits for the moment of a chapter |
+| `tests/eras.cjs` | the ghosts on a clock of its own: lap times, start on arrival and by a click, gap, waiting for the car, all three on autopilot |
 | `tests/autopilot.cjs` | the whole autopilot run on a clock of its own: order, reading times, where each chapter begins, no jumps except the cut into Finish |
 | `tests/ending.cjs` | the ending in Finish: once per visit, across the line, parked, the car races again afterwards, the lap with the parked car does not count |
 | `tests/pit.cjs` | the pit stop: once per visit, 2.1 s, speed limit, dashboard, back to the track, what cancels it; the rain that begins there: when it starts and ends, tyres, grip |

@@ -5,8 +5,9 @@
      glows(points)  { object, set(alpha) }           soft lights of a few pixels, the same size from any distance
      flow()         { material, set(time, alpha) }   airflow: ribbons that face the camera. Attributes: u, the place along
                                                      the ribbon, 0..1; along, its direction; side, -1 or 1 for its two edges
-     trail(L)       { material, set(s, alpha) }      light trail behind the car at distance s on a lap of L metres;
-                                                     attribute sv: distance along the lap
+     trail(L, tail, head)
+                    { material, set(s, alpha, fade, long) } light trail behind a car at distance s on a lap of L metres, in the colour `tail`, near the car `head`;
+                                                     fade: metres until it has faded to a third; long: metres it has driven, the trail is no longer than that. Attribute sv: distance along the lap
      xray()         { material, set(alpha) }         glowing outlines of the bodywork
      smoke(n)       only in ultra: n soft puffs lit by the lamps, { object, place, look, tone, touch() }, see smoke.js
      spray(n)       the same for the water behind the car, see spray.js; sprays: how many. In classic without `tone`: the shader works out their light
@@ -139,14 +140,14 @@ export const kit = {
     });
     return { material, set(t, a) { material.uniforms.uT.value = t; material.uniforms.uA.value = a; } };
   },
-  trail(L) {
+  trail(L, tail, head) {
     /* max(vD, 0): with multisampling vD can be extrapolated below zero at triangle edges, and exp() would blow up */
     const material = new THREE.ShaderMaterial({
-      ...glowing, uniforms: { uS: { value: 0 }, uL: { value: L }, uA: { value: 0 } },
+      ...glowing, uniforms: { uS: { value: 0 }, uL: { value: L }, uA: { value: 0 }, uLong: { value: L }, uFade: { value: 900 } },
       vertexShader: `attribute float sv; uniform float uS; uniform float uL; varying float vD; void main(){ vD = mod(uS - sv + uL, uL); ${PROJECT} }`,
-      fragmentShader: 'uniform float uA; varying float vD; void main(){ float d = max(vD, 0.0); float a = exp(-d / 900.0) * uA; vec3 c = mix(vec3(3.0, 0.25, 0.12), vec3(4.0, 3.4, 3.0), exp(-d / 50.0)); gl_FragColor = vec4(c, a); }'
+      fragmentShader: `uniform float uA, uLong, uFade; varying float vD; void main(){ float d = max(vD, 0.0); float a = exp(-d / uFade) * uA * smoothstep(0.0, 60.0, uLong - d); vec3 c = mix(${v3(tail)}, ${v3(head)}, exp(-d / 50.0)); gl_FragColor = vec4(c, a); }`
     });
-    return { material, set(s, a) { material.uniforms.uS.value = s; material.uniforms.uA.value = a; } };
+    return { material, set(s, a, fade = 900, long = 2 * L) { material.uniforms.uFade.value = fade; material.uniforms.uS.value = s; material.uniforms.uA.value = a; material.uniforms.uLong.value = long < L ? long : 2 * L; } };
   },
   /* brighter where the surface turns away from the camera */
   xray() {

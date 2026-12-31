@@ -11,7 +11,8 @@ import { car, simStep } from './sim/physics.js';
 import { tempo } from './sim/ending.js';
 import './sim/lookahead.js';
 import './ui/launch-chart.js';
-import './ui/eras.js';
+import { ghostStep } from './sim/ghost.js';
+import { erasStep } from './ui/eras.js';
 import { hud } from './ui/hud.js';
 import './ui/start-lights.js';
 import { updateView } from './ui/scroll.js';
@@ -40,6 +41,7 @@ function frame(now) {
   simStep(slow);
   updateView(dt, now);
   apStep(now);
+  ghostStep(slow); erasStep(dt, now);
   hud(now);
   if (F1.render) { try { F1.render(slow, now / 1000); } catch (e) { console.error(e); F1.render = null; } }
   sndStep(slow);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Formula 1 in motion</title>
-<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops, racing in the rain and seven decades of history, up to a finish under the chequered flag with fireworks. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game that launches the car, a synthesised V6 hybrid car sound and an optional ultra graphics mode on WebGPU.">
+<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops, racing in the rain and seven decades of history with ghost cars of 1950, 1986 and 2004 to race against, up to a finish under the chequered flag with fireworks. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game that launches the car, a synthesised V6 hybrid car sound and an optional ultra graphics mode on WebGPU.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap">
@@ -51,7 +51,7 @@
         <svg class="ic-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3.6v12H3zM9.4 2H13v12H9.4z"/></svg>
         <span class="lbl">Ride along on autopilot</span><span class="bar"></span>
       </button>
-      <p class="hint">Scroll through the chapters yourself, or let autopilot play the page like a film of about eight minutes. The mouse wheel or an arrow key gives you back control.</p>
+      <p class="hint">Scroll through the chapters yourself, or let autopilot play the page like a film of about eight and a half minutes. The mouse wheel or an arrow key gives you back control.</p>
     </div>
   </section>
 
@@ -202,10 +202,15 @@
     </div>
   </section>
 
-  <section class="ch wide" id="eras" data-glide="5200" data-name="Eras" data-side="r" data-dwell="57">
+  <section class="ch wide" id="eras" data-glide="5200" data-name="Eras" data-side="r" data-dwell="66">
     <div class="pan">
       <h2>Seven decades of getting faster</h2>
-      <p class="intro">Each era found speed somewhere new: the engine, the air, the floor, the battery. Bars show rounded estimates of peak engine power.</p>
+      <p class="intro">Each era found speed somewhere new: the engine, the air, the floor, the battery. Bars show estimated peak engine power. Race the ghosts of 1950, 1986 and 2004.</p>
+      <div class="duel">
+        <p><b id="duYear"></b><strong id="duName"></strong><span id="duLap"></span></p>
+        <div><b id="duLate">–</b><b id="duGap">–</b><span id="duSide">behind your car</span></div>
+      </div>
+      <p class="note say" id="duSay"></p>
       <div class="eras" id="eraList"></div>
     </div>
   </section>
