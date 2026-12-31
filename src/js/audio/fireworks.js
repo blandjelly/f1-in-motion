@@ -4,7 +4,7 @@ const C = 343;
 const LEVEL = 0.2;           /* gain of a shell of middle size, 700 m away */
 const VOICES = 16;           /* bursts that sound or are on their way at the same time */
 const SEND = 0.25;           /* share that goes to the reverb of the car */
-const MOVING = 0.25;         /* and while the car still moves: coasting after the line its engine is quiet */
+const MOVING = 0.35;         /* and while the car still moves: coasting after the line its engine is quiet */
 const FADE = 0.08;           /* seconds to silence when they are dropped */
 
 /* one-pole low-pass in place */
@@ -16,23 +16,23 @@ function scale(d, peak = 1) { let m = 0; for (const v of d) m = Math.max(m, Math
 function bang(ctx) {
   const fs = ctx.sampleRate, n = Math.floor(fs * 3.2), buf = ctx.createBuffer(1, n, fs), d = buf.getChannelData(0);
   const attack = t => (t < 0.012 ? 0.5 - 0.5 * Math.cos(Math.PI * t / 0.012) : 1);
-  const body = scale(low(low(noise(n), fs, 300), fs, 420)), tail = scale(low(low(noise(n), fs, 120), fs, 170));
-  const hit = new Float32Array(n), f0 = 40 + 8 * Math.random(); let phase = 0;
+  const body = scale(low(low(noise(n), fs, 480), fs, 700)), tail = scale(low(low(noise(n), fs, 190), fs, 300));
+  const hit = new Float32Array(n), f0 = 50 + 10 * Math.random(); let phase = 0;
   for (let i = 0; i < n; i++) {
     const t = i / fs; phase += 2 * Math.PI * (f0 + 40 * Math.exp(-t / 0.07)) / fs;
-    hit[i] = attack(t) * (0.8 * Math.sin(phase) * Math.exp(-t / 0.13) + body[i] * Math.exp(-t / 0.15));
+    hit[i] = attack(t) * (0.5 * Math.sin(phase) * Math.exp(-t / 0.13) + 1.25 * body[i] * Math.exp(-t / 0.15));
   }
   const roll = Array.from({ length: 32 }, () => 0.35 + 1.3 * Math.random());
   for (let i = 0; i < n; i++) {
     const t = i / fs, u = t / 0.11, j = Math.floor(u), r = roll[j] + (roll[j + 1] - roll[j]) * (u - j);
     d[i] = hit[i] + 0.45 * tail[i] * r * (1 - Math.exp(-t / 0.09)) * Math.exp(-t / 0.8);
   }
-  const far = low(hit.slice(), fs, 220);
+  const far = low(hit.slice(), fs, 320);
   for (let k = 0, t = 0.12; k < 4; k++) {
     t += 0.1 + 0.22 * Math.random(); const at = Math.floor(t * fs), g = 0.6 * 0.72 ** k * (0.6 + 0.8 * Math.random());
     for (let i = at; i < n; i++) d[i] += g * far[i - at];
   }
-  const rumble = low(d.slice(), fs, 28);   /* nothing under 28 Hz: no loudspeaker plays it */
+  const rumble = low(d.slice(), fs, 45);   /* little under 45 Hz: small loudspeakers do not play it, it would only take the level */
   for (let i = 0; i < n; i++) d[i] = (d[i] - rumble[i]) * Math.min(1, i / (fs * 0.004), (n - 1 - i) / (fs * 0.5));
   scale(d);
   return buf;
