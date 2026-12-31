@@ -21,6 +21,19 @@ export function cloudPicture(aniso) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
 }
 
+/* a soft cloud as a grey picture that repeats, for puffs of smoke and water in the two kits; they share one */
+let puff = null;
+export function puffPicture() {
+  if (puff) return puff;
+  const size = 128, c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(size, size), rnd = makeRnd(77); c.width = c.height = size;
+  const grid = [4, 8, 16, 32].map(m => ({ m, v: Float32Array.from({ length: m * m }, rnd) })), smooth = t => t * t * (3 - 2 * t);
+  const noise = (x, y) => grid.reduce((sum, { m, v }, k) => { const u = x * m, w = y * m, i = Math.floor(u), j = Math.floor(w), f = smooth(u - i), h = smooth(w - j), at = (a, b) => v[(b % m) * m + a % m]; return sum + 0.5 ** (k + 1) * ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - h) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * h); }, 0);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) img.data.set([255 * noise(x / size, y / size), 0, 0, 255], (y * size + x) * 4);
+  g.putImageData(img, 0, 0);
+  puff = new THREE.CanvasTexture(c); puff.wrapS = puff.wrapT = THREE.RepeatWrapping;
+  return puff;
+}
+
 export function addSky(scene, M, kit, T) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 32, 16), kit.sky(T.clouds));
   sky.renderOrder = -1;
