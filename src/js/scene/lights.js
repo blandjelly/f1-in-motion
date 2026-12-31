@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { V3 } from './util.js';
 import { lightWet } from './wet.js';
+import { FLARE } from './fireworks.js';
 
 /* ---------- lights of the classic mode: a key and a fill light that travel with the car ----------
    The interface is described in world.js. */
+const FLASH = 3;   /* light of the fireworks, against that of the sky */
 export function createLights({ scene, circuit }) {
-  scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x2a2018, 0.6));
+  const sky = new THREE.HemisphereLight(0x9fb4ff, 0x2a2018, 0.6), blue = sky.color.clone(), UP = new V3(0, 1, 0); scene.add(sky);
   const key = new THREE.DirectionalLight(0xfff2e0, 2.6);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -17,6 +19,8 @@ export function createLights({ scene, circuit }) {
   const tmpV = new V3();
   return {
     update({ dt, focus, index, camera, carRoot, blink, wet }) {
+      /* the fireworks of the ending: the light of the sky takes their colour and leans towards them, which needs no lamp of its own */
+      const [r, g, b] = FLARE.colour, much = Math.max(r, g, b); sky.color.setRGB(blue.r + r * FLASH, blue.g + g * FLASH, blue.b + b * FLASH); sky.position.copy(UP).addScaledVector(FLARE.from, much * FLASH * 1.5).normalize();
       if (wet) lightWet({ dt, camera, carRoot, masts: circuit.masts, blink });
       key.position.copy(focus).add(tmpV.set(26, 60, 18)); key.target.position.copy(focus);
       fill.position.copy(focus).add(tmpV.set(-30, 25, -20)); fill.target.position.copy(focus);

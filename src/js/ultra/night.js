@@ -8,6 +8,7 @@ import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { V3, W3, clamp, lerp, sstep } from '../scene/util.js';
 import { STAND_IN, addStandIns } from './stand-ins.js';
+import { FLARE } from '../scene/fireworks.js';
 import { placeCar } from './surfaces.js';
 import { softShadow, turnShadows } from './shadows.js';
 
@@ -24,6 +25,7 @@ const PANELS = [[1, 0.09, 0.05], [0.16, 0.16, 0.17], [0.5, 0.42, 0.45], [0.1, 0.
 /* a weak light from the camera's side, high up: the glow of a whole lit circuit, which the lamps alone do not give. Without it the side of the car that faces the
    camera is a black shape. SOFT: its light on the car, as MAST_LIGHT */
 const SOFT = 0.34, HOT = 0.06;   /* HOT: the light of a glowing brake disc on its rim, in candela */
+const FLASH = 0.24;   /* light of the fireworks */
 const SPRAY = { white: 0.7, through: 3, rest: 0.25, red: 0.9 };   /* how white the water is; how much brighter against a lamp; light from everywhere else; the red light in it */
 const LED_N = 32, LED_STEP = 3, LED_POWER = 34;
 
@@ -148,6 +150,8 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
   start.position.copy(at(-1, 0, 5.8));
 
   const soft = new THREE.SpotLight(new THREE.Color(0.93, 0.95, 1), 0, 40, 0.5, 1), side = new V3(); group.add(soft, soft.target);
+  /* the bursts of the fireworks, as one lamp so far away that it lights everything alike. Without them it stands apart and reaches nothing, so no pixel works it out */
+  const flare = new THREE.PointLight(0xffffff, 0, 0.01, 0); flare.position.set(0, -500, 0); group.add(flare);
   const discs = car.wheelPos.map(() => { const l = new THREE.PointLight(0xff6a1c, 0, 0.8); group.add(l); return l; });
 
   reflections.build(scene, M, [pit.site && pit.site.mirror, env && env.mirror].filter(Boolean));
@@ -164,6 +168,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
       side.copy(camera.position).sub(carRoot.position).setY(0); const away = side.length();
       side.normalize().applyAxisAngle(UP, 0.6); soft.position.copy(carRoot.position).addScaledVector(side, 9).setY(8); soft.target.position.copy(carRoot.position).setY(0.5);
       soft.intensity = SOFT * 150 * sstep(2, 5, away) * sstep(90, 30, away);
+      const [r, g, b] = FLARE.colour, lit = r + g + b > 0; flare.intensity = lit ? FLASH : 0; flare.distance = lit ? 0 : 0.01; if (lit) { flare.color.setRGB(r, g, b); flare.position.copy(FLARE.from).multiplyScalar(3000).add(carRoot.position); } else flare.position.set(0, -500, 0);
       discs.forEach((l, k) => { const [x, z] = car.wheelPos[k]; l.position.set(x, 0.36, z * 1.06).applyMatrix4(carRoot.matrixWorld); l.intensity = HOT * discGlow[k]; });
       /* what the smoke shines with: the lamps around the car together, and where most of it comes from */
       if (smoke.cloud) {

@@ -144,8 +144,19 @@ The panel stays away until 8.5 s after the line (`body.film`), so nothing covers
 race again; the lap with the parked car in it is not recorded.
 
 The shots, chosen by the user from seven: on the helmet through the corner, a standing camera at the line, behind the car as the fireworks begin, then slowly around the back of the parked
-car, with the dome and the fireworks ahead. They are in `scene/ending-shots.js`, the flags and the fireworks in `scene/ending.js`. The fireworks are points of the kit, one draw call; their
-colours have little blue, because white light would get the halo of a floodlight. They are drawn once while the page loads, so that no shader is built during the ending.
+car, with the dome and the fireworks ahead. They are in `scene/ending-shots.js`, the flags in `scene/ending.js`, the fireworks in `scene/fireworks.js`.
+
+The fireworks have three parts. Two are drawn once while the page loads, so that no shader is built during the ending:
+
+- **Sparks** (`kit.bursts()`), one draw call for all shells. Every spark is a thin ribbon along the way it went; the shader works it out from the age of the shell, so
+  the processor only sends the ages. The same draw has the flash in the middle and the shell on its way up. Kinds: round, round with a heart, ring, long
+  trails, willow. Their colours have little blue and sparks close together are dimmed, because white light would get the halo of a floodlight.
+- **Smoke** (`kit.haze()`), one draw call, up to 60 puffs. They stay where a shell burst, drift with the wind (`WIND`), spread for about 13 s, and shine with the bursts near them; otherwise they are
+  a little brighter than the night sky.
+- **Light on the track and the car** (`FLARE`: colour and direction, smoothed so that many bursts make a swell and not a strobe). Ultra has one more lamp among the clustered ones, which reaches nothing
+  outside the ending. Classic has no new lamp: the light of the sky takes the colour and leans towards the bursts, and the ground's shader adds a sheen.
+
+Every burst is written into `F1.ending.bursts` for the sound.
 
 ### The start
 
@@ -302,7 +313,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
 | `smoke.js` | smoke of the tyres: in the start, and from a front wheel that locks for a moment under heavy braking; only where the kit has `smoke()`, which is ultra |
 | `spray.js` | the water behind the car on a wet road, puffs like those of `smoke.js`. See [Rain](#rain) |
-| `ending-shots.js`, `ending.js` | the cameras of Finish; the flags at the line and the fireworks. See [The ending](#the-ending) |
+| `ending-shots.js`, `ending.js` | the cameras of Finish; the flags at the line; `fireworks.js`: the fireworks. See [The ending](#the-ending) |
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models: loads the two files it is given, puts up the garages, gantry, tyres and pit wall, takes away the building made in code, which stays when a file does not load. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |

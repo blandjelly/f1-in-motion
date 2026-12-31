@@ -10,6 +10,11 @@
      xray()         { material, set(alpha) }         glowing outlines of the bodywork
      smoke(n)       only in ultra: n soft puffs lit by the lamps, { object, place, look, tone, touch() }, see smoke.js
      spray(n)       the same for the water behind the car, see spray.js; sprays: how many. In classic without `tone`: the shader works out their light
+     bursts(way, who, count)
+                    { object, data }                fireworks: every spark is a thin ribbon along the way it went, worked out in the shader from the age of its shell.
+                                                    What the arrays and `data` hold: fireworks.js; the path of a spark is written there too
+     haze(n)        { object, place, look, tone, touch() }   n large soft puffs far away, almost as dark as the night. place: x, y, z, size; look: turn, how
+                                                    dense, which part of the picture; tone: the light that falls on it, beside that of the city
      ghostDepth()   material that is seen only by the depth buffer; missing in ultra, which has stand-ins for that
      points({ positions, colors?, size, color?, opacity?, additive? })
                     { object, material, touch() }    square points of `size` metres; call touch() after changing the arrays
@@ -20,11 +25,12 @@
                     T.pace.value: 0 for a slow camera, 1 for a fast one. What it would only see for a frame fades out;
                     T.flow.value: the same for water; T.wet.value: 0 dry, 1 wet; T.water: see water.js */
 import * as THREE from 'three';
-import { AIR, SKY } from './sky.js';
-import { makeRnd } from './util.js';
+import { AIR, SKY, puffPicture } from './sky.js';
+import { FLARE, FLASH, GLOW, HOT, NIGHT, RIBBON, RISE, THIN, WIND } from './fireworks.js';
 import { SHADED } from './wear.js';
 import { LAMPS, LAMP_COLOUR, WET_GROUND, WET_LIGHT, wetGround, wetLight } from './wet.js';
 
+const f1 = x => x.toFixed(4);
 const PROJECT = 'gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);';
 const glowing = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 /* the colour of the sky in a direction (world axes, length 1), also that of the haze in front of it; see sky.js */
@@ -40,11 +46,11 @@ function ground(T, { base = [0, 0, 0], rough, smooth, worn, line, painted, fade 
   const m = new THREE.MeshStandardMaterial({ roughness: rough, ...more }), key = JSON.stringify([base, rough, smooth, worn, line, painted, fade]), f = x => x.toFixed(4);
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uWear: { value: T.wear }, uSmear: { value: T.smear }, uGrain: { value: T.grain }, uGrime: { value: T.grime }, uPace: T.pace, ...wetGround(T) });
+    Object.assign(s.uniforms, { uWear: { value: T.wear }, uSmear: { value: T.smear }, uGrain: { value: T.grain }, uGrime: { value: T.grime }, uPace: T.pace, uFlare: { value: FLARE.colour }, uFlareFrom: { value: FLARE.from }, ...wetGround(T) });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 wear; varying vec3 vWear; varying vec2 vGround;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = wear; vGround = (modelMatrix * vec4(position, 1.0)).xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform sampler2D uWear, uSmear, uGrain, uGrime; uniform float uPace; varying vec3 vWear; varying vec2 vGround; float groundRough, groundBump;
+        uniform sampler2D uWear, uSmear, uGrain, uGrime; uniform float uPace; uniform vec3 uFlare, uFlareFrom; varying vec3 vWear; varying vec2 vGround; float groundRough, groundBump;
         ${WET_GROUND}
         float stripe(float off, float half_) { float px = fwidth(off); return clamp((half_ - abs(off)) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * half_ / px); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -70,7 +76,10 @@ function ground(T, { base = [0, 0, 0], rough, smooth, worn, line, painted, fade 
         groundRough = clamp(mix(groundRough, ${f(smooth)} + (streak - 0.5) * 0.08, w.r) + 0.08 * smoothstep(0.01, 0.2, length(fwidth(vGround))), 0.3, 1.0);
         /* water darkens the road and fills its grain; what it mirrors is added at the end */
         pool_ = film_ = 0.0; if (uWet > 0.0) { pool_ = wetPool(vGround, vWear, w.r)${fade ? ' * 0.7' : ''}; film_ = uWet * mix(0.75, 1.0, pool_); diffuseColor.rgb *= mix(1.0, mix(0.4, 0.28, pool_), uWet); groundBump *= 1.0 - film_ * mix(0.6, 1.0, max(pool_, uFlow)); }`)
-      .replace('#include <opaque_fragment>', 'if (uWet > 0.0) outgoingLight += wetShine(vGround, vWear, grain.rg - 0.5);\noutgoingLight *= shaded;\n#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>', `if (uWet > 0.0) outgoingLight += wetShine(vGround, vWear, grain.rg - 0.5);
+        /* the sheen of the fireworks, towards them */
+        if (uFlare.r + uFlare.g + uFlare.b > 0.0) { vec3 to = normalize(vViewPosition), mid = normalize(to + (viewMatrix * vec4(uFlareFrom, 0.0)).xyz); outgoingLight += uFlare * (pow(max(dot(normal, mid), 0.0), 20.0) * (0.012 + 0.2 * pow(1.0 - max(dot(to, mid), 0.0), 5.0))); }
+        outgoingLight *= shaded;\n#include <opaque_fragment>`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = groundRough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(grain.r - 0.5, 0.0, 0.5 - grain.g, 0.0)).xyz * groundBump * (1.0 - 0.5 * w.r));');
   };
@@ -147,12 +156,7 @@ export const kit = {
   /* puffs of water that face the camera, as smoke() of the ultra kit draws them; here the lamps light them in the shader, and near the ground they fade by their height */
   sprays: 900,
   spray(n) {
-    const size = 128, c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(size, size), rnd = makeRnd(77); c.width = c.height = size;
-    const grid = [4, 8, 16, 32].map(m => ({ m, v: Float32Array.from({ length: m * m }, rnd) })), smooth = t => t * t * (3 - 2 * t);
-    const noise = (x, y) => grid.reduce((sum, { m, v }, k) => { const u = x * m, w = y * m, i = Math.floor(u), j = Math.floor(w), f = smooth(u - i), h = smooth(w - j), at = (a, b) => v[(b % m) * m + a % m]; return sum + 0.5 ** (k + 1) * ((at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - h) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * h); }, 0);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) img.data.set([255 * noise(x / size, y / size), 0, 0, 255], (y * size + x) * 4);
-    g.putImageData(img, 0, 0);
-    const cloud = new THREE.CanvasTexture(c); cloud.wrapS = cloud.wrapT = THREE.RepeatWrapping;
+    const cloud = puffPicture();
     const place = new Float32Array(n * 4), look = new Float32Array(n * 4), at = [place, look].map(a => new THREE.InstancedBufferAttribute(a, 4).setUsage(THREE.DynamicDrawUsage)), quad = new THREE.InstancedBufferGeometry();
     quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]); quad.setAttribute('place', at[0]); quad.setAttribute('look', at[1]); quad.instanceCount = n;
     const material = new THREE.ShaderMaterial({
@@ -171,6 +175,64 @@ export const kit = {
     });
     const object = new THREE.Mesh(quad, material); object.frustumCulled = false;
     return { object, place, look, touch() { for (const a of at) a.needsUpdate = true; } };
+  },
+  bursts(way, who, count) {
+    const data = Array.from({ length: count * 5 }, () => new THREE.Vector4(0, 0, 0, -9)), ribbon = new THREE.InstancedBufferGeometry(), at = [], index = [];
+    for (let k = 0; k < RIBBON; k++) { at.push(-1, k - 1, 0, 1, k - 1, 0); if (k) index.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2, k * 2 - 1, k * 2 + 1); }
+    ribbon.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); ribbon.setIndex(index); ribbon.setAttribute('way', new THREE.InstancedBufferAttribute(way, 4)); ribbon.setAttribute('who', new THREE.InstancedBufferAttribute(who, 4)); ribbon.instanceCount = who.length / 4;
+    const material = new THREE.ShaderMaterial({
+      ...glowing, side: THREE.DoubleSide, uniforms: { uShell: { value: data } },
+      vertexShader: `attribute vec4 way, who; uniform vec4 uShell[${count * 5}]; varying vec3 vTint; varying vec3 vAt;
+        void main(){
+          int i = int(who.x) * 5; vec4 A = uShell[i], B = uShell[i + 1], C = uShell[i + 2], D = uShell[i + 3], E = uShell[i + 4];
+          float t = A.w, v = clamp(position.y / ${f1(RIBBON - 2)}, 0.0, 1.0), seed = who.z, seed2 = fract(who.z * 17.31), wide = -(viewMatrix * vec4(A.xyz, 1.0)).z * ${THIN} / projectionMatrix[1][1]; vec3 p = A.xyz, go = vec3(0.0, 1.0, 0.0);
+          vAt = vec3(position.x, 1.0, 0.0); gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vTint = vec3(0.0);
+          if (who.w > 2.5) {                      /* on its way up */
+            if (t >= 0.0 || t <= -${f1(RISE)}) return;
+            float u = 1.0 - clamp((t + ${f1(RISE)} - v * 0.3) / ${f1(RISE)}, 0.0, 1.0); p.y *= 1.0 - u * u; vTint = ${v3(HOT)} * 1.5 * (1.0 - v) * (1.0 - v); wide *= 0.8;
+          } else if (who.w > 1.5) {               /* the flash in the middle */
+            if (t < 0.0 || t > 0.8) return;
+            vec2 q = vec2(position.x, v * 2.0 - 1.0); vec4 c = viewMatrix * vec4(p, 1.0); c.xy += q * B.x * (0.5 - 0.3 * exp(-t * 10.0)); vAt = vec3(q, 1.0); vTint = ${v3(FLASH)} * exp(-t * 9.0) * smoothstep(0.8, 0.5, t); gl_Position = projectionMatrix * c; return;
+          } else {
+            float life = B.y * who.y; if (t < 0.0 || t >= life) return;
+            bool heart = who.w > 0.5; vec3 d = way.xyz; if (!heart) d = normalize(d * vec3(1.0, E.x, 1.0));
+            float s = sin(E.w), k = cos(E.w); d.yz = vec2(k * d.y - s * d.z, s * d.y + k * d.z); s = sin(C.w); k = cos(C.w); d.xz = vec2(k * d.x - s * d.z, s * d.x + k * d.z);
+            float reach = B.x * way.w * (heart ? D.w : 1.0), a = t - v * min(B.w * (0.7 + 0.6 * seed2), t), slow = exp(-E.y * a);
+            p += d * reach * (1.0 - slow) + ${v3(WIND)} * a; p.y -= B.z * (a - (1.0 - slow) / E.y); go = d * reach * E.y * slow; go.y -= B.z * (1.0 - slow);
+            float left = 1.0 - t / life, hot = exp(-6.0 * a), open = pow(min(1.0, (1.0 - exp(-E.y * t)) * 2.0), 2.0) * smoothstep(0.0, 0.14, a);   /* close together they would add up to white */
+            float level = (${f1(GLOW)} * pow(left, 0.8) * smoothstep(0.0, 0.3, left) + 3.0 * exp(-6.0 * t)) * open * (0.45 + 1.1 * seed) * pow(1.0 - v, 1.6);
+            level *= 1.0 - E.z * smoothstep(0.55, 0.3, left) * (0.5 + 0.5 * sin(t * (14.0 + 10.0 * seed2) + seed * 60.0));
+            vTint = mix(heart ? D.rgb : C.rgb, ${v3(HOT)}, hot) * level; wide *= (0.8 + 0.4 * seed) * (1.0 - 0.6 * v);
+          }
+          vec3 c = (viewMatrix * vec4(p, 1.0)).xyz, w = mat3(viewMatrix) * go; vec2 on = w.xy / c.z - c.xy * w.z / (c.z * c.z); on = length(on) > 1e-6 ? -normalize(on) : vec2(0.0, 1.0);   /* its way on the screen */
+          if (position.y < 0.0) { c.xy += on * wide; vAt.y = 0.0; }
+          c.xy += vec2(-on.y, on.x) * position.x * wide; gl_Position = projectionMatrix * vec4(c, 1.0); }`,
+      fragmentShader: 'varying vec3 vTint, vAt; void main(){ float r = vAt.z > 0.5 ? pow(max(1.0 - length(vAt.xy), 0.0), 2.4) : (1.0 - vAt.x * vAt.x) * vAt.y; gl_FragColor = vec4(vTint * r * r, 1.0); }'
+    });
+    const object = new THREE.Mesh(ribbon, material); object.frustumCulled = false;
+    return { object, data };
+  },
+  haze(n) {
+    const place = new Float32Array(n * 4), look = new Float32Array(n * 4), tone = new Float32Array(n * 4), at = [place, look, tone].map(a => new THREE.InstancedBufferAttribute(a, 4).setUsage(THREE.DynamicDrawUsage)), quad = new THREE.InstancedBufferGeometry();
+    quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]); ['place', 'look', 'tone'].forEach((name, k) => quad.setAttribute(name, at[k])); quad.instanceCount = n;
+    const material = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tCloud: { value: puffPicture() } },
+      vertexShader: `attribute vec4 place, look, tone; varying vec2 vQ; varying vec3 vLook, vTone;
+        #include <fog_pars_vertex>
+        void main(){ vQ = position.xy; vLook = look.xyz; vTone = ${v3(NIGHT)} + tone.rgb; vec4 mvPosition = viewMatrix * vec4(place.xyz, 1.0); float s = sin(look.x), k = cos(look.x); mvPosition.xy += mat2(k, s, -s, k) * position.xy * place.w * 0.5;
+          gl_Position = look.y > 0.0 ? projectionMatrix * mvPosition : vec4(0.0, 0.0, 2.0, 1.0);
+          #include <fog_vertex>
+        }`,
+      fragmentShader: `uniform sampler2D tCloud; varying vec2 vQ; varying vec3 vLook, vTone;
+        #include <fog_pars_fragment>
+        void main(){ float r = length(vQ); vec2 at = vQ * 0.5 + 0.5; float a = texture2D(tCloud, at * 0.5 + vLook.z * 7.0).r, b = texture2D(tCloud, at * 1.2 - vLook.z * 3.0).r, wisps = smoothstep(0.3, 0.75, a * 0.6 + b * 0.4 + (1.0 - r) * 0.3 - 0.1);
+          float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;   /* hides the steps in the dark */
+          gl_FragColor = vec4(vTone * (0.6 + 0.8 * b), smoothstep(1.0, 0.0, r) * wisps * vLook.y * (1.0 + grain * 0.12));
+          #include <fog_fragment>
+        }`
+    });
+    const object = new THREE.Mesh(quad, material); object.frustumCulled = false;
+    return { object, place, look, tone, touch() { for (const a of at) a.needsUpdate = true; } };
   },
   ghostDepth: () => new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, fog: false }),
   points({ positions, colors, size, color = 0xffffff, opacity = 1, additive = false }) {
