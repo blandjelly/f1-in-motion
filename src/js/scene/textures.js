@@ -40,7 +40,7 @@ export function makeTextures(aniso, rnd) {
     g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = 30; x < w - 20; x += 26) g.fillRect(x, 34, 3, h - 34);
   });
   const numT = tex(256, 160, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.font = 'italic 800 150px "Barlow Condensed", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('07', w / 2, h / 2 + 6); }, false);
-  const glowT = tex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,120,90,.6)'); gr.addColorStop(1, 'rgba(255,40,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+  const glow = (near, far) => tex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, `rgba(${near},.6)`); gr.addColorStop(1, `rgba(${far},0)`); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false), glowT = glow('255,120,90', '255,40,20'), coldT = glow('90,190,255', '20,120,255');
   const boardT = n => tex(128, 192, (g, w, h) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#111'; g.font = '800 82px "Barlow Condensed", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), w / 2, h / 2 + 4); g.strokeStyle = '#111'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12); }, false);
   /* 8 m of the concrete wall, two blocks. Across, a quarter each: the foot, the slope, the face, the top. Numbers of its own, so that the pictures above keep theirs */
   const own = makeRnd(5), wallT = tex(256, 512, (g, w, h) => {
@@ -50,5 +50,5 @@ export function makeTextures(aniso, rnd) {
     const foot = g.createLinearGradient(0, 0, w * 0.6, 0); foot.addColorStop(0, 'rgba(12,12,14,.75)'); foot.addColorStop(0.5, 'rgba(12,12,14,.3)'); foot.addColorStop(1, 'rgba(12,12,14,0)'); g.fillStyle = foot; g.fillRect(0, 0, w * 0.6, h);
     for (const y of [0, h / 2]) { g.fillStyle = '#17181b'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(160,163,170,.35)'; g.fillRect(0, y + 3, w, 1.5); g.fillStyle = '#1d1f23'; for (const d of [0.26, 0.74]) g.fillRect(w * 0.6, y + h / 2 * d, 7, 6); }
   });
-  return { wallT, kerbT, ledT, winT, grassT, weaveT, garageT, numT, glowT, boardT };
+  return { wallT, kerbT, ledT, winT, grassT, weaveT, garageT, numT, glowT, coldT, boardT };
 }

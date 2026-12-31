@@ -4,7 +4,7 @@
    COLOUR asphalt #0a0b0f ground, chalk #f3f1ec ink, signal red #ff2d1f; timing purple, green and yellow only for data
    TYPE Barlow Condensed 800 italic for display + Barlow for text, tabular figures in the HUD
    LAYOUT full-bleed fixed 3D stage; chapter panels alternate sides; telemetry bottom left, timing bottom right */
-:root{color-scheme:dark;--bg:#0a0b0f;--ink:#f3f1ec;--soft:#dcdad4;--mute:#b0b4bd;--red:#ff2d1f;--panel:rgba(10,11,16,.86);--line:rgba(255,255,255,.14);--pur:#b768ff;--grn:#33e07c;--yel:#ffd43b;--blue:#56b0ff;--disp:"Barlow Condensed","Arial Narrow",Impact,sans-serif}
+:root{color-scheme:dark;--bg:#0a0b0f;--ink:#f3f1ec;--soft:#dcdad4;--mute:#b0b4bd;--red:#ff2d1f;--panel:rgba(10,11,16,.86);--line:rgba(255,255,255,.14);--pur:#b768ff;--grn:#33e07c;--yel:#ffd43b;--blue:#56b0ff;--cyan:#3fdcff;--disp:"Barlow Condensed","Arial Narrow",Impact,sans-serif}
 :root{--s:1}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:calc(72px*var(--s))}

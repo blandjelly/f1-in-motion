@@ -14,6 +14,7 @@
     "test:model": "node tests/model.cjs",
     "test:pit": "node tests/pit.cjs",
     "test:autopilot": "node tests/autopilot.cjs",
+    "test:eras": "node tests/eras.cjs",
     "test:ending": "node tests/ending.cjs",
     "test:sound": "node tests/sound.cjs",
     "test:gpu": "node tests/gpu.cjs",

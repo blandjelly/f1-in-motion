@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { V3, sstep } from './util.js';
 
-/* ---------- effects: airflow, sparks, light trail, beacon ---------- */
+/* ---------- effects: airflow, sparks, light trails, beacons ---------- */
 export function buildEffects(scene, camera, carRoot, TR, T, air, kit) {
   const { N, R, nrm, cum, L } = TR;
-  const { glowT } = T;
+  const { glowT, coldT } = T;
   const flow = kit.flow();
   const flowGroup = new THREE.Group(); carRoot.add(flowGroup);
   {
@@ -47,21 +47,28 @@ export function buildEffects(scene, camera, carRoot, TR, T, air, kit) {
   const sparks = new THREE.Mesh(sparkG, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(strip), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
   sparks.frustumCulled = false; scene.add(sparks);
   let spNext = 0, spAcc = 0;
-  const lightTrail = kit.trail(L);
-  let trail, flowT = 0;
+  /* in Eras: the light trail of the page's car and that of the ghost (F1.ghost, sim/ghost.js), which lies SIDE metres to the right, so that both can be seen when they are level.
+     Where they lie on top of each other red and blue make white, so while a ghost drives both are SHORT */
+  const SIDE = 9, SHORT = 260, TRAILS = [{ tail: [3.0, 0.25, 0.12], head: [4.0, 3.4, 3.0], side: 0, half: 3.5 }, { tail: [0.0, 1.0, 3.0], head: [0.3, 3.0, 4.6], side: SIDE, half: 3.5 }];
+  let trails, flowT = 0;
   {
-    const pos = new Float32Array((N + 1) * 6), sv = new Float32Array((N + 1) * 2), idx = [];
+    const sv = new Float32Array((N + 1) * 2), idx = [];
     for (let k = 0; k <= N; k++) {
-      const i = k % N, p = R[i], n = nrm[i];
-      pos.set([p[0] - n[0] * 3.5, 0.5, -(p[1] - n[1] * 3.5), p[0] + n[0] * 3.5, 0.5, -(p[1] + n[1] * 3.5)], k * 6);
       sv.set([cum[k], cum[k]], k * 2);
       if (k) { const q = (k - 1) * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('sv', new THREE.BufferAttribute(sv, 1)); g.setIndex(idx);
-    trail = new THREE.Mesh(g, lightTrail.material); trail.frustumCulled = false; scene.add(trail);
+    const along = new THREE.BufferAttribute(sv, 1), index = new THREE.Uint32BufferAttribute(idx, 1);
+    trails = TRAILS.map(({ tail, head, side, half }) => {
+      const pos = new Float32Array((N + 1) * 6), light = kit.trail(L, tail, head), g = new THREE.BufferGeometry();
+      for (let k = 0; k <= N; k++) { const i = k % N, p = R[i], n = nrm[i], a = -side - half, b = -side + half; pos.set([p[0] + n[0] * a, 0.5, -(p[1] + n[1] * a), p[0] + n[0] * b, 0.5, -(p[1] + n[1] * b)], k * 6); }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('sv', along); g.setIndex(index);
+      const mesh = new THREE.Mesh(g, light.material); mesh.frustumCulled = false; scene.add(mesh);
+      return { mesh, set: light.set };
+    });
   }
-  const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: new THREE.Color(3, 1.2, 0.9), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  beacon.scale.set(40, 40, 1); beacon.position.y = 2; carRoot.add(beacon);
+  const marker = (map, colour, size, parent) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: new THREE.Color(...colour), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); o.scale.set(size, size, 1); o.position.y = 2; parent.add(o); return o; };
+  const beacon = marker(glowT, [3, 1.2, 0.9], 40, carRoot), other = marker(coldT, [0.9, 2.2, 3.4], 40, scene);
+  let faint = 0, fade = 900;   /* the ghost fades in and out */
 
   /* per frame. w: chapter weights (1 when the chapter is on screen), Fw: the car's forward direction */
   const tmpV = new V3(), tail = new V3(), side = new V3();
@@ -102,9 +109,14 @@ export function buildEffects(scene, camera, carRoot, TR, T, air, kit) {
     /* airflow, light trail, beacon (the x-ray view is driven from world.js) */
     flowT += dt * (0.4 + car.v / 45);
     flow.set(flowT, wCor); flowGroup.visible = wCor > 0.01;
-    lightTrail.set(car.s, wEra); trail.visible = wEra > 0.01;
     const far = sstep(0.45, 1, wEra);   /* the marker is for the overview: from close by it would fill the picture */
     beacon.material.opacity = far; beacon.visible = far > 0.01;
+    const { ghost } = window.F1; faint = ghost.going ? Math.min(1, faint + dt * 3) : 0;
+    fade += ((ghost.on ? SHORT : 900) - fade) * Math.min(1, dt * 2);
+    trails[0].set(car.s, wEra, fade); trails[0].mesh.visible = wEra > 0.01;
+    const seen = wEra * faint; trails[1].mesh.visible = seen > 0.01 || !window.F1.ready3d; other.visible = far * faint > 0.01;
+    if (trails[1].mesh.visible) trails[1].set(ghost.s, seen, fade, ghost.far);
+    if (other.visible) { const g = TR.at(ghost.s); other.position.set(g.x + g.ty * SIDE, 2, -(g.y - g.tx * SIDE)); other.material.opacity = far * faint; }
   }
   return { update };
 }

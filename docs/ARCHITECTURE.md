@@ -53,6 +53,7 @@ index.html
 | `F1.reduce` | `core.js` | scene (no camera shake), both outputs (no motion blur) |
 | `F1.weather` (`wet`, `rain`, 0 to 1; `on`, `always`) | `sim/weather.js` | `sim/`, `ui/hud.js`, scene: [rain](#rain) |
 | `F1.pit` (`on`, `d`, `stat`, `gone`, `phase`, `tyre`) | `sim/physics.js` | `ui/hud.js` (Pit stop panel), scene (crew, camera, lights), tests |
+| `F1.ghost` (`on`, `going`, `year`, `s`, `v`, `far`, `gap`, `late`) | `sim/ghost.js` | `ui/eras.js` (the panel), `scene/effects.js` (its light), tests |
 | `F1.ending` (`on`, `line`, `run`) | `sim/ending.js` | `sim/physics.js`, scene (cameras, flags, fireworks), `ui/`, tests: [the ending](#the-ending) |
 | `F1.where()` | `sim/physics.js` | scene: where the car is, on the track or in the pit lane |
 | `F1.render`, `F1.ready3d` | `scene/world.js` | `main.js` |
@@ -195,6 +196,9 @@ leaves at lights out. Whoever scrolls past the game sees the lights and the laun
   temperatures, active aero (Straight/Corner Mode) and a random change of sector grip every lap. The energy store charges under braking and in
   the corners and gives up to 350 kW, less above 290 km/h (`DRAIN`, `LIFT`): it swings between about 37 and 72% on every lap. The simulation
   step is `simStep(h)`; the car state lives in `car` (`F1.car`).
+- **`ghost.js`** – the ghosts of Eras: `CARS` (mass, power, downforce, drag, grip of 1950, 1986, 2004), `lap(year)`, the speeds and times of a flying lap, worked out once in under a millisecond with the rules of
+  `physics.js`, and `ghostStep()`, which looks up the place for the time since the start. A ghost waits until the page's car is at racing speed, starts beside it, and starts again when that car is put somewhere else.
+  `late` is the time since the page's car was where the ghost is now, as in the timing of a race.
 - **`weather.js`** – how wet the road is and what that does to the grip, see [Rain](#rain).
 - **`ending.js`** – the state of the ending, how the car brakes after the flag, slow motion, see [The ending](#the-ending).
 - **`lookahead.js`** – `predict()` estimates when an event will happen; `STR` finds the start of the longest straight,
@@ -204,7 +208,8 @@ leaves at lights out. Whoever scrolls past the game sees the lights and the laun
 ### `ui/` – the interface
 
 - **`launch-chart.js`** – 0–300 km/h chart from the same model (SVG, redrawn on resize).
-- **`eras.js`** – the `ERAS` array (year, description, power) and its list in the Eras chapter.
+- **`eras.js`** – the `ERAS` array (year, description, power) and its list in the Eras chapter. Three rows are buttons that send a ghost (`GHOSTS`: name and one sentence); `erasStep()` starts 1950 when
+  the visitor arrives, on autopilot changes to the next one after a third of `data-dwell`, writes the gap, and takes a car that was left in the pit lane back to the track.
 - **`hud.js`** – speed, gear, rev LEDs, g-meter, pedals, minimap, sector times, the "Live from the car" panels, the
   lap table on Finish. Updates every 40 ms.
 - **`start-lights.js`** – start-lights sequence (`startSequence()`, `F1.restart`), its state `start.st`, jump start, the "Watch the start again" button.
@@ -320,7 +325,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `car-model.js` | the car from the GLB: `loadCarModel()` loads it once, `makeModelCar()` makes a car from it. Steering with the driver's arms, wheels with blurred spokes, tyre lettering per compound, brake discs glowing with temperature (`discGlow()` in `car.js`: strong only in Braking, a dull red elsewhere; the picture of the heat goes by the distance from the axle, in the attribute `uv3`), moving flaps, rain light |
 | `car.js` | the fallback car built in code from lofted sections (`loft`) and NACA-profile wings (`foil`). The comment at its top describes the interface both cars share |
 | `internals.js` | power-unit blocks and energy flow shown inside either car in Power |
-| `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
+| `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trails and beacons of the page's car (red) and of the ghost (blue, 9 m to the right) in Eras; both trails get shorter while a ghost drives, because red and blue on top of each other make white |
 | `smoke.js` | smoke of the tyres: in the start, and from a front wheel that locks for a moment under heavy braking; only where the kit has `smoke()`, which is ultra |
 | `spray.js` | the water behind the car on a wet road, puffs like those of `smoke.js`. See [Rain](#rain) |
 | `ending-shots.js`, `ending.js`, `marshal.js`, `fireworks.js`, `fountains.js` | the cameras of Finish; what happens at the line; the marshal with his flag; the fireworks; the sparks beside the track. See [The ending](#the-ending) |
