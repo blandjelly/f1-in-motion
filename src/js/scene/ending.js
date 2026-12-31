@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { buildFireworks } from './fireworks.js';
+import { buildFountains } from './fountains.js';
 import { buildMarshal } from './marshal.js';
 import { V3, W3 } from './util.js';
 import { onTrack } from './env-layout.js';
 
-/* ---------- the ending: the marshal with the chequered flag at the line (marshal.js), and the fireworks (fireworks.js) ----------
-   Both exist only while F1.ending runs, but are drawn once while the page loads, which builds their shaders.
+/* ---------- the ending: the marshal with the chequered flag at the line (marshal.js), the fountains of sparks along the straight (fountains.js), and the fireworks (fireworks.js) ----------
+   All exist only while F1.ending runs, but are drawn once while the page loads, which builds their shaders.
    figure: from loadMarshal(), or null: then two flags wave by themselves */
 const MARSHAL = { s: 2.5, o: -10 };   /* beside the track, with his back to the camera behind the line (STAND in ending-shots.js) */
 const GONE = 4;                       /* seconds after the line: the cameras have left the marshal behind */
@@ -40,13 +41,13 @@ export function buildEnding(scene, TR, kit, F1, camera, figure) {
     marshal.place(q.x, -q.y, Math.atan2(-c, s));
   }
 
-  const fireworks = buildFireworks(scene, kit, F1, camera), eyes = new V3(); let clock = 0, seen = 0;
+  const fountains = buildFountains(scene, TR, kit, F1), fireworks = buildFireworks(scene, kit, F1, camera, fountains.light), eyes = new V3(); let clock = 0, seen = 0;
   return {
     update(dt) {
       const on = (F1.ending.on && F1.ending.line < GONE) || !F1.ready3d; group.visible = on; clock += dt;
       if (on && marshal) { const { run } = F1.ending, tr = F1.where(); if (run !== seen) { seen = run; marshal.reset(); } marshal.update(dt, eyes.set(tr.x, 0.8, -tr.y)); }
       else if (on) wave(clock);
-      fireworks.update(dt);
+      fountains.update(dt); fireworks.update(dt);
     }
   };
 }

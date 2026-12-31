@@ -68,8 +68,8 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
     /* a shell of middle size 650 m to the side of the car */
     window.__burst = (willow = false) => { const t = F1.where(); Array.prototype.push.call(q, { x: t.x, y: 200, z: -t.y + 650, big: 115, willow }); };
     /* a salvo as scene/fireworks.js sends it, heard for ms: the loudest half second of the fireworks against the car at that time */
-    window.__salvo = async ms => {
-      for (let i = 0; i < 6; i++) setTimeout(__burst, 120 * i, i === 3);
+    window.__salvo = async (ms, shells = 6) => {
+      for (let i = 0; i < shells; i++) setTimeout(__burst, 120 * i, i === 3);
       const got = [], end = performance.now() + ms; let peak = 0;
       while (performance.now() < end) { await wait(45); const [b] = power(bus), [c] = power(car); peak = Math.max(peak, power(all)[1]); got.push([b, c]); }
       let best = [0, 0]; for (let i = 0; i + 10 <= got.length; i++) { const m = [0, 1].map(k => got.slice(i, i + 10).reduce((a, g) => a + g[k], 0) / 10); if (m[0] > best[0]) best = m; }
@@ -85,15 +85,22 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
   });
   await p.waitForFunction(() => F1.ending.line > 1, null, { timeout: 40000 });
   const moving = await p.evaluate(() => __salvo(3500));
-  check('fireworks stay well under a car that moves', moving.v > 5 && moving.fireworks > -60 && moving.car - moving.fireworks >= 7, JSON.stringify(moving));
+  check('fireworks are heard beside a car that moves, and do not drown it', moving.v > 5 && Math.abs(moving.car - moving.fireworks) <= 5 && moving.peak < 1, JSON.stringify(moving));
+  /* pairs of fountains beside the track, one after another as they go off beside a car at 40 m/s */
+  const jets = await p.evaluate(async () => {
+    const q = F1.ending.bursts, t = F1.where(); F1.sound.fireworks.stop();
+    for (let i = 0; i < 12; i++) setTimeout(() => Array.prototype.push.call(q, { x: t.x + 45, y: 1.5, z: -t.y + (i % 2 ? 18.6 : -18.6), jet: true }), 175 * i);
+    return __salvo(3000, 0);
+  });
+  check('the fountains are heard, and do not drown the car', jets.fireworks > jets.car - 14 && jets.fireworks < jets.car + 5 && jets.peak < 1, JSON.stringify(jets));
   await p.waitForFunction(() => F1.car.v === 0, null, { timeout: 30000 });
   await p.waitForTimeout(5000);
-  const delay = await p.evaluate(() => __delay());   // 680 m: about 2 s
-  check('a bang is heard late, as far as it is', delay > 1.8 && delay < 2.25, delay + ' s');
+  const delay = await p.evaluate(() => __delay());   // 680 m: about 1 s, half as long as in life
+  check('a bang is heard later than it is seen', delay > 0.85 && delay < 1.2, delay + ' s');
   await p.waitForTimeout(3500);
   const parked = await p.evaluate(() => __salvo(4500));
-  check('and clearly beside one that stands, without clipping', parked.fireworks > parked.car - 12 && parked.fireworks < parked.car + 3 && parked.peak < 1, JSON.stringify(parked));
-  const many = await p.evaluate(async () => { for (let i = 0; i < 40; i++) __burst(); await new Promise(r => setTimeout(r, 200)); return F1.sound.fireworks.voices.size; });
+  check('and clearly beside one that stands, without clipping', parked.fireworks > parked.car - 9 && parked.fireworks < parked.car + 3 && parked.peak < 1, JSON.stringify(parked));
+  const many = await p.evaluate(async () => { F1.sound.fireworks.stop(); for (let i = 0; i < 40; i++) __burst(); await new Promise(r => setTimeout(r, 200)); return F1.sound.fireworks.voices.size; });
   check('at most 16 at a time', many === 16, many);
   /* what is on its way is dropped, and nothing comes afterwards */
   const dropped = async how => {

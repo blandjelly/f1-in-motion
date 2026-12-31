@@ -13,6 +13,8 @@
      bursts(way, who, count)
                     { object, data }                fireworks: every spark is a thin ribbon along the way it went, worked out in the shader from the age of its shell.
                                                     What the arrays and `data` hold: fireworks.js; the path of a spark is written there too
+     fountains(who, count)
+                    { object, data }                sparks beside the track, the same way: what the array and `data` hold is in fountains.js
      haze(n)        { object, place, look, tone, touch() }   n large soft puffs far away, almost as dark as the night. place: x, y, z, size; look: turn, how
                                                     dense, which part of the picture; tone: the light that falls on it, beside that of the city
      ghostDepth()   material that is seen only by the depth buffer; missing in ultra, which has stand-ins for that
@@ -26,7 +28,9 @@
                     T.flow.value: the same for water; T.wet.value: 0 dry, 1 wet; T.water: see water.js */
 import * as THREE from 'three';
 import { AIR, SKY, puffPicture } from './sky.js';
+import { BODY, BURN, GOLD, JOINTS, POOL, TALL } from './fountains.js';
 import { FLARE, FLASH, GLOW, HOT, NIGHT, RIBBON, RISE, THIN, WIND } from './fireworks.js';
+import { onTop } from './util.js';
 import { SHADED } from './wear.js';
 import { LAMPS, LAMP_COLOUR, WET_GROUND, WET_LIGHT, wetGround, wetLight } from './wet.js';
 
@@ -209,6 +213,43 @@ export const kit = {
           c.xy += vec2(-on.y, on.x) * position.x * wide; gl_Position = projectionMatrix * vec4(c, 1.0); }`,
       fragmentShader: 'varying vec3 vTint, vAt; void main(){ float r = vAt.z > 0.5 ? pow(max(1.0 - length(vAt.xy), 0.0), 2.4) : (1.0 - vAt.x * vAt.x) * vAt.y; gl_FragColor = vec4(vTint * r * r, 1.0); }'
     });
+    const object = new THREE.Mesh(ribbon, material); object.frustumCulled = false;
+    return { object, data };
+  },
+  fountains(who, count) {
+    const data = Array.from({ length: count }, () => new THREE.Vector4(0, 0, 0, -1)), ribbon = new THREE.InstancedBufferGeometry(), at = [], index = [];
+    for (let k = 0; k < JOINTS; k++) { at.push(-1, k, 0, 1, k, 0); if (k) index.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2, k * 2 - 1, k * 2 + 1); }
+    ribbon.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); ribbon.setIndex(index); ribbon.setAttribute('who', new THREE.InstancedBufferAttribute(who, 4)); ribbon.instanceCount = who.length / 4;
+    const material = onTop(new THREE.ShaderMaterial({
+      ...glowing, side: THREE.DoubleSide, uniforms: { uJet: { value: data } },
+      vertexShader: `attribute vec4 who; uniform vec4 uJet[${count}]; varying vec3 vTint, vAt; varying float vRise;
+        float dice(float a, float b){ return fract(sin(a * 127.1 + b * 311.7) * 4375.85); }
+        void main(){
+          vec4 A = uJet[int(who.x)]; float t = A.w, v = position.y / ${f1(JOINTS - 1)}; vec3 p = A.xyz; vAt = vec3(position.x, v, who.w); vTint = vec3(0.0); vRise = t * 2.6 + who.y * 9.0; gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+          if (t < 0.0) return;
+          float lit = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(${f1(BURN - 0.5)}, ${f1(BURN)}, t)) * (0.88 + 0.12 * sin(t * 41.0 + who.y * 40.0));
+          if (who.w > 1.5) {                      /* its light on the ground */
+            if (lit <= 0.0) return;
+            p += vec3(position.x, 0.0, v * 2.0 - 1.0) * ${f1(POOL)}; p.y = 0.03; vTint = ${v3(BODY)} * 0.03 * lit; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); return;
+          }
+          if (who.w > 0.5) {                      /* the body, a leaf of light that turns to the camera */
+            if (lit <= 0.0) return;
+            vec3 to = cameraPosition - p; p += normalize(vec3(to.z, 0.0, -to.x)) * position.x * 0.85; p.y += v * ${f1(TALL)} * (1.0 - exp(-t * 8.0)) * (0.92 + 0.16 * who.y); vTint = ${v3(BODY)} * lit; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); return;
+          }
+          /* a spark flies again and again, every time another way */
+          float life = 0.7 + 0.9 * who.y * who.y, turn = t / life + who.z * 7.0, cycle = floor(turn), age = (turn - cycle) * life, born = t - age; if (born < 0.0 || born > ${f1(BURN)}) return;
+          float a1 = 6.2832 * dice(who.y, cycle), wide_ = 0.21 * sqrt(dice(who.z, cycle + 3.0)), reach = ${f1(TALL)} * (0.7 + 0.5 * dice(who.y + 2.0, cycle)), a = age - v * min(0.09, age), slow = exp(-4.2 * a);
+          vec3 d = vec3(cos(a1) * wide_, 1.0, sin(a1) * wide_), go = d * reach * 4.2 * slow; p += d * reach * (1.0 - slow); p.y = max(0.02, p.y - 2.6 * (a - (1.0 - slow) / 4.2)); go.y -= 2.6 * (1.0 - slow);
+          float left = max(1.0 - age / life, 0.0); vTint = ${v3(GOLD)} * (pow(left, 0.7) * smoothstep(0.0, 0.1, age) * pow(max(1.0 - v, 0.0), 1.3) * (1.0 - 0.8 * smoothstep(0.7, 0.35, left) * (0.5 + 0.5 * sin(t * 47.0 + who.z * 60.0))) * (0.5 + who.z));
+          vec3 c = (viewMatrix * vec4(p, 1.0)).xyz, w = mat3(viewMatrix) * go; float wide = max(-c.z * ${THIN * 0.6} / projectionMatrix[1][1], 0.012); vec2 on = w.xy / c.z - c.xy * w.z / (c.z * c.z); on = length(on) > 1e-6 ? normalize(on) : vec2(0.0, 1.0);
+          c.xy += vec2(-on.y, on.x) * position.x * wide; gl_Position = projectionMatrix * vec4(c, 1.0); }`,
+      fragmentShader: `varying vec3 vTint, vAt; varying float vRise;
+        void main(){ float g; if (vAt.z > 1.5) { g = max(1.0 - length(vec2(vAt.x, vAt.y * 2.0 - 1.0)), 0.0); g *= g; }
+          else if (vAt.z > 0.5) { float w = mix(0.1, 0.62, smoothstep(0.0, 0.6, vAt.y)) * (1.0 - 0.75 * smoothstep(0.6, 1.0, vAt.y)), x = vAt.x / w, ray = 0.5 + 0.5 * sin(x * 9.0 + 3.0 * sin(vRise * 1.7)) * sin(x * 17.0 - vRise * 3.0 + vAt.y * 4.0);
+            g = exp(-2.5 * x * x) * (1.0 - smoothstep(0.3, 1.0, vAt.y)) * smoothstep(1.0, 0.8, abs(vAt.x)) * mix(1.0, ray * 1.3, smoothstep(0.1, 0.7, vAt.y)); }
+          else g = 1.0 - vAt.x * vAt.x;
+          gl_FragColor = vec4(vTint * g, 1.0); }`
+    }));
     const object = new THREE.Mesh(ribbon, material); object.frustumCulled = false;
     return { object, data };
   },

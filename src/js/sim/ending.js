@@ -4,7 +4,7 @@ import { F1, clamp } from '../core.js';
    A cut brings the car to the run-up to the last corner. It crosses the line, slowly for a moment, and then the race is over: it brakes and stands on the straight.
    ui/scroll.js begins and ends it, physics.js drives by it, the scene shows it (scene/ending-shots.js, scene/ending.js).
    on: it runs; line: seconds since the car crossed the line, -1 before that; run: counts the times it was shown; brake: m/s² of the last braking;
-   bursts: fireworks that burst since the sound last looked, see scene/fireworks.js */
+   bursts: fireworks that burst, and fountains of sparks that went off (jet: true), since the sound last looked, see scene/fireworks.js and scene/fountains.js */
 const ending = F1.ending = { on: false, line: -1, run: 0, brake: 0, bursts: [] };
 const FROM = 3130, PARK = 335;                /* metres of the lap where it begins, and where the car stands in the end */
 const TEXT = 8.5;                             /* seconds after the line until the panel comes back */

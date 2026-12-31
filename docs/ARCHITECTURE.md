@@ -164,6 +164,10 @@ The fireworks have three parts. Two are drawn once while the page loads, so that
 
 Every burst is written into `F1.ending.bursts` for the sound.
 
+**Fountains of sparks** (`scene/fountains.js`) stand in two rows in front of the walls, from 64 to 424 m after the line, a pair every 7 m. A pair goes off 45 m ahead of the car (90 m when it has nearly
+stopped, so that the last one goes off too) and burns for 2.3 s, so they run ahead of the car at its own pace. `kit.fountains()` draws all of them in one call: sparks, the bright body, and a pool of
+light on the ground; a second `kit.haze()` is their smoke. They add a little to `FLARE`.
+
 ### The start
 
 There is one set of lights: the panels in Start and Reflexes, the gantry and the dome show `F1.lights`. In Reflexes a click (or Space) on the panel, or
@@ -244,9 +248,9 @@ camera is kilometres away, so the sound is played as from 400 m (`rideMax`). Whe
 The worklet smooths both, so the weather may switch at once under a cut. Volumes: `spray` and `rain` in `DEFAULTS`.
 
 **Fireworks** (`fireworks.js`, class `Fireworks`, `F1.sound.fireworks`) are the only part outside the worklet: Web Audio nodes into `F1Audio`'s master, with a little of its reverb. `ui/sound.js`
-calls `update()` every frame; it takes the bursts out of `F1.ending.bursts` (with the sound off they are thrown away). A bang is one of four noise buffers, computed once, played distance / 343 m/s
-late, lower and longer for a bigger shell, panned by the camera's matrix; a willow adds a crackle 16 dB under it. They are kept well under the car, and quieter still while it moves (`MOVING`).
-At most 16 sound at a time. All are dropped when the ending stops or begins again, the sound is switched off or the tab is hidden.
+calls `update()` every frame; it takes the bursts out of `F1.ending.bursts` (with the sound off they are thrown away). A bang is one of four noise buffers, computed once, played late
+by half of what sound needs in life (or the first one would come when the car has almost stopped), lower and longer for a bigger shell, panned by the camera's matrix; a willow adds a crackle 16 dB under it. Together they are about as loud as the car that coasts
+to a stop (`LEVEL`, `MOVING`). The fountains (`jet: true`, one of each pair) hiss close by (`HISS`). At most 16 bangs and 24 fountains sound at a time. All are dropped when the ending stops or begins again, the sound is switched off or the tab is hidden.
 
 ### The pit stop
 
@@ -319,7 +323,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
 | `smoke.js` | smoke of the tyres: in the start, and from a front wheel that locks for a moment under heavy braking; only where the kit has `smoke()`, which is ultra |
 | `spray.js` | the water behind the car on a wet road, puffs like those of `smoke.js`. See [Rain](#rain) |
-| `ending-shots.js`, `ending.js`, `marshal.js`, `fireworks.js` | the cameras of Finish; what happens at the line; the marshal with his flag; the fireworks. See [The ending](#the-ending) |
+| `ending-shots.js`, `ending.js`, `marshal.js`, `fireworks.js`, `fountains.js` | the cameras of Finish; what happens at the line; the marshal with his flag; the fireworks; the sparks beside the track. See [The ending](#the-ending) |
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models: loads the two files it is given, puts up the garages, gantry, tyres and pit wall, takes away the building made in code, which stays when a file does not load. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |

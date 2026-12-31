@@ -3,7 +3,9 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, attribute, bool, cameraFar, cameraNear, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, exp, float, fog, fract, instancedBufferAttribute, int, max, mix, mod, modelViewMatrix, normalView, perspectiveDepthToViewZ, positionGeometry, positionLocal, positionView, positionViewDirection, screenUV, select, smoothstep, texture, uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
 import { AIR, SKY, puffPicture } from '../scene/sky.js';
+import { BODY, BURN, GOLD, JOINTS, POOL, TALL } from '../scene/fountains.js';
 import { FLASH, GLOW, HOT, NIGHT, RIBBON, RISE, THIN, WIND } from '../scene/fireworks.js';
+import { onTop } from '../scene/util.js';
 import { paint, surfaces } from './surfaces.js';
 
 const glowing = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
@@ -111,6 +113,45 @@ export const kit = {
     })();
     const r = select(on_.z.greaterThan(0.5), on_.xy.length().oneMinus().max(0).pow(2.4), on_.x.mul(on_.x).oneMinus().mul(on_.y));
     material.colorNode = tint.mul(r.mul(r));
+    const object = new THREE.Mesh(ribbon, material); object.frustumCulled = false;
+    return { object, data };
+  },
+  fountains(who, count) {
+    const data = Array.from({ length: count }, () => new THREE.Vector4(0, 0, 0, -1)), jet = uniformArray(data, 'vec4'), ribbon = new THREE.InstancedBufferGeometry(), at = [], index = [];
+    for (let k = 0; k < JOINTS; k++) { at.push(-1, k, 0, 1, k, 0); if (k) index.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2, k * 2 - 1, k * 2 + 1); }
+    ribbon.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); ribbon.setIndex(index); ribbon.setAttribute('who', new THREE.InstancedBufferAttribute(who, 4)); ribbon.instanceCount = who.length / 4;
+    const tint = varyingProperty('vec3', 'vTint'), on_ = varyingProperty('vec3', 'vAt'), rise = varyingProperty('float', 'vRise'), P = cameraProjectionMatrix, V = cameraViewMatrix, dice = (a, b) => fract(a.mul(127.1).add(float(b).mul(311.7)).sin().mul(4375.85));
+    const material = onTop(new THREE.MeshBasicNodeMaterial({ ...glowing, side: THREE.DoubleSide, fog: false }));
+    material.vertexNode = Fn(() => {
+      const Q = attribute('who', 'vec4'), A = jet.element(int(Q.x)).toVar(), t = A.w, side = positionGeometry.x, v = positionGeometry.y.div(JOINTS - 1).toVar(), p = A.xyz.toVar(), out = vec4(0, 0, 2, 1).toVar();
+      on_.assign(vec3(side, v, Q.w)); tint.assign(vec3(0)); rise.assign(t.mul(2.6).add(Q.y.mul(9)));
+      const lit = smoothstep(0, 0.12, t).mul(smoothstep(BURN - 0.5, BURN, t).oneMinus()).mul(t.mul(41).add(Q.y.mul(40)).sin().mul(0.12).add(0.88)).toVar();
+      If(t.greaterThanEqual(0), () => {
+        If(Q.w.greaterThan(1.5), () => {              /* its light on the ground */
+          If(lit.greaterThan(0), () => { out.assign(P.mul(V).mul(vec4(p.x.add(side.mul(POOL)), 0.03, p.z.add(v.mul(2).sub(1).mul(POOL)), 1))); tint.assign(vec3(...BODY).mul(0.03).mul(lit)); });
+        }).ElseIf(Q.w.greaterThan(0.5), () => {       /* the body, a leaf of light that turns to the camera */
+          If(lit.greaterThan(0), () => {
+            const to = cameraPosition.sub(p).toVar(); p.addAssign(vec3(to.z, 0, to.x.negate()).normalize().mul(side).mul(0.85)); p.y.addAssign(v.mul(TALL).mul(exp(t.mul(-8)).oneMinus()).mul(Q.y.mul(0.16).add(0.92)));
+            tint.assign(vec3(...BODY).mul(lit)); out.assign(P.mul(V).mul(vec4(p, 1)));
+          });
+        }).Else(() => {                               /* a spark flies again and again, every time another way */
+          const life = Q.y.mul(Q.y).mul(0.9).add(0.7).toVar(), turn = t.div(life).add(Q.z.mul(7)).toVar(), cycle = turn.floor().toVar(), age = turn.sub(cycle).mul(life).toVar(), born = t.sub(age);
+          If(born.greaterThanEqual(0).and(born.lessThanEqual(BURN)), () => {
+            const a1 = dice(Q.y, cycle).mul(6.2832).toVar(), spread = dice(Q.z, cycle.add(3)).sqrt().mul(0.21).toVar(), reach = dice(Q.y.add(2), cycle).mul(0.5).add(0.7).mul(TALL).toVar(), a = age.sub(v.mul(age.min(0.09))).toVar(), slow = exp(a.mul(-4.2)).toVar();
+            const d = vec3(a1.cos().mul(spread), 1, a1.sin().mul(spread)).toVar(), go = d.mul(reach).mul(4.2).mul(slow).toVar(); p.addAssign(d.mul(reach).mul(slow.oneMinus())); p.y.assign(p.y.sub(a.sub(slow.oneMinus().div(4.2)).mul(2.6)).max(0.02)); go.y.subAssign(slow.oneMinus().mul(2.6));
+            const left = age.div(life).oneMinus().max(0).toVar(), blink = smoothstep(0.35, 0.7, left).oneMinus().mul(0.8).mul(t.mul(47).add(Q.z.mul(60)).sin().mul(0.5).add(0.5)).oneMinus();
+            tint.assign(vec3(...GOLD).mul(left.pow(0.7).mul(smoothstep(0, 0.1, age)).mul(v.oneMinus().max(0).pow(1.3)).mul(blink).mul(Q.z.add(0.5))));
+            const c = V.mul(vec4(p, 1)).xyz.toVar(), w = V.mul(vec4(go, 0)).xyz.toVar(), wide = c.z.negate().mul(THIN * 0.6).div(P.element(1).element(1)).max(0.012), way = w.xy.div(c.z).sub(c.xy.mul(w.z).div(c.z.mul(c.z))).toVar(); way.assign(select(way.length().greaterThan(1e-6), way.normalize(), vec2(0, 1)));
+            c.xy.addAssign(vec2(way.y.negate(), way.x).mul(side).mul(wide)); out.assign(P.mul(vec4(c, 1)));
+          });
+        });
+      });
+      return out;
+    })();
+    const x = on_.x, y = on_.y, round = vec2(x, y.mul(2).sub(1)).length().oneMinus().max(0), slim = x.div(mix(0.1, 0.62, smoothstep(0, 0.6, y)).mul(smoothstep(0.6, 1, y).mul(0.75).oneMinus())),
+      ray = slim.mul(9).add(rise.mul(1.7).sin().mul(3)).sin().mul(slim.mul(17).sub(rise.mul(3)).add(y.mul(4)).sin()).mul(0.5).add(0.5),
+      leaf = exp(slim.mul(slim).mul(-2.5)).mul(smoothstep(0.3, 1, y).oneMinus()).mul(smoothstep(0.8, 1, x.abs()).oneMinus()).mul(mix(1, ray.mul(1.3), smoothstep(0.1, 0.7, y)));
+    material.colorNode = tint.mul(select(on_.z.greaterThan(1.5), round.mul(round), select(on_.z.greaterThan(0.5), leaf, x.mul(x).oneMinus())));
     const object = new THREE.Mesh(ribbon, material); object.frustumCulled = false;
     return { object, data };
   },

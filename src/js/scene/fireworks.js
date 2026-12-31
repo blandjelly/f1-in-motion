@@ -19,7 +19,8 @@ export const WIND = [0.8, 0.3, 4.2];                 /* m/s */
 export const NIGHT = [0.062, 0.054, 0.066];           /* the smoke in the glow of the city, close to the sky behind it (sky.js) */
 export const FLARE = { colour: [0, 0, 0], from: new V3(1, 0.4, 0).normalize() };
 
-export function buildFireworks(scene, kit, F1, camera) {
+/* near: the light of the fountains beside the track (fountains.js) */
+export function buildFireworks(scene, kit, F1, camera, near) {
   const rnd = makeRnd(4711), n = SHELLS * (SPARKS + 2), way = new Float32Array(n * 4), who = new Float32Array(n * 4);
   /* way: direction, how far it flies of the size of the shell. who: number of the shell, its life of that of the shell, chance, what it is: 0 a spark, 1 one of the heart, 2 the flash, 3 the shell on its way up */
   for (let k = 0; k < n; k++) {
@@ -75,6 +76,7 @@ export function buildFireworks(scene, kit, F1, camera) {
       const e = s.big / 110 * Math.exp(-t * 2.2) * Math.max(0, 1 - t / s.life); sum += e; aim.x += s.x * e; aim.y += s.top * e; aim.z += s.z * e;
       for (let j = 0; j < 3; j++) now[j] += lerp(s.ink[j], HOT[j], 0.3) * e;   /* paler than the sparks: no disco */
     }
+    if (near.much > 0) { sum += near.much; aim.add(near.at); for (let j = 0; j < 3; j++) now[j] += HOT[j] * near.much; }
     const soft = 1 / (1 + 0.35 * sum); for (let j = 0; j < 3; j++) { const v = now[j] * soft; c[j] += (v - c[j]) * Math.min(1, dt * (v > c[j] ? 14 : 5)); if (c[j] < 1e-3) c[j] = 0; }
     if (sum > 1e-3) { aim.divideScalar(sum); to.copy(aim).sub(camera.position).normalize(); FLARE.from.lerp(to, Math.min(1, dt * 10)).normalize(); }
   }
