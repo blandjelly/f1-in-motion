@@ -5,10 +5,11 @@
 //                                                       →  src/assets/environment.glb, environment_lite.glb
 //   export/pit_crew.glb, the mechanic with clips        →  src/assets/pit_crew.glb
 //   export/pit_crew_lite.glb, the light mechanic        →  src/assets/pit_crew_lite.glb
+//   export/flag_marshal.glb, flag_marshal_lite.glb      →  the same names in src/assets/, the marshal of the ending
 // The wheel the mechanics carry comes from the light car (src/assets/f1_car_lite.glb): shapes only, see spareWheel()
 // in car-model.js; the light files get it simplified once more.
 // Equal materials and textures are stored once, geometry is compressed (meshopt), large textures become WebP, smaller in the light files.
-// Usage: node tools/pit-pack.mjs [folder of the models = "../track model/assets"] [--env: only the surroundings]
+// Usage: node tools/pit-pack.mjs [folder of the models = "../track model/assets"] [--env: only the surroundings] [--marshal: only the marshal]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,9 +62,9 @@ async function addWheel(doc, scene, lite) {
   });
 }
 
-const envOnly = process.argv.includes('--env'), around = name => name in SLOTS;
+const envOnly = process.argv.includes('--env'), marshalOnly = process.argv.includes('--marshal'), around = name => name in SLOTS;
 for (const [sub, target, env] of [['', 'pit_lane.glb'], ['lite', 'pit_lane_lite.glb'], ['', 'environment.glb', true], ['lite', 'environment_lite.glb', true]]) {
-  if (envOnly && !env) continue;
+  if (marshalOnly || (envOnly && !env)) continue;
   const doc = new Document(), scene = doc.createScene(env ? 'Environment' : 'PitLane'); doc.setLogger(new Logger(Logger.Verbosity.WARN));
   for (const name of fs.readdirSync(models).sort()) {
     if (around(name) !== !!env) continue;
@@ -78,8 +79,10 @@ for (const [sub, target, env] of [['', 'pit_lane.glb'], ['lite', 'pit_lane_lite.
   if (!env) await addWheel(doc, scene, !!sub);
   await save(doc, target);
 }
-for (const target of envOnly ? [] : ['pit_crew.glb', 'pit_crew_lite.glb']) {
+const FIGURES = ['pit_crew.glb', 'pit_crew_lite.glb', 'flag_marshal.glb', 'flag_marshal_lite.glb'];
+for (const target of envOnly ? [] : FIGURES.filter(f => !marshalOnly || /marshal/.test(f))) {
   let file = path.join(crews, target);
+  if (!fs.existsSync(file) && /marshal/.test(target)) { console.warn(`${target}: not found, left as it is`); continue; }
   if (!fs.existsSync(file)) { file = path.join(crews, 'pit_crew.glb'); console.warn(`${target}: not found, the full one is used`); }
   const doc = await io.read(file); doc.setLogger(new Logger(Logger.Verbosity.WARN));
   /* bones only turn: of the moves and scales in the file, just the moves of the hips and of the thing in the hands mean anything */
@@ -87,6 +90,6 @@ for (const target of envOnly ? [] : ['pit_crew.glb', 'pit_crew_lite.glb']) {
     const p = c.getTargetPath(), bone = c.getTargetNode()?.getName() || '';
     if (p === 'scale' || (p === 'translation' && !/(Hips|Prop)$/.test(bone))) { c.getSampler().dispose(); c.dispose(); }
   }
-  await doc.transform(resample(), dedup(), prune({ keepAttributes: false, keepLeaves: true }), webp(85));
+  await doc.transform(resample(), dedup(), prune({ keepAttributes: false, keepLeaves: true }), webp(85, target === 'flag_marshal_lite.glb' && 1024));
   await save(doc, target);
 }
