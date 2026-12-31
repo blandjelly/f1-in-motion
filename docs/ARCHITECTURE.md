@@ -72,6 +72,7 @@ index.html
 | car model | `f1_car_lite.glb` | `f1_car.glb` |
 | surroundings | `environment_lite.glb`, `asphalt_lite.webp`, `grime_lite.webp` | `environment.glb`, `asphalt.webp`, `grime.webp` |
 | pit lane and crew | `pit_lane_lite.glb`, `pit_crew_lite.glb` | `pit_lane.glb`, `pit_crew.glb` |
+| marshal of the ending | `flag_marshal_lite.glb` | `flag_marshal.glb` |
 | shaders | `scene/kit.js` (GLSL) | `ultra/kit.js` (TSL) |
 | lights | `scene/lights.js`: one key light that follows the car | `ultra/night.js`: every floodlight and LED board |
 | output | `scene/post.js` | `ultra/post.js` (`RenderPipeline`) |
@@ -318,7 +319,7 @@ several modules write on an object, such as `ui` in `state.js`.
 | `effects.js` | airflow (Corners; one mesh of thin ribbons that the shader turns to the camera), sparks from the floor (thin strips turned to the camera, which cool from white to red), racing-line light trail and beacon (Eras) |
 | `smoke.js` | smoke of the tyres: in the start, and from a front wheel that locks for a moment under heavy braking; only where the kit has `smoke()`, which is ultra |
 | `spray.js` | the water behind the car on a wet road, puffs like those of `smoke.js`. See [Rain](#rain) |
-| `ending-shots.js`, `ending.js` | the cameras of Finish; the flags at the line; `fireworks.js`: the fireworks. See [The ending](#the-ending) |
+| `ending-shots.js`, `ending.js`, `marshal.js`, `fireworks.js` | the cameras of Finish; what happens at the line; the marshal with his flag; the fireworks. See [The ending](#the-ending) |
 | `pit.js` | the pit box and its crew; moves the crew, the jacks and the car's wheels to match `F1.pit`. Places the crew by the car's `wheelPos` and `ends`. Hidden when the camera is over 350 m away |
 | `pit-lane.js` | the pit lane from Blender models: loads the two files it is given, puts up the garages, gantry, tyres and pit wall, takes away the building made in code, which stays when a file does not load. Things that stand still are merged by material, repeated ones are `InstancedMesh` |
 | `pit-layout.js` | where everything in the pit lane stands, and the camera of Pit stop; plain data, read by the Blender scripts too |

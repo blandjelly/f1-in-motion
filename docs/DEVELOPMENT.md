@@ -75,7 +75,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 ├─ src/                       page source (edit this)
 │  ├─ index.html              all the HTML: top bar, 11 chapters, HUD; links to the CSS and the two scripts
 │  ├─ assets/                 f1_car.glb (full car model, ultra), f1_car_lite.glb (light one, classic);
-│  │                          pit_lane.glb, pit_crew.glb, environment.glb, asphalt.webp, grime.webp and their _lite versions in the same way
+│  │                          pit_lane.glb, pit_crew.glb, flag_marshal.glb, environment.glb, asphalt.webp, grime.webp and their _lite versions in the same way
 │  ├─ css/                    styles, in cascade order
 │  │  ├─ base.css             colour variables (:root), scale --s, backdrop, stage
 │  │  ├─ topbar.css           top bar, chapter menu, buttons (.ghost, .go)
@@ -183,6 +183,7 @@ npm run pit:pack
 |---|---|---|
 | garages, gantry, tyres, tools, helmet | `pit_lane.glb` | `pit_lane_lite.glb`: the light versions, textures up to 512 pixels (the signs keep theirs) |
 | the mechanic with the clips | `pit_crew.glb`, 10,786 triangles | `pit_crew_lite.glb`, made by `../track model/lib/crew_lite.py` |
+| the marshal of the ending (alone: `-- --marshal`) | `flag_marshal.glb`, 13,538 triangles | `flag_marshal_lite.glb`, 3,752 triangles; both made by `../track model/lib/marshal.py` |
 
 Both sets have the same node names, places and clips, so the same code uses them. Each model is a node, named as in `SLOTS` in `src/js/scene/pit-layout.js`. All plain colours share the material
 `M_Pit_Palette`, a texture of a few pixels that must not be resized or blurred; shading in corners is in the vertex colours. The
