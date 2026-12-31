@@ -5,6 +5,7 @@ import { lap, ghost, callGhost, dismissGhost } from '../sim/ghost.js';
 import { secs, chapter, anchors } from './scroll.js';
 import { AP } from './autopilot.js';
 import { loaded } from './start-lights.js';
+import { toggleSound } from './sound.js';
 
 /* ---------- eras ---------- */
 const ERAS = [
@@ -31,7 +32,8 @@ $('#eraList').innerHTML = ERAS.map(([y, t, hp]) => {
   const runs = y in GHOSTS, tag = runs ? 'button' : 'div';
   return `<${tag} class="era${runs ? ' runs' : ''}"${runs ? ` type="button" data-year="${y}" aria-pressed="false"` : ''}><span class="eh"><b>${y}</b>${runs ? '<em>Race it</em>' : ''}<span>≈${hp.toLocaleString('en-US')} hp</span></span><i style="--w:${(hp / 1300 * 100).toFixed(0)}%"></i><span class="et">${t}</span></${tag}>`;
 }).join('');
-const btns = $$('#eraList .runs'), D = { year: $('#duYear'), name: $('#duName'), lap: $('#duLap'), late: $('#duLate'), gap: $('#duGap'), side: $('#duSide'), say: $('#duSay') };
+const btns = $$('#eraList .runs'), D = { year: $('#duYear'), name: $('#duName'), lap: $('#duLap'), late: $('#duLate'), gap: $('#duGap'), side: $('#duSide'), say: $('#duSay'), hear: $('#duHear') };
+D.hear.addEventListener('click', () => { if (!F1.sound.on) toggleSound(); });
 const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 let picked = false, stay = 0, shown = 0;
 function send(year) {
@@ -52,6 +54,7 @@ function erasStep(dt, now) {
   if (stay > TURN && !picked && AP.on && AP.mode === 'dwell' && secs[AP.i].id === 'eras' && ghost.year !== YEARS.at(-1)) send(YEARS[YEARS.indexOf(ghost.year) + 1]);
   if (now - shown < 100) return;
   shown = now;
+  D.hear.hidden = ghost.year !== 2004 || F1.sound.on === true;
   D.late.textContent = ghost.going ? Math.abs(ghost.late).toFixed(1) + ' s' : '–'; D.gap.textContent = ghost.going ? Math.round(Math.abs(ghost.gap)).toLocaleString('en-US') + ' m' : '–';
   D.side.textContent = !ghost.going ? 'waiting for your car' : ghost.gap < -1 ? 'ahead of your car' : ghost.gap < 1 ? 'side by side' : 'behind your car';
 }

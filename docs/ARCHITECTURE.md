@@ -236,14 +236,17 @@ F1.car ─► Drivetrain ─► EngineSynth ─► Propagation ─► HRTF + rev
 - **`drivetrain.js`** – gear and revs of the dashboard, plus what it does not show: the ignition cut and the throttle blip of a gear
   change, turbo boost, energy recovery.
 - **`engine.worklet.js`** – runs on the audio thread, so a slow frame does not interrupt the sound. `EngineSynth` makes the
-  firing of six cylinders, exhaust, turbo, MGU-K, gearbox, tyres and air; `Propagation` delays it by distance / 343 m/s, which gives the
-  Doppler effect. It is not imported: `index.html` names it in `<script type="audio/worklet">` and the build puts it inline.
-- **`f1-audio.js`** – `F1Audio`: `start()`, `stop()`, `set(options)`, `reset(car)`, `update(dt, state)`; the voices and the levels.
+  firing of the cylinders, exhaust, turbo, MGU-K, gearbox, tyres and air; `Propagation` delays it by distance / 343 m/s, which gives the
+  Doppler effect. It is not imported: `index.html` names it in `<script type="audio/worklet">` and the build puts it inline. `ENGINES` holds what makes an engine: the angles at which its cylinders fire, pipes, resonances. A voice names one (`engine`, else the V6), and another engine comes in after a fade of 50 ms.
+- **`f1-audio.js`** – `F1Audio`: `start()`, `stop()`, `set(options)`, `play(voice, box)` for another car, `reset(car)`, `update(dt, state)`; the voices and the levels.
 - **`fireworks.js`** – the distant fireworks of the ending, see below.
 
 `ride` is 1 while the camera travels with the car (no Doppler) and 0 in Pit stop until the car leaves the box, because the camera stands there. In Eras the
 camera is kilometres away, so the sound is played as from 400 m (`rideMax`). When the car jumps (a chapter cut, a restart),
 `sound.js` calls `reset()`. `sndStep` runs after `F1.render`, because it needs the camera of the current frame.
+
+**The V10** is heard in Eras while the ghost of 2004 drives, in place of the page's car: `sndStep()` takes the place from the ghost and gear, revs and load from `ghostDash()` in `sim/ghost.js`, with the gearbox in its `CARS`
+(7 gears, 19,000 rpm). It is played as from 28 m (`V10_AWAY`): from 400 m the air would swallow its high notes. "Hear the V10" in the panel turns the sound on. The other ghosts keep the sound of the page's car.
 
 **Rain** (`F1.weather`, passed by `ui/sound.js`, which makes the rain quieter while the car is in the pit box, `BOX_RAIN`) adds two sounds, both exactly 0 and not computed on a dry page:
 

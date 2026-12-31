@@ -7,16 +7,16 @@ import { PH, car, pit } from './physics.js';
    the ghost only looks up where it is after a time. It starts beside the page's car and touches neither laps nor times.
    The data are estimates: mass with the driver and a little fuel, power in watts; ClA and CdA were chosen so that the lap stands to that of 2026 as the
    pole laps in Monaco do (1950 1.60, 1986 1.15, 2004 1.03 times as long). No source gives the downforce of these cars. drive: the share of the grip that
-   the driven wheels can use at low speed. */
+   the driven wheels can use at low speed. box: gears and revs of an engine that has its own sound (audio/drivetrain.js), an estimate too. */
 const HP = 745.7;
 const CARS = {
   1950: { m: 815, P: 350 * HP, ClA: 0, CdA: 0.75, mu: 0.95, drive: 0.55 },
   1986: { m: 635, P: 1300 * HP, ClA: 2.6, CdA: 1.35, mu: 1.40, drive: 0.6 },
-  2004: { m: 625, P: 900 * HP, ClA: 3.2, CdA: 1.20, mu: 1.52, drive: 0.64 },
+  2004: { m: 625, P: 900 * HP, ClA: 3.2, CdA: 1.20, mu: 1.52, drive: 0.64, box: { gears: [105, 145, 186, 228, 270, 312, 352], revs: 19000, low: 6500, cut: 0.025 } },
   2026: PH   /* the page's own car, to compare with */
 };
 const VMAX = 110, BRK = 0.9;
-/* one flying lap: v, the speed at every point of the racing line, and T, the time until there; T[N] is the lap time */
+/* the car drives its flying lap: v, the speed at every point of the racing line, and T, the time until there; T[N] is the lap time; load, the share of the engine's force it needs there, 0 when it brakes */
 function lapOf({ m, P, ClA, CdA, mu, drive = PH.trac / PH.mu }) {
   const kL = 0.5 * PH.rho * ClA / m, kD = 0.5 * PH.rho * CdA / m, v = new Float64Array(N + 1), T = new Float64Array(N + 1);
   const acc = u => Math.max(0, Math.min(mu * (drive * PH.g + 0.45 * kL * u * u), P / (m * u)) - kD * u * u), brake = u => mu * (PH.g + kL * u * u) + kD * u * u;
@@ -25,7 +25,8 @@ function lapOf({ m, P, ClA, CdA, mu, drive = PH.trac / PH.mu }) {
   for (let k = 0; k < 2 * N; k++) { const i = k % N, j = (i + 1) % N; v[j] = Math.min(v[j], Math.sqrt(v[i] * v[i] + 2 * acc(v[i]) * ds[i])); }
   v[N] = v[0];
   for (let i = 0; i < N; i++) T[i + 1] = T[i] + 2 * ds[i] / (v[i] + v[i + 1]);
-  return { v, T, time: T[N], top: Math.max(...v) * 3.6 };
+  const load = Float64Array.from(ds, (d, i) => { const a = (v[i + 1] ** 2 - v[i] ** 2) / (2 * d), drag = kD * v[i] ** 2; return a < -1.5 ? 0 : Math.min(1, Math.max(0.15, (a + drag) / (acc(v[i]) + drag))); });
+  return { v, T, load, time: T[N], top: Math.max(...v) * 3.6 };
 }
 const laps = {}, lap = year => (laps[year] ??= lapOf(CARS[year]));
 const speedAt = (l, s) => { const [i, f] = idxAt(s); return l.v[i] + (l.v[i + 1] - l.v[i]) * f; }, timeAt = (l, s) => { const [i, f] = idxAt(s); return l.T[i] + (l.T[i + 1] - l.T[i]) * f; };
@@ -68,4 +69,12 @@ function ghostStep(dt) {
   } else { const u = from + driven, k = Math.floor(u / L); ghost.late = k * l.time + timeAt(l, u - k * L) - t; }
 }
 
-export { CARS, lap, ghost, callGhost, dismissGhost, ghostStep };
+/* the ghost's dashboard, for its sound: the same fields as `car` of physics.js */
+const dash = { v: 0, gear: 1, rpm: 0, thr: 0, brk: 0, aL: 0, mode: 'race', ers: 'Hold', light: false };
+function ghostDash() {
+  const { gears, revs, low } = CARS[ghost.year].box, kmh = ghost.v * 3.6, g = gears.findIndex(x => kmh < x * 0.975), thr = lap(ghost.year).load[idxAt(ghost.s)[0]];
+  const gear = g < 0 ? gears.length : g + 1;
+  return Object.assign(dash, { v: ghost.v, gear, rpm: Math.max(low, revs * kmh / gears[gear - 1]), thr, brk: thr ? 0 : 1 });
+}
+
+export { CARS, ghostDash, lap, ghost, callGhost, dismissGhost, ghostStep };

@@ -1,4 +1,4 @@
-// The car sound: the button, the level in every chapter, revs equal to the dashboard, cuts without a false Doppler effect, rain and spray, the fireworks of the ending.
+// The car sound: the button, the level in every chapter, revs equal to the dashboard, cuts without a false Doppler effect, the V10 of the ghost in Eras, rain and spray, the fireworks of the ending.
 // Usage: node tests/sound.cjs [src] [3d] [ultra] [file]     default: dist/ without 3D
 //   3d, ultra   with the scene on the real graphics card (its camera is the listener)
 //   file        dist/index.html opened from disk, as with a double click
@@ -34,6 +34,7 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
   check('revs on the grid are heard', grid.db > -50 && grid.rpm > 9000, JSON.stringify(grid));
   await p.waitForFunction(() => F1.car.mode === 'race', null, { timeout: 20000 });
 
+  const goTo = async id => { await p.evaluate(id => { document.getElementById(id).scrollIntoView({ block: 'center' }); F1.view.ps = F1.view.ids.indexOf(id); }, id); await p.waitForTimeout(500); };
   const ids = await p.evaluate(() => [...document.querySelectorAll('main .ch')].map(s => s.id));
   for (let i = 1; i < ids.length; i++) {
     await p.evaluate(i => { document.querySelectorAll('main .ch')[i].scrollIntoView({ block: 'center' }); F1.view.ps = i; }, i);
@@ -41,6 +42,23 @@ const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'ok
     const r = await p.evaluate(async () => ({ ...await __level(900), m: Math.round(F1.sound.info.distance), pitch: +F1.sound.info.pitch.toFixed(2) }));
     check(ids[i].padEnd(9), !r.bad && r.db > (['pit', 'eras'].includes(ids[i]) ? -80 : -50) && r.peak < 4 && (r.pitch === 1 || (three && ids[i] === 'pit')), JSON.stringify(r));
   }
+
+  /* the ghost of 2004 in Eras: its V10 instead of the page's car, also from the button in the panel */
+  await goTo('eras');
+  const ghost = year => p.evaluate(async year => {
+    document.querySelector(`.runs[data-year="${year}"]`).click(); const end = performance.now() + 15000; while (!F1.ghost.going && performance.now() < end) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 500));
+    const A = F1.sound, an = A.ctx.createAnalyser(), f = new Float32Array(4096), sum = new Float64Array(4096); an.fftSize = 8192; an.smoothingTimeConstant = 0; A.panner.connect(an); let rpm = 0, m = 0;
+    const level = __level(3000), stop = performance.now() + 3000; while (performance.now() < stop) { await new Promise(r => setTimeout(r, 90)); an.getFloatFrequencyData(f); f.forEach((x, i) => { sum[i] += 10 ** (x / 10); }); rpm = Math.max(rpm, A.drive.rpm); m = Math.max(m, A.info.distance); }
+    let all = 0, low = 0; sum.forEach((x, i) => { all += x; if (i * A.ctx.sampleRate / 8192 < 600) low += x; }); A.panner.disconnect(an);
+    return { ...await level, voice: A.opt.voice, rpm: Math.round(rpm), below600: +(low / all).toFixed(2), m: Math.round(m), button: !document.querySelector('#duHear').hidden };
+  }, year);
+  const v6 = await ghost(1950), v10 = await ghost(2004), back = await ghost(1986);
+  check('1950 and 1986 keep the sound of the car', v6.voice === 'raw' && back.voice === 'raw' && v6.rpm < 12400 && back.rpm < 12400, JSON.stringify(v6) + JSON.stringify(back));
+  check('2004 is a V10: higher revs, higher notes', v10.voice === 'v10' && v10.rpm > 15000 && v10.rpm < 20000 && v10.below600 < v6.below600 / 2 && !v10.bad && v10.peak < 4 && !v10.button, JSON.stringify(v10));
+  await p.evaluate(() => document.querySelector('.runs[data-year="2004"]').click()); await p.click('#snd'); await p.waitForTimeout(500);
+  const shy = await p.evaluate(() => !document.querySelector('#duHear').hidden); await p.click('#duHear'); await p.waitForTimeout(600);
+  check('"Hear the V10" turns the sound on and goes away', shy && await p.evaluate(() => F1.sound.on && document.querySelector('#duHear').hidden && document.querySelector('#snd').textContent === 'Sound on'));
+  await goTo('straight'); check('leaving Eras brings the car back', await p.evaluate(() => F1.sound.opt.voice === 'raw' && F1.sound.drive.box.gears.length === 8));
 
   await p.evaluate(() => F1.arrive('straight', 1470));   // out of the pit lane, or it would stay in first gear
   // revs and gears against the dashboard, for 5 s of driving; gear changes take a moment, so not every frame can match

@@ -126,7 +126,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | change the shadow of the gantry | `src/js/scene/shade.js` |
 | change what is painted on the ground | `src/js/scene/markings.js`; the places of the grid: `GRID` in `src/js/scene/env-layout.js` |
 | change a shader | both `src/js/scene/kit.js` (GLSL) and `src/js/ultra/kit.js` (TSL) |
-| change the car's sound | voices and levels at the top of `src/js/audio/f1-audio.js`; the synthesis in `src/js/audio/engine.worklet.js` |
+| change the car's sound | voices and levels at the top of `src/js/audio/f1-audio.js`; the synthesis and the engines (`ENGINES`: V6, V10) in `src/js/audio/engine.worklet.js` |
 | move something in the pit lane | `src/js/scene/pit-layout.js` |
 | change what the screens around the track show | `src/js/scene/screens.js` |
 | change the glow and the halo of lamps, the haze, the sky | `LOOK` in `src/js/scene/post.js` and `src/js/ultra/glare.js`; `AIR` and `SKY` in `src/js/scene/sky.js` |

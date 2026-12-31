@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Formula 1 in motion</title>
-<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops, racing in the rain and seven decades of history with ghost cars of 1950, 1986 and 2004 to race against, up to a finish under the chequered flag with fireworks. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game that launches the car, a synthesised V6 hybrid car sound and an optional ultra graphics mode on WebGPU.">
+<meta name="claude:search" content="A scroll-driven, interactive page about the dynamics of Formula 1. An original 3D car laps an original floodlit night circuit in real time while chapters explain the launch, top speed, braking, cornering g-forces, the hybrid power unit, pit stops, racing in the rain and seven decades of history with ghost cars of 1950, 1986 and 2004 to race against, up to a finish under the chequered flag with fireworks. It looks like a night-race TV broadcast with live telemetry, a timing screen, a minimap and an autopilot button that plays the page like a film, plus a start-lights reaction game that launches the car, a synthesised sound of the V6 hybrid and of a 2004 V10 and an optional ultra graphics mode on WebGPU.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap">
@@ -208,6 +208,7 @@
       <p class="intro">Each era found speed somewhere new: the engine, the air, the floor, the battery. Bars show estimated peak engine power. Race the ghosts of 1950, 1986 and 2004.</p>
       <div class="duel">
         <p><b id="duYear"></b><strong id="duName"></strong><span id="duLap"></span></p>
+        <button class="ghost sm" type="button" id="duHear" hidden>Hear the V10</button>
         <div><b id="duLate">–</b><b id="duGap">–</b><span id="duSide">behind your car</span></div>
       </div>
       <p class="note say" id="duSay"></p>

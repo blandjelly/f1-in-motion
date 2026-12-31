@@ -75,7 +75,7 @@ simulation runs in slow motion, which says nothing about real performance.
 | `tests/depth.cjs` | surfaces too close together that flicker from far away, and whether the near plane cuts something off, on the graphics card |
 | `tests/graphics.cjs` | the graphics mode switch and its fallbacks, on the graphics card |
 | `tests/start.cjs` | the car stays on the grid until the visitor comes to Launch or the autopilot has left time to read Reflexes, and the lights wait for the 3D view; on the graphics card |
-| `tests/sound.cjs` | the car sound: button, loudness in every chapter, revs equal to the dashboard, chapter cuts, levels of rain and spray (rendered offline), the fireworks of the ending (delay, level against the car, what drops them; without 3D on bursts pushed by hand). `3d` and `ultra` use the scene's camera, `file` opens `dist/index.html` from disk |
+| `tests/sound.cjs` | the car sound: button, loudness in every chapter, revs equal to the dashboard, chapter cuts, the V10 of the ghost in Eras, levels of rain and spray (rendered offline), the fireworks of the ending (delay, level against the car, what drops them; without 3D on bursts pushed by hand). `3d` and `ultra` use the scene's camera, `file` opens `dist/index.html` from disk |
 | `tests/screenshots.cjs` | 3D screenshots of every chapter with the software renderer |
 | `tests/all.cjs` | runs `layout`, `interactions`, `model`, `pit`, `autopilot` and `ending` in parallel for `npm test` |
 | `tests/_page.cjs` | shared helpers: local server, page address (`F1_PAGE`), launching the 2D, 3D and GPU browser |
@@ -96,7 +96,7 @@ have to be read. Lap times vary by fractions of a second between runs because se
 | `F1.shot = { p: [5, 1.2, 3], t: [0, 0.4, 0], fov: 35 }` | camera at `p` looking at `t`, in metres from the car (nose +x, up +y); `null` returns to the chapter's shot |
 | `F1.stage` | renderer, scene, camera, the car (`car`), the pit box (`pit`), the surroundings (`env`, with `parts` to switch off), the camera's shots (`rig`), the post-processing (`output`) |
 | `F1.stage.output.degrade()` | the next step of saving quality; `false` when there is none left |
-| `F1.sound.set({ voice: 'deep', volume: 0.5 })` | tunes the car sound live; voices `raw`, `sharp`, `deep`, `classic`, all options in `DEFAULTS` in `src/js/audio/f1-audio.js` |
+| `F1.sound.set({ voice: 'deep', volume: 0.5 })` | tunes the car sound live; voices `raw`, `sharp`, `deep`, `classic`, `v10`, all options in `DEFAULTS` in `src/js/audio/f1-audio.js` |
 | `F1.stage.perf.min = 0` | stops the automatic lowering of quality |
 | `F1.stage.output.parts` | ultra: reflections and passes, e.g. `parts.rays.intensity.value = 0` turns off the screen-space reflections; classic: `parts.moving = false` turns off the motion blur |
 | `F1.longStraight`, `F1.bigStops` | where the longest straight and the big stops begin, in metres of the lap |
