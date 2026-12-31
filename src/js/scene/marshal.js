@@ -6,7 +6,7 @@ import { V3, clamp, download, onTop } from './util.js';
 /* ---------- the marshal with the chequered flag ----------
    A figure with a Mixamo skeleton and one clip, Marshal_Wave, from "track model/lib/marshal.py". Its bone Prop is the lower end of the pole, which points along
    +y of the bone. The figure faces +z. The cloth is a net of small weights that hangs on the pole and is pulled through the air by it */
-const POLE = 2.5, CLOTH = [1.9, 1.35], NET = [14, 10];   /* metres: the pole as in marshal.py, the cloth; meshes of the net */
+const POLE = 1.45, CLOTH = [1.2, 0.95], NET = [13, 10];   /* metres: the pole as in marshal.py, the cloth (the FIA asks for at least 1.0 x 0.8); meshes of the net */
 const STEP = 1 / 120, ROUNDS = 9, AIR = 5.5, WEIGHT = 5;  /* seconds of one step of the cloth; how often it is pulled back into shape; how much air it catches; m/s² down, less than a stone: thin cloth */
 const NECK = 1.1, REACH = new THREE.Sphere(new V3(0, 1, 0), 1.6);
 
@@ -22,7 +22,7 @@ export async function loadMarshal({ file, progress }) {
 /* cloth: the material of the flag, wood: of the pole. wind: a light one, metres per second in the axes of the scene. group: stands at the origin of the scene; place(x, z, yaw) puts him somewhere */
 export function buildMarshal({ model, clip }, group, { cloth, wood, wind }) {
   const mixer = new THREE.AnimationMixer(model), prop = model.getObjectByName('Prop'), head = model.getObjectByName('mixamorigHead'); mixer.clipAction(clip).play(); group.add(model);
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.017, POLE, 8), wood); stick.position.y = POLE / 2; stick.castShadow = true; prop.add(stick);
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, POLE, 8), wood); stick.position.y = POLE / 2; stick.castShadow = true; prop.add(stick);
 
   /* the shadow maps follow the car, so what grounds him is a soft picture: a pool of shade, darker under the shoes (their places are in wave() of marshal.py) */
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 128;
