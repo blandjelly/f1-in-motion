@@ -139,12 +139,17 @@ The car never jumps between two shots that travel with it.
 ### The ending
 
 Coming to Finish cuts to 3,130 m of the lap, before the last corner (`endingChapter()` in `ui/scroll.js`, `finishLap()` in `sim/lookahead.js`), once per visit. The car takes the
-corner, crosses the line in slow motion under two waving flags (`tempo()` in `sim/ending.js` slows the clock of the whole page), and fireworks go up behind the dome.
+corner, crosses the line in slow motion beside a marshal who waves the chequered flag (`tempo()` in `sim/ending.js` slows the clock of the whole page), and fireworks go up behind the dome.
 The panel stays away until 8.5 s after the line (`body.film`), so nothing covers the picture. The car brakes and stands on the straight, 335 m after the line. Leaving the chapter lets it
 race again; the lap with the parked car in it is not recorded.
 
 The shots, chosen by the user from seven: on the helmet through the corner, a standing camera at the line, behind the car as the fireworks begin, then slowly around the back of the parked
-car, with the dome and the fireworks ahead. They are in `scene/ending-shots.js`, the flags in `scene/ending.js`, the fireworks in `scene/fireworks.js`.
+car, with the dome and the fireworks ahead. They are in `scene/ending-shots.js`, the place of the marshal in `scene/ending.js`, he and his flag in `scene/marshal.js`, the fireworks in `scene/fireworks.js`.
+
+The marshal (`flag_marshal.glb`, light version for classic) is the user's figure, prepared by `../track model/lib/marshal.py`: one skinned mesh, one material and one clip, `Marshal_Wave`, a loop of three
+figures of eight. He stands with his back to the camera at the line; code turns his head after the car. The bone `Prop` is the lower end of the pole. The flag, 1.20 x 0.95 m, is a small cloth simulation (a net
+of 14 x 11 points in steps of 1/120 s): it hangs on the pole, the air pushes across it, and it runs on the page's clock, so it slows down with everything else. A light wind blows it away from the
+track, so it does not hide the car. A soft picture under his shoes stands in for his shadow, because the shadow maps follow the car. If the file does not load, two flags wave by themselves, as in the first version.
 
 The fireworks have three parts. Two are drawn once while the page loads, so that no shader is built during the ending:
 

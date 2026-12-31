@@ -25,7 +25,7 @@ const PANELS = [[1, 0.09, 0.05], [0.16, 0.16, 0.17], [0.5, 0.42, 0.45], [0.1, 0.
 /* a weak light from the camera's side, high up: the glow of a whole lit circuit, which the lamps alone do not give. Without it the side of the car that faces the
    camera is a black shape. SOFT: its light on the car, as MAST_LIGHT */
 const SOFT = 0.34, HOT = 0.06;   /* HOT: the light of a glowing brake disc on its rim, in candela */
-const FLASH = 0.24;   /* light of the fireworks */
+const FLASH = 0.16;   /* light of the fireworks; more turns the blue run-off purple */
 const SPRAY = { white: 0.7, through: 3, rest: 0.25, red: 0.9 };   /* how white the water is; how much brighter against a lamp; light from everywhere else; the red light in it */
 const LED_N = 32, LED_STEP = 3, LED_POWER = 34;
 

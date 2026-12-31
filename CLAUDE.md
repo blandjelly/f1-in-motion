@@ -24,7 +24,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - `npm run test:sound`: the car sound (`-- 3d`, `-- ultra`, `-- file` for the other ways to run the page)
 - `npm run build`: `dist/index.html` (CSS and classic JS inside) + `dist/ultra.js` + `dist/assets/` (the models)
 - `npm run car:lite`: rebuilds `src/assets/f1_car_lite.glb` from `f1_car.glb`
-- `npm run pit:pack`: puts the pit lane models from `../track model/` into `src/assets/`: the full ones for ultra, the light ones (`..._lite.glb`) for classic; `-- --env` packs only the surroundings
+- `npm run pit:pack`: puts the pit lane models from `../track model/` into `src/assets/`: the full ones for ultra, the light ones (`..._lite.glb`) for classic; `-- --env` packs only the surroundings, `-- --marshal` only the marshal of the ending
 
 ## Rules
 
@@ -43,6 +43,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - The pit lane comes from models (`scene/pit-lane.js`, `crew.js`, `hoses.js`); when a file fails, `pit.js` and `trackside.js` build a simpler one in code. Keep both working. Every model has a full and a light version with the same nodes, places and clips: change them together. Positions live only in `scene/pit-layout.js`, which Blender reads too: plain data, no imports.
 - Rain (`sim/weather.js`) lasts from the drive into the pit lane to the climb to Eras. It changes the grip, so it may switch only where nobody sees a jump: `weatherChapter()` in `ui/scroll.js`. Whatever uses the grip of the car takes it from `gripAt`.
 - The ending (`sim/ending.js`, `F1.ending`) begins with a cut into Finish. Its cameras are in `scene/ending-shots.js`; the user chose them, do not change them without asking.
+- The marshal of the ending (`scene/marshal.js`): the length of the pole and the clip belong together with `../track model/lib/marshal.py`; after changing him run `pit.py marshal`, then `npm run pit:pack -- --marshal`.
 - The crew's clips fit the times in `scene/pit.js` and the places in `CREW` exactly: change them only together with `../track model/lib/crew.py`.
 - Classic blurs motion from the depth buffer (`MotionBlur` in `scene/post.js`): a see-through part of the car needs `kit.ghostDepth`, or it smears like the road behind it.
 - Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`. Skinned meshes are fine; they stay on layer 0.
@@ -80,5 +81,5 @@ The commit author is set locally to the GitHub noreply address.
 4. Done: the pit lane from Blender models with an animated crew, and light versions of all of it for classic.
 5. Done: grandstands, trackside, city and landmarks (`../surroundings-plan.md`), with live screens, glare, sky and haze.
 6. Done: a new order of the chapters without jumps (`../chapters-plan.md`) and the rain chapter (`../rain-plan.md`).
-7. In progress: a new ending with the finish line, flags and fireworks. The sequence and the shots are settled; next the final look of flags and fireworks, and their sound.
+7. Done: the ending with the finish line, a marshal with the chequered flag, fireworks and their sound. Perhaps later: a rostrum for the marshal.
 8. Later: publishing.

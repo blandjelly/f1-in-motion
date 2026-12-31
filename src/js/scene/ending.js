@@ -8,6 +8,7 @@ import { onTrack } from './env-layout.js';
    Both exist only while F1.ending runs, but are drawn once while the page loads, which builds their shaders.
    figure: from loadMarshal(), or null: then two flags wave by themselves */
 const MARSHAL = { s: 2.5, o: -10 };   /* beside the track, with his back to the camera behind the line (STAND in ending-shots.js) */
+const GONE = 4;                       /* seconds after the line: the cameras have left the marshal behind */
 export function buildEnding(scene, TR, kit, F1, camera, figure) {
   const group = new THREE.Group(); scene.add(group);
 
@@ -42,7 +43,7 @@ export function buildEnding(scene, TR, kit, F1, camera, figure) {
   const fireworks = buildFireworks(scene, kit, F1, camera), eyes = new V3(); let clock = 0, seen = 0;
   return {
     update(dt) {
-      const on = F1.ending.on || !F1.ready3d; group.visible = on; clock += dt;
+      const on = (F1.ending.on && F1.ending.line < GONE) || !F1.ready3d; group.visible = on; clock += dt;
       if (on && marshal) { const { run } = F1.ending, tr = F1.where(); if (run !== seen) { seen = run; marshal.reset(); } marshal.update(dt, eyes.set(tr.x, 0.8, -tr.y)); }
       else if (on) wave(clock);
       fireworks.update(dt);
