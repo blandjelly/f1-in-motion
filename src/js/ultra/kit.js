@@ -45,6 +45,15 @@ export const kit = {
     material.opacityNode = smoothstep(0, 0.08, d).mul(tail).mul(tail).mul(smoothstep(0, 0.08, u)).mul(smoothstep(0.85, 1, u).oneMinus()).mul(edge.mul(edge).oneMinus()).mul(mix(0.4, 1, varying(float(0.006).div(wide)))).mul(uA);
     return { material, set(t, a) { uT.value = t; uA.value = a; } };
   },
+  streams() {
+    const uT = uniform(0), uA = uniform(0), uC = uniform(0), tone = attribute('tone', 'vec2'), v = tone.x, edge = attribute('side', 'float'), own = attribute('wide', 'float'), d = attribute('run', 'float').sub(uT);
+    const material = new THREE.MeshBasicNodeMaterial({ ...glowing, side: THREE.DoubleSide, fog: false }), p = modelViewMatrix.mul(vec4(positionGeometry, 1)).xyz, wide = p.z.negate().mul(0.0011).max(own);
+    material.vertexNode = cameraProjectionMatrix.mul(vec4(p.add(modelViewMatrix.mul(vec4(attribute('along', 'vec3'), 0)).xyz.cross(p).normalize().mul(edge).mul(wide)), 1));
+    let c = mix(vec3(0.05, 0.16, 1), vec3(0.05, 0.8, 0.95), smoothstep(0.35, 0.8, v)); c = mix(c, vec3(0.25, 1, 0.3), smoothstep(0.8, 1, v)); c = mix(c, vec3(1, 0.75, 0.08), smoothstep(1.02, 1.2, v)); c = mix(c, vec3(1, 0.16, 0.04), smoothstep(1.2, 1.45, v));
+    material.colorNode = mix(vec3(0.62, 0.7, 0.82), c.mul(1.25), uC);
+    material.opacityNode = tone.y.mul(edge.mul(edge).oneMinus()).mul(varying(own.div(wide))).mul(uA).mul(d.mul(2.1).sin().mul(d.mul(0.83).add(1.3).sin()).mul(0.38).add(0.62)).mul(mix(0.6, 0.8, uC));
+    return { material, set(t, a, k) { uT.value = t; uA.value = a; uC.value = k; } };
+  },
   trail(L, tail, head) {
     const uS = uniform(0), uA = uniform(0), uLong = uniform(2 * L), uFade = uniform(900), d = max(mod(uS.sub(attribute('sv', 'float')).add(L), L), 0);
     const material = new THREE.MeshBasicNodeMaterial({ ...glowing, fog: false });

@@ -20,6 +20,7 @@ import { apStep } from './ui/autopilot.js';
 import './ui/reaction-game.js';
 import { sndStep } from './ui/sound.js';
 import './ui/graphics.js';
+import { roomsStep } from './ui/rooms-test.js';
 
 /* ---------- 3D fallback ---------- */
 F1.no3d = () => {
@@ -45,6 +46,7 @@ function frame(now) {
   hud(now);
   if (F1.render) { try { F1.render(slow, now / 1000); } catch (e) { console.error(e); F1.render = null; } }
   sndStep(slow);
+  roomsStep();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

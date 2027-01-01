@@ -72,7 +72,7 @@ export function createLens(picture, D, view, camera, car) {
       uFrom.value.copy(a.set(...EXHAUST).applyMatrix4(inv)); uTo.value.copy(b.set(EXHAUST[0] - lerp(1.5, 3.4, fast), EXHAUST[1] + lerp(0.95, 0.5, fast), 0).applyMatrix4(inv));
       flow.copy(b).sub(a).normalize(); uFlow.value.copy(flow);
       uTime.value = (uTime.value + dt * lerp(1.1, 3.2, fast)) % 1000;
-      const air = saved || window.F1.reduce || wEra > 0.02 ? 0 : 1; uAir.value = air * PLUME * lerp(1, 0.6, fast);
+      const air = saved || window.F1.reduce || wEra > 0.02 || (window.F1.rooms && window.F1.rooms.on) ? 0 : 1; uAir.value = air * PLUME * lerp(1, 0.6, fast);
       car.wheelPos.forEach(([x, z], k) => { o.set(x - 0.45 * fast, 0.62 - 0.1 * fast, z * 0.98).applyMatrix4(inv); balls.array[k].set(o.x, o.y, o.z, air * BRAKE * clamp((temps[k] - 330) / 200, 0, 1) * lerp(1, 0.5, fast)); });
     }
   };

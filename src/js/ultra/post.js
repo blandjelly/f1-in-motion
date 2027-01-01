@@ -128,7 +128,7 @@ export function createOutput(renderer, scene, camera, night, reflections, { car,
     near.length = 0;
     for (const l of night.lamps) if (l.power > 1000) near.push({ l, d: l.p.distanceTo(eye) });
     near.sort((a, b) => a.d - b.d);
-    for (let i = 0; i < HAZE_N; i++) { const { l, d } = near[i]; lamps.array[i].set(l.p.x, l.p.y, l.p.z, l.power * HAZE / (4 * Math.PI) * THREE.MathUtils.smoothstep(420 - d, 0, 160)); aims.array[i].set(l.dir.x, l.dir.y, l.dir.z, 0); }
+    for (let i = 0; i < HAZE_N; i++) { if (!near[i]) { lamps.array[i].w = 0; continue; } const { l, d } = near[i]; lamps.array[i].set(l.p.x, l.p.y, l.p.z, l.power * HAZE / (4 * Math.PI) * THREE.MathUtils.smoothstep(420 - d, 0, 160)); aims.array[i].set(l.dir.x, l.dir.y, l.dir.z, 0); }
   }
 
   const warm = { w: id => (id === 'start' ? 1 : 0), v: 0, temps: [600, 600, 600, 600], wEra: 0, rain: 1, wet: 1, flow: 0 };   /* while the page loads: everything on */

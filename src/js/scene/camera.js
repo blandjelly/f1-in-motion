@@ -130,7 +130,7 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
     }
     /* test shots: F1.shot = { p: [x, y, z], t: [x, y, z], fov } in car axes (nose +x) replaces the chapter's camera */
     const shot = F1.shot;
-    if (shot) { rel(PA.p, shot.p[0], -shot.p[2], shot.p[1]); rel(PA.t, shot.t[0], -shot.t[2], shot.t[1]); PA.fov = shot.fov || 35; offX = offY = 0; }
+    if (shot) { rel(PA.p, shot.p[0], -shot.p[2], shot.p[1]); rel(PA.t, shot.t[0], -shot.t[2], shot.t[1]); PA.fov = shot.fov || 35; offX = shot.sh || 0; offY = 0; }
     camera.position.copy(PA.p);
     camera.position.y += (Math.sin(t * 37) * 0.012 + Math.sin(t * 23.7) * 0.009) * shake;
     camera.position.addScaledVector(Lw, Math.sin(t * 29.3) * 0.008 * shake);
@@ -142,6 +142,7 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
     const room = Math.hypot(Math.max(0, f1 - 3.2), Math.max(0, l1 - 1.1), Math.max(0, camera.position.y - 1.25));
     const lens = clamp(0.5 / Math.tan(camera.fov * Math.PI / 360), 1, 5);   /* a long lens sees nothing beside it */
     camera.near = Math.max(clamp(Math.min(room, camera.position.y) * 0.4, 0.2, 0.5) * (room ? lens : 1), Math.min(40, PA.p.distanceTo(PA.t) * 0.004));
+    if (shot && shot.near) camera.near = shot.near;
     const Wd = innerWidth, Hd = innerHeight;
     camera.setViewOffset(Wd, Hd, offX * Wd, offY * Hd, Wd, Hd);
   }

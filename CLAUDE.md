@@ -45,6 +45,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - The ghosts in Eras (`sim/ghost.js`, `F1.ghost`) only look up where they are on a lap worked out once; they never touch the page's car, its laps or best times. The data of the cars are estimates, fitted to pole laps in Monaco: the panel says so.
 - The ending (`sim/ending.js`, `F1.ending`) begins with a cut into Finish. Its cameras are in `scene/ending-shots.js`; the user chose them, do not change them without asking.
 - The marshal of the ending (`scene/marshal.js`): the length of the pole and the clip belong together with `../track model/lib/marshal.py`; after changing him run `pit.py marshal`, then `npm run pit:pack -- --marshal`.
+- The garage and the wind tunnel (`scene/rooms.js`, `?garage=test`) are a test of the look, not chapters yet: the page without the parameter must not change because of them.
 - The crew's clips fit the times in `scene/pit.js` and the places in `CREW` exactly: change them only together with `../track model/lib/crew.py`.
 - Classic blurs motion from the depth buffer (`MotionBlur` in `scene/post.js`): a see-through part of the car needs `kit.ghostDepth`, or it smears like the road behind it.
 - Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`. Skinned meshes are fine; they stay on layer 0.

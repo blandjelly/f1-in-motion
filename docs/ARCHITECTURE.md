@@ -388,6 +388,28 @@ A canvas is drawn again only when it is near and in front of the camera, a few t
 The dome's picture goes round it three times, so a scene has to fit together at its left and right edge. Drawing is cheap, reading pixels back
 (`getImageData`) is not: the logos are cut out of the atlas once and kept.
 
+### Test of the garage and the wind tunnel
+
+Only with `?garage=test` (`F1.gfx.garage`); without it none of this is built. It shows how the page's car looks from close by in the team's garage and in
+a wind tunnel, so that the place, the room and the shots can be chosen before the chapters are written (`../next-chapters-plan.md`, part 3).
+
+| File | What it does |
+|---|---|
+| `scene/rooms-film.js` | the views, their texts and the film (about 95 s); plain data, also read by the page logic, so it imports nothing |
+| `scene/rooms.js` | puts the car into a room, builds the hall of the tunnel and the smoke, takes things out of the cameras' way in the garage (`AWAY`) |
+| `ui/rooms-test.js` | buttons, captions, air speed; `&bare` hides the buttons |
+| `streams()` in both kits | the lines of smoke: white, or coloured by the speed of the air |
+| `assets/airflow.json` | the lines, calculated once in `../track model/airflow/` |
+
+- `F1.rooms.on` is `'garage'`, `'tunnel'` or `null`. While it is set, `world.js` takes the place and the state of the car from `rooms.where()` and `rooms.car`
+  instead of `F1.where()` and `F1.car`, and the camera from `F1.shot`. The simulation goes on untouched: the car waits on the grid.
+- The garage is the one of the pit building. The car stands on the trestles that are part of its mat.
+- The tunnel stands 900 m beyond the circuit, where no lamp of the circuit reaches. Everything else is hidden while the camera is in it, except groups with lights: taking
+  lights away would build all shaders again.
+- The lamps of both rooms are in `rooms.lamps`, each with its own `level`. In ultra they are real lights and share the three shadow maps (`dimRooms()` in `ultra/night.js`); the floodlights
+  are off meanwhile, because the roof of the garage casts no shadow. Classic has one lamp above the car and a weaker one.
+- The film ends in the cockpit with a cut to the same view on the grid, the chapter Reflexes.
+
 ### Motion blur in classic
 
 `MotionBlur` in `scene/post.js` needs one full-screen pass: the depth says where each point is, the camera of the frame before where it was. Whatever is inside a

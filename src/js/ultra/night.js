@@ -30,7 +30,7 @@ const SPRAY = { white: 0.7, through: 3, rest: 0.25, red: 0.9 };   /* how white t
 const LED_N = 32, LED_STEP = 3, LED_POWER = 34;
 
 const UP = new V3(0, 1, 0);
-export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray }, reflections) {
+export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray, rooms }, reflections) {
   const pitAt = pit.at, MOVERS = ['Body', 'SteeringRack', 'SteeringWheel', 'RearWing_Flap_Pivot', 'FrontWing_Flaps_Pivot', ...['FL', 'FR', 'RL', 'RR'].flatMap(w => ['Wheel_' + w, `Wheel_${w}_Spin`, `Wheel_${w}_Still`])];
   addStandIns(car.root, MOVERS, 'car');
   /* the spokes give way to a blurred ring at speed, and so must their stand-in, or the motion blur cuts them out of the glowing disc behind */
@@ -53,14 +53,24 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
     addLamp({ ...MAST, power: MAST_LIGHT * d ** 3 / p.y }, p, m.aim);
   });
   for (let i = pitAt - 226; i <= pitAt + 60; i += 6) addLamp(PIT, at(i, -36, 6.6), at(i, -28.5, 0));
+  const house = [];
   /* the pit building from Blender (scene/pit-lane.js): a lamp in every garage, a second one in ours, and two outside: for the boards over the doors and for the upper floor */
   if (pit.site) for (const { x } of pit.site.modules) {
     const near = Math.abs(x - 8) < 13, here = (dx, h, z) => new V3(x + dx, h, z).applyMatrix4(pit.root.matrixWorld);
-    for (const dx of near ? [-3, 3] : [0]) spot(GARAGE, here(dx, 3.3, near ? 12 : 9.6), here(dx, 0, near ? 11.6 : 10.4));
-    spot(FACADE, here(0, 6.2, 5.2), here(0, 3.2, 8.5));
+    for (const dx of near ? [-3, 3] : [0]) { const l = spot(GARAGE, here(dx, 3.3, near ? 12 : 9.6), here(dx, 0, near ? 11.6 : 10.4)); if (near) house.push({ l, full: GARAGE.power }); }
+    const front = spot(FACADE, here(0, 6.2, 5.2), here(0, 3.2, 8.5)); if (near) house.push({ l: front, full: FACADE.power });
     spot(UPSTAIRS, here(0, 8.6, 3), here(0, 6, 8.9));
   }
   for (let i = pitAt - 224; i <= pitAt + 60; i += 12) spot(STAND, env ? at(i, 24, 17) : at(i, 20, 15), env ? at(i, 34, 6) : at(i, 32, 5));   /* the roofed stand of environment.js is higher */
+
+  /* the test of the garage and the wind tunnel (scene/rooms.js): its lamps go on and off one by one, and in the rooms the floodlights, which would shine through the roof, are off */
+  const own = rooms ? rooms.lamps.map(l => { addLamp({ ...l, power: 0.001 }, l.p, l.aim); return { from: l, lamp: lamps[lamps.length - 1] }; }) : [], flood = rooms ? lamps.filter(l => l.power > 1000).map(lamp => ({ lamp, full: lamp.power })) : [];
+  const dimRooms = () => {
+    const set = (l, p) => { l.power = Math.max(p, 0.001); if (!l.slot) l.light.intensity = l.power; };
+    for (const { from, lamp } of own) set(lamp, from.full * from.level);
+    for (const { lamp, full } of flood) set(lamp, rooms.on ? 0 : full);
+    for (const { l, full } of house) l.intensity = rooms.on === 'garage' ? full * 0.7 * rooms.level : full;
+  };
 
   const slots = Array.from({ length: SHADOWS }, () => {
     const l = new THREE.SpotLight(0xffffff, 0), s = l.shadow;
@@ -154,11 +164,12 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
   const flare = new THREE.PointLight(0xffffff, 0, 0.01, 0); flare.position.set(0, -500, 0); group.add(flare);
   const discs = car.wheelPos.map(() => { const l = new THREE.PointLight(0xff6a1c, 0, 0.8); group.add(l); return l; });
 
-  reflections.build(scene, M, [pit.site && pit.site.mirror, env && env.mirror].filter(Boolean));
+  reflections.build(scene, M, [pit.site && pit.site.mirror, env && env.mirror, rooms && rooms.hall.group.clone()].filter(Boolean));
   return {
     lamps, shadowed: slots.map(s => s.light),
     update({ dt, camera, glow: discGlow, focus, index, inPit, carRoot, blink, startLights, wEra, wet, rush }) {
       subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 18 : 6.2, inPit);
+      if (rooms) { dimRooms(); if (rooms.on) radius = 4.2; }
       shareShadows(focus); turnShadows(window.F1.reduce);
       placeLeds(index, rush);
       rear.position.set(-2.6, 0.38, 0).applyMatrix4(carRoot.matrixWorld); rear.target.position.set(-6, 0.1, 0).applyMatrix4(carRoot.matrixWorld); rear.intensity = 4 * lerp(blink ? 1 : 0, redness, wet);
@@ -167,7 +178,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
       /* a quarter turn away from the camera, so that it does not look like a flash; none in the cockpit and far away */
       side.copy(camera.position).sub(carRoot.position).setY(0); const away = side.length();
       side.normalize().applyAxisAngle(UP, 0.6); soft.position.copy(carRoot.position).addScaledVector(side, 9).setY(8); soft.target.position.copy(carRoot.position).setY(0.5);
-      soft.intensity = SOFT * 150 * sstep(2, 5, away) * sstep(90, 30, away);
+      soft.intensity = SOFT * 150 * sstep(2, 5, away) * sstep(90, 30, away) * (rooms && rooms.on ? rooms.level * 0.5 : 1);
       const [r, g, b] = FLARE.colour, lit = r + g + b > 0; flare.intensity = lit ? FLASH : 0; flare.distance = lit ? 0 : 0.01; if (lit) { flare.color.setRGB(r, g, b); flare.position.copy(FLARE.from).multiplyScalar(3000).add(carRoot.position); } else flare.position.set(0, -500, 0);
       discs.forEach((l, k) => { const [x, z] = car.wheelPos[k]; l.position.set(x, 0.36, z * 1.06).applyMatrix4(carRoot.matrixWorld); l.intensity = HOT * discGlow[k]; });
       /* what the smoke shines with: the lamps around the car together, and where most of it comes from */
@@ -177,7 +188,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
       }
       redness += ((blink ? 1 : 0) - redness) * Math.min(1, dt * 2);   /* the light flashes, but what it lights hardly pulses: the cloud behind the car and the wet road below it can fill a good part of the picture */
       if (spray.any) lightSpray(spray.cloud, camera.position, focus, carRoot, redness);
-      glow.intensity = lerp(0.12, 0.8, wEra);   /* from far above the roofs of the city would be black */
+      glow.intensity = rooms && rooms.on ? 0.12 * rooms.level : lerp(0.12, 0.8, wEra);   /* from far above the roofs of the city would be black */
       if (wEra < 1) reflections.update(dt, focus);
     }
   };
