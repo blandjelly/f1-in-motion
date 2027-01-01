@@ -75,7 +75,7 @@ export function buildEffects(scene, camera, carRoot, TR, T, air, kit) {
   function update(dt, t, car, w, Fw) {
     const { wStr, wCor, wEra } = w;
     /* sparks from the skid blocks */
-    const rate = car.v > 72 ? (30 + wStr * 900) * (1 - window.F1.weather.wet) * (Math.sin(t * 7.3) + Math.sin(t * 3.1) > 0.4 ? 1 : 0.12) : 0;
+    const rate = car.v > 72 && !(window.F1.rooms && window.F1.rooms.on) ? (30 + wStr * 900) * (1 - window.F1.weather.wet) * (Math.sin(t * 7.3) + Math.sin(t * 3.1) > 0.4 ? 1 : 0.12) : 0;
     spAcc += rate * dt;
     while (spAcc >= 1) {
       spAcc -= 1;
