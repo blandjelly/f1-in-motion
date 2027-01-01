@@ -61,7 +61,8 @@ const parts = {
     await p.click('#rail [data-ch=start]'); await until(() => F1.rooms.on === 'garage' && F1.view.ps < 0.1, 9000);
 
     /* the autopilot: the tour takes the page along, to the lights */
-    await p.click('#auto'); check('the autopilot starts the tour again, with the car on the grid', await until(() => F1.rooms.film && F1.rooms.t < 6 && F1.car.mode === 'grid', 6000), await now());
+    await p.click('#auto'); check('the autopilot goes on with the tour in this room, without the opening', await until(() => F1.rooms.film && F1.rooms.on === 'garage' && F1.rooms.t > 12 && F1.rooms.t < 20, 6000), await now());
+    await p.click('#auto'); await p.evaluate(() => { F1.car.mode = 'race'; }); await p.click('#auto'); check('after a drive it starts the tour again, with the car on the grid', await until(() => F1.rooms.film && F1.rooms.t < 6 && F1.car.mode === 'grid', 6000), await now());
     await p.click('#auto'); check('Pause stops the tour', await until(() => !F1.rooms.film && document.querySelector('#auto').getAttribute('aria-pressed') === 'false', 3000)); await p.click('#auto');
     await p.evaluate(() => F1.rooms.play(66.6)); check('from the garage into the tunnel by itself, and the page with it', await until(() => F1.rooms.on === 'tunnel' && F1.rooms.film && F1.view.p === 1, 8000), await p.evaluate(() => document.querySelector('#next').textContent));
     await p.evaluate(() => F1.rooms.play(130)); check('and at the end to the grid', await until(() => !F1.rooms.on && F1.view.ids[F1.view.p] === 'reflex', 8000), await at());

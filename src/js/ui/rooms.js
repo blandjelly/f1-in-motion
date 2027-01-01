@@ -85,8 +85,9 @@ export const roomHere = i => !!on && i < TRACK && !F1.reduce && !document.body.c
 function follow(r) {
   if (place < 0) {
     setTimeout(() => document.body.classList.add('roomy'), 600);   /* after the page's own text has faded */
-    r.moved = to => { place = ROOMS.indexOf(to); toured.add(to); jumpTo(place); };
-    r.ended = () => { place = TRACK; const i = chapter('reflex'); jumpTo(i); if (car.mode === 'race') toGrid(); if (AP.on) dwellAt(i); };
+    const cut = i => { if (AP.mode === 'glide') AP.mode = 'idle'; jumpTo(i); if (AP.on) dwellAt(i); };   /* a glide still on its way would pull the page back */
+    r.moved = to => { place = ROOMS.indexOf(to); toured.add(to); cut(place); };
+    r.ended = () => { place = TRACK; if (car.mode === 'race') toGrid(); cut(chapter('reflex')); };
   }
   const here = Math.min(TRACK, Math.round(view.ps)); if (here === place) return;
   const to = place >= 0 && AP.mode === 'glide' ? Math.min(TRACK, nearest(AP.to)) : here; if (to === place) return;
