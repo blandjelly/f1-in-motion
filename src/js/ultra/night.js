@@ -67,7 +67,10 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
   const own = rooms ? rooms.lamps.map(l => { addLamp({ ...l, power: 0.001 }, l.p, l.aim); return { from: l, lamp: lamps[lamps.length - 1] }; }) : [], flood = rooms ? lamps.filter(l => l.power > 1000).map(lamp => ({ lamp, full: lamp.power })) : [];
   const dimRooms = () => {
     const set = (l, p) => { l.power = Math.max(p, 0.001); if (!l.slot) l.light.intensity = l.power; };
-    for (const { from, lamp } of own) set(lamp, from.full * from.level);
+    for (const { from, lamp } of own) {
+      if (from.moved) { from.moved = false; lamp.dir.copy(from.aim).sub(from.p).normalize(); lamp.light.position.copy(from.p); lamp.light.target.position.copy(from.aim); }
+      set(lamp, from.full * from.level);
+    }
     for (const { lamp, full } of flood) set(lamp, rooms.on ? 0 : full);
     for (const { l, full } of house) l.intensity = rooms.on === 'garage' ? full * 0.7 * rooms.level : full;
   };
@@ -168,7 +171,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
   return {
     lamps, shadowed: slots.map(s => s.light),
     update({ dt, camera, glow: discGlow, focus, index, inPit, carRoot, blink, startLights, wEra, wet, rush }) {
-      subject.copy(focus).setY(0.4); radius = lerp(4.6, pit.site ? 18 : 6.2, inPit);
+      const roll = rooms && rooms.on ? rooms.roll / Math.PI : 0; subject.copy(focus).setY(roll ? rooms.lift + lerp(0.4, -0.4, roll) : 0.4); radius = lerp(4.6, pit.site ? 18 : 6.2, inPit);
       if (rooms) { dimRooms(); if (rooms.on) radius = 4.2; }
       shareShadows(focus); turnShadows(window.F1.reduce);
       placeLeds(index, rush);
@@ -177,7 +180,7 @@ export function createNight({ scene, TR, M, circuit, car, pit, env, smoke, spray
       placeCar(carRoot);
       /* a quarter turn away from the camera, so that it does not look like a flash; none in the cockpit and far away */
       side.copy(camera.position).sub(carRoot.position).setY(0); const away = side.length();
-      side.normalize().applyAxisAngle(UP, 0.6); soft.position.copy(carRoot.position).addScaledVector(side, 9).setY(8); soft.target.position.copy(carRoot.position).setY(0.5);
+      side.normalize().applyAxisAngle(UP, 0.6); soft.position.copy(carRoot.position).addScaledVector(side, 9).setY(lerp(8, -1.5, roll)); soft.target.position.copy(carRoot.position).setY(subject.y);
       soft.intensity = SOFT * 150 * sstep(2, 5, away) * sstep(90, 30, away) * (rooms && rooms.on ? rooms.level * 0.5 : 1);
       const [r, g, b] = FLARE.colour, lit = r + g + b > 0; flare.intensity = lit ? FLASH : 0; flare.distance = lit ? 0 : 0.01; if (lit) { flare.color.setRGB(r, g, b); flare.position.copy(FLARE.from).multiplyScalar(3000).add(carRoot.position); } else flare.position.set(0, -500, 0);
       discs.forEach((l, k) => { const [x, z] = car.wheelPos[k]; l.position.set(x, 0.36, z * 1.06).applyMatrix4(carRoot.matrixWorld); l.intensity = HOT * discGlow[k]; });

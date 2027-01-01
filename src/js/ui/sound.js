@@ -5,6 +5,7 @@ import { CARS, ghost, ghostDash } from '../sim/ghost.js';
 import { weather } from '../sim/weather.js';
 import { F1Audio } from '../audio/f1-audio.js';
 import { Fireworks } from '../audio/fireworks.js';
+import { RoomsSound } from '../audio/rooms.js';
 import { toast } from './autopilot.js';
 
 /* ---------- car sound (synthesised, off by default) ----------
@@ -14,6 +15,7 @@ const tag = $('script[type="audio/worklet"]');
 const address = code => (location.protocol === 'file:' ? 'data:text/javascript;charset=utf-8,' + encodeURIComponent(code) : URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
 const audio = F1.sound = new F1Audio({ worklet: tag.src || address(tag.textContent) });
 audio.fireworks = new Fireworks(audio);
+const rooms = F1.gfx.garage ? new RoomsSound(audio) : null;   /* the garage and the wind tunnel */
 const sndBtn = $('#snd');
 let busy = false;
 async function toggleSound() {
@@ -24,6 +26,7 @@ async function toggleSound() {
   busy = false;
   sndBtn.setAttribute('aria-pressed', audio.on ? 'true' : 'false');
   sndBtn.textContent = audio.on ? 'Sound on' : 'Sound off';
+  return audio.on;
 }
 sndBtn.addEventListener('click', toggleSound);
 
@@ -46,6 +49,7 @@ const chase = { matrixWorld: { elements: new Array(16).fill(0) }, updateMatrixWo
 let placed = false;
 /* every frame, after the scene has placed its camera */
 function sndStep(dt) {
+  if (rooms) rooms.update(F1.rooms);
   /* without the sound the bursts of the ending are thrown away, or turning it on late would play them all at once */
   if (!audio.on) { F1.ending.bursts.length = 0; audio.fireworks.stop(); return; }
   const v10 = ghost.going && ghost.year === 2004, heard = v10 ? ghostDash() : car;

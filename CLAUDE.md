@@ -22,9 +22,10 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - `npm run test:depth -- src env=mockup`: finds surfaces that lie too close together and flicker from far away
 - `npm run test:start`: the car waits on the grid until the visitor comes to Launch or the autopilot starts the lights
 - `npm run test:sound`: the car sound (`-- 3d`, `-- ultra`, `-- file` for the other ways to run the page)
+- `npm run test:rooms`: the garage and the wind tunnel (`-- ultra` for the ultra mode)
 - `npm run build`: `dist/index.html` (CSS and classic JS inside) + `dist/ultra.js` + `dist/assets/` (the models)
 - `npm run car:lite`: rebuilds `src/assets/f1_car_lite.glb` from `f1_car.glb`
-- `npm run pit:pack`: puts the pit lane models from `../track model/` into `src/assets/`: the full ones for ultra, the light ones (`..._lite.glb`) for classic; `-- --env` packs only the surroundings, `-- --marshal` only the marshal of the ending
+- `npm run pit:pack`: puts the pit lane models from `../track model/` into `src/assets/`: the full ones for ultra, the light ones (`..._lite.glb`) for classic; `-- --env` packs only the surroundings, `-- --tunnel` only the wind tunnel, `-- --marshal` only the marshal of the ending
 
 ## Rules
 
@@ -45,7 +46,7 @@ also the files outside this repository (`../handoff.md`, `../pit-lane-plan.md`, 
 - The ghosts in Eras (`sim/ghost.js`, `F1.ghost`) only look up where they are on a lap worked out once; they never touch the page's car, its laps or best times. The data of the cars are estimates, fitted to pole laps in Monaco: the panel says so.
 - The ending (`sim/ending.js`, `F1.ending`) begins with a cut into Finish. Its cameras are in `scene/ending-shots.js`; the user chose them, do not change them without asking.
 - The marshal of the ending (`scene/marshal.js`): the length of the pole and the clip belong together with `../track model/lib/marshal.py`; after changing him run `pit.py marshal`, then `npm run pit:pack -- --marshal`.
-- The garage and the wind tunnel (`scene/rooms.js`, `?garage=test`) are a test of the look, not chapters yet: the page without the parameter must not change because of them.
+- The garage and the wind tunnel (`scene/rooms.js`, `?garage=test`) are not chapters yet: the page without the parameter must not change because of them. Views, texts and the tour are plain data in `scene/rooms-film.js`. After a change run `npm run test:rooms` (also `-- ultra`).
 - The crew's clips fit the times in `scene/pit.js` and the places in `CREW` exactly: change them only together with `../track model/lib/crew.py`.
 - Classic blurs motion from the depth buffer (`MotionBlur` in `scene/post.js`): a see-through part of the car needs `kit.ghostDepth`, or it smears like the road behind it.
 - Objects moved in a vertex shader smear in ultra (wrong motion vectors): use `InstancedMesh`. Skinned meshes are fine; they stay on layer 0.

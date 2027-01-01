@@ -40,10 +40,11 @@ browsers offer WebGPU only there. `index.html` also opens with a double click, b
 | `npm run test:graphics` | the graphics mode switch and its fallbacks (~30 s) |
 | `npm run test:start` | the car waits on the grid until the visitor comes to Launch or the autopilot starts the lights (~40 s) |
 | `npm run test:sound` | the car sound (~30 s) |
+| `npm run test:rooms` | the garage and the wind tunnel behind `?garage=test`: clicks, keys, wind, ceiling, sound, draw calls (~45 s); `-- ultra` for the ultra mode |
 | `npm run test:autopilot` | the whole autopilot run on a clock of its own (~30 s) |
 | `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
 | `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
-| `npm run pit:pack` | puts the pit lane models and those of the surroundings on the page (see [Pit lane models](#pit-lane-models)); `-- --env` only the surroundings |
+| `npm run pit:pack` | puts the pit lane models and those of the surroundings on the page (see [Pit lane models](#pit-lane-models)); `-- --env` only the surroundings, `-- --tunnel` only the wind tunnel |
 | `npm run test:motion -- straight ultra` | looks for flicker in a chapter, frame by frame (~15 s) |
 | `npm run test:depth -- src env=mockup` | finds signs and boards that lie too close together and flicker from far away (~20 s) |
 
@@ -64,7 +65,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 
 `?rain=1` makes it rain in every chapter: [ARCHITECTURE.md](ARCHITECTURE.md#rain).
 
-`?garage=test` plays a film of the car in the garage and in the wind tunnel, with buttons for every view: [ARCHITECTURE.md](ARCHITECTURE.md#test-of-the-garage-and-the-wind-tunnel).
+`?garage=test` starts with a tour of the garage and the wind tunnel, with buttons on the car: [ARCHITECTURE.md](ARCHITECTURE.md#test-of-the-garage-and-the-wind-tunnel).
 
 ## Adding a model to the surroundings
 

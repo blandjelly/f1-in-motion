@@ -390,25 +390,33 @@ The dome's picture goes round it three times, so a scene has to fit together at 
 
 ### Test of the garage and the wind tunnel
 
-Only with `?garage=test` (`F1.gfx.garage`); without it none of this is built. It shows how the page's car looks from close by in the team's garage and in
-a wind tunnel, so that the place, the room and the shots can be chosen before the chapters are written (`../next-chapters-plan.md`, part 3).
+Only with `?garage=test` (`F1.gfx.garage`); without it none of this is built or loaded. It is meant to become the way into the page: a tour of about 2:10
+through the team's garage and a wind tunnel, which the visitor can leave at any time to look at single parts of the car (`../next-chapters-plan.md`, parts 3 to 5).
 
 | File | What it does |
 |---|---|
-| `scene/rooms-film.js` | the views, their texts and the film (about 95 s); plain data, also read by the page logic, so it imports nothing |
-| `scene/rooms.js` | puts the car into a room, builds the hall of the tunnel and the smoke, takes things out of the cameras' way in the garage (`AWAY`) |
-| `ui/rooms-test.js` | buttons, captions, air speed; `&bare` hides the buttons |
-| `streams()` in both kits | the lines of smoke: white, or coloured by the speed of the air |
-| `assets/airflow.json` | the lines, calculated once in `../track model/airflow/` |
+| `scene/rooms-film.js` | the views, their texts, lamps and camera ways, and the tour; plain data, also read by the page logic, so it imports nothing |
+| `scene/rooms.js` | `F1.rooms`: puts the car into a room, runs the tour or a single view, the lamps, the wind, the way to the ceiling; takes things out of the cameras' way in the garage (`AWAY`) |
+| `scene/rooms-camera.js` | the camera: round the car instead of through it, slow at both ends, and a damped spring over everything, so a click in the middle of a move never jerks |
+| `scene/tunnel.js` | the hall from Blender (`wind_tunnel.glb`, in classic `_lite`), moving belts, the fan, the screens of the control room; without the file a bare room |
+| `scene/airflow.js`, `streams()` in both kits | the lines of air from `assets/airflow.json`, white or coloured by speed; calculated in `../track model/airflow/` |
+| `ui/rooms.js`, `css/rooms.css` | buttons on the car, the card with its line to the part, the panel of the wind, the bar; `&bare` hides buttons and bar |
+| `audio/rooms.js` | lamps, hum, fan and wind, in place of the car's sound |
 
 - `F1.rooms.on` is `'garage'`, `'tunnel'` or `null`. While it is set, `world.js` takes the place and the state of the car from `rooms.where()` and `rooms.car`
   instead of `F1.where()` and `F1.car`, and the camera from `F1.shot`. The simulation goes on untouched: the car waits on the grid.
-- The garage is the one of the pit building. The car stands on the trestles that are part of its mat.
+- A view has a `mark`, a point of the car: there sits its button, there ends the line of the card, and there the lens of the ultra mode focuses (`rooms.focus`, read by `ultra/lens.js`).
+  `sharp` is how many metres around it are fully sharp.
+- The garage is the one of the pit building. The car stands on the trestles that are part of its mat. Cabinets, benches and stands leave the cameras little room: try a new place with `../track model/lib/rooms_shots.cjs`.
 - The tunnel stands 900 m beyond the circuit, where no lamp of the circuit reaches. Everything else is hidden while the camera is in it, except groups with lights: taking
   lights away would build all shaders again.
 - The lamps of both rooms are in `rooms.lamps`, each with its own `level`. In ultra they are real lights and share the three shadow maps (`dimRooms()` in `ultra/night.js`); the floodlights
-  are off meanwhile, because the roof of the garage casts no shadow. Classic has one lamp above the car and a weaker one.
-- The film ends in the cockpit with a cut to the same view on the grid, the chapter Reflexes.
+  are off meanwhile, because the roof of the garage casts no shadow. Classic has one lamp above the car, a weaker one and the lamp on a stand (`scene/lights.js`).
+- Downforce and drag in the panel use the numbers of `sim/physics.js`. The car goes to the ceiling only above 213 km/h, where the downforce is greater than its weight, and comes down when the wind drops.
+- The colour of the air is its speed: blue slower than the wind, green equal, yellow and red faster. Lines with `to` go into the sidepods, the airbox and the brakes, or come out at the
+  tail; how much air goes in was assumed, not calculated. A view with `inlets` fades all other lines.
+- The tour ends with a cut, in the dark, to the eyes of the driver on the grid, the chapter Reflexes.
+- With reduced motion the tour does not start by itself and the camera cuts from view to view.
 
 ### Motion blur in classic
 

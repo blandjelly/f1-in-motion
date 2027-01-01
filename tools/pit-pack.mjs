@@ -3,13 +3,14 @@
 //   assets/<name>/lite/<name>.glb, its light version    →  src/assets/pit_lane_lite.glb, for the classic mode
 //   the same for the models around the track, those named in SLOTS of src/js/scene/env-layout.js
 //                                                       →  src/assets/environment.glb, environment_lite.glb
+//   assets/wind_tunnel/wind_tunnel.glb, lite/…        →  src/assets/wind_tunnel.glb, wind_tunnel_lite.glb, a file of its own: only the wind tunnel needs it
 //   export/pit_crew.glb, the mechanic with clips        →  src/assets/pit_crew.glb
 //   export/pit_crew_lite.glb, the light mechanic        →  src/assets/pit_crew_lite.glb
 //   export/flag_marshal.glb, flag_marshal_lite.glb      →  the same names in src/assets/, the marshal of the ending
 // The wheel the mechanics carry comes from the light car (src/assets/f1_car_lite.glb): shapes only, see spareWheel()
 // in car-model.js; the light files get it simplified once more.
 // Equal materials and textures are stored once, geometry is compressed (meshopt), large textures become WebP, smaller in the light files.
-// Usage: node tools/pit-pack.mjs [folder of the models = "../track model/assets"] [--env: only the surroundings] [--marshal: only the marshal]
+// Usage: node tools/pit-pack.mjs [folder of the models = "../track model/assets"] [--env: only the surroundings] [--marshal: only the marshal] [--tunnel: only the wind tunnel]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,12 +63,12 @@ async function addWheel(doc, scene, lite) {
   });
 }
 
-const envOnly = process.argv.includes('--env'), marshalOnly = process.argv.includes('--marshal'), around = name => name in SLOTS;
+const envOnly = process.argv.includes('--env'), marshalOnly = process.argv.includes('--marshal'), tunnelOnly = process.argv.includes('--tunnel'), TUNNEL = 'wind_tunnel', around = name => name in SLOTS;
 for (const [sub, target, env] of [['', 'pit_lane.glb'], ['lite', 'pit_lane_lite.glb'], ['', 'environment.glb', true], ['lite', 'environment_lite.glb', true]]) {
-  if (marshalOnly || (envOnly && !env)) continue;
+  if (marshalOnly || tunnelOnly || (envOnly && !env)) continue;
   const doc = new Document(), scene = doc.createScene(env ? 'Environment' : 'PitLane'); doc.setLogger(new Logger(Logger.Verbosity.WARN));
   for (const name of fs.readdirSync(models).sort()) {
-    if (around(name) !== !!env) continue;
+    if (around(name) !== !!env || name === TUNNEL) continue;
     const file = [sub, ''].map(d => path.join(models, name, d, name + '.glb')).find(f => fs.existsSync(f));
     if (!file) continue;
     if (sub && !file.includes(path.sep + sub + path.sep)) console.warn(`${name}: no light version, ${target} gets the full one`);
@@ -79,8 +80,15 @@ for (const [sub, target, env] of [['', 'pit_lane.glb'], ['lite', 'pit_lane_lite.
   if (!env) await addWheel(doc, scene, !!sub);
   await save(doc, target);
 }
+for (const [sub, target] of [['', 'wind_tunnel.glb'], ['lite', 'wind_tunnel_lite.glb']]) {
+  const file = path.join(models, TUNNEL, sub, TUNNEL + '.glb'); if (envOnly || marshalOnly) continue;
+  if (!fs.existsSync(file)) { console.warn(`${target}: not found, left as it is`); continue; }
+  const doc = await io.read(file); doc.setLogger(new Logger(Logger.Verbosity.WARN));
+  await doc.transform(dedup({ keepUniqueNames: false }), prune({ keepAttributes: true, keepLeaves: true, keepSolidTextures: true }), webp(84, sub && 512));
+  await save(doc, target);
+}
 const FIGURES = ['pit_crew.glb', 'pit_crew_lite.glb', 'flag_marshal.glb', 'flag_marshal_lite.glb'];
-for (const target of envOnly ? [] : FIGURES.filter(f => !marshalOnly || /marshal/.test(f))) {
+for (const target of envOnly || tunnelOnly ? [] : FIGURES.filter(f => !marshalOnly || /marshal/.test(f))) {
   let file = path.join(crews, target);
   if (!fs.existsSync(file) && /marshal/.test(target)) { console.warn(`${target}: not found, left as it is`); continue; }
   if (!fs.existsSync(file)) { file = path.join(crews, 'pit_crew.glb'); console.warn(`${target}: not found, the full one is used`); }
