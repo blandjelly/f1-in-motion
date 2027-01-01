@@ -64,6 +64,8 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 
 `?rain=1` makes it rain in every chapter: [ARCHITECTURE.md](ARCHITECTURE.md#rain).
 
+`?garage=test` plays a film of the car in the garage and in the wind tunnel, with buttons for every view: [ARCHITECTURE.md](ARCHITECTURE.md#test-of-the-garage-and-the-wind-tunnel).
+
 ## Adding a model to the surroundings
 
 The surroundings are finished. A new model can start as a grey box: leave it out of `READY` in `env-layout.js`, and it shows only with

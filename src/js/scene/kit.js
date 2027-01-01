@@ -5,6 +5,9 @@
      glows(points)  { object, set(alpha) }           soft lights of a few pixels, the same size from any distance
      flow()         { material, set(time, alpha) }   airflow: ribbons that face the camera. Attributes: u, the place along
                                                      the ribbon, 0..1; along, its direction; side, -1 or 1 for its two edges
+     streams()      { material, set(time, alpha, colours) }   smoke in the wind tunnel: ribbons that face the camera. Attributes: along, side as for flow(); run, seconds
+                                                     the air takes to this place at 1 m/s; tone: speed against the free air, and 0 at the ends of the line; wide: half its width in metres.
+                                                     colours: 0 white smoke, 1 coloured by speed. Only for the test in rooms.js
      trail(L, tail, head)
                     { material, set(s, alpha, fade, long) } light trail behind a car at distance s on a lap of L metres, in the colour `tail`, near the car `head`;
                                                      fade: metres until it has faded to a third; long: metres it has driven, the trail is no longer than that. Attribute sv: distance along the lap
@@ -139,6 +142,17 @@ export const kit = {
       fragmentShader: 'uniform float uT; uniform float uA; varying float vU; varying float vS; varying float vK; void main(){ float d = fract(vU * 5.0 - uT); float a = smoothstep(0.0, 0.08, d) * (1.0 - d) * (1.0 - d); a *= smoothstep(0.0, 0.08, vU) * smoothstep(1.0, 0.85, vU) * (1.0 - vS * vS) * mix(0.4, 1.0, vK); gl_FragColor = vec4(vec3(0.55, 0.85, 1.6) * 1.6, a * uA); }'
     });
     return { material, set(t, a) { material.uniforms.uT.value = t; material.uniforms.uA.value = a; } };
+  },
+  streams() {
+    const material = new THREE.ShaderMaterial({
+      ...glowing, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uA: { value: 0 }, uC: { value: 0 } },
+      vertexShader: 'attribute vec3 along; attribute float side, run, wide; attribute vec2 tone; varying vec2 vTone; varying float vRun, vS, vK; void main(){ vTone = tone; vRun = run; vS = side; vec3 p = (modelViewMatrix * vec4(position, 1.0)).xyz; float w = max(wide, -p.z * 0.0011); vK = wide / w; p += normalize(cross(mat3(modelViewMatrix) * along, p)) * side * w; gl_Position = projectionMatrix * vec4(p, 1.0); }',
+      fragmentShader: `uniform float uT, uA, uC; varying vec2 vTone; varying float vRun, vS, vK; void main(){
+        float d = vRun - uT, puff = 0.62 + 0.38 * sin(d * 2.1) * sin(d * 0.83 + 1.3), v = vTone.x, a = vTone.y * (1.0 - vS * vS) * vK * uA * puff;
+        vec3 c = mix(vec3(0.05, 0.16, 1.0), vec3(0.05, 0.8, 0.95), smoothstep(0.35, 0.8, v)); c = mix(c, vec3(0.25, 1.0, 0.3), smoothstep(0.8, 1.0, v)); c = mix(c, vec3(1.0, 0.75, 0.08), smoothstep(1.02, 1.2, v)); c = mix(c, vec3(1.0, 0.16, 0.04), smoothstep(1.2, 1.45, v));
+        gl_FragColor = vec4(mix(vec3(0.62, 0.7, 0.82), c * 1.05, uC), a * mix(0.6, 0.8, uC)); }`
+    });
+    return { material, set(t, a, c) { material.uniforms.uT.value = t; material.uniforms.uA.value = a; material.uniforms.uC.value = c; } };
   },
   trail(L, tail, head) {
     /* max(vD, 0): with multisampling vD can be extrapolated below zero at triangle edges, and exp() would blow up */

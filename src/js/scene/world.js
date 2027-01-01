@@ -7,7 +7,7 @@
      loadEnv()        promise of the models around the track (loadEnvironment() in environment.js), or of null for those built in code
      loadSurface()    promise of the two pictures of the ground, see loadGround() in wear.js
      loadFigure()     promise of the marshal with the flag (loadMarshal() in marshal.js), or of null for flags without him
-     createLights({ scene, TR, M, circuit, car, pit, env, smoke, spray })
+     createLights({ scene, TR, M, circuit, car, pit, env, smoke, spray, rooms })
                       { update({ dt, focus, index, ... }) }: the lights and everything that depends on them. circuit is the
                       result of buildCircuit(), pit of buildPit(), env of buildEnvironment() or null; update() is called every frame before output.render(),
                       its arguments are listed at the call
@@ -39,6 +39,7 @@ import { buildPit } from './pit.js';
 import { buildEnvironment } from './environment.js';
 import { createCameraRig } from './camera.js';
 import { buildEnding } from './ending.js';
+import { buildRooms } from './rooms.js';
 
 const F1 = window.F1;
 /* the screen's refresh rate, measured while the scene loads: the shortest quarter of the times between frames. Returns a
@@ -81,7 +82,8 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const masts = kit.glows(circuit.masts.map(m => m.p)), lampLevel = M.lamp.color.clone(); scene.add(masts.object);
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig, ending = buildEnding(scene, TR, kit, F1, camera, figure);
-  const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env, smoke, spray });
+  const rooms = F1.gfx.garage ? F1.rooms = await buildRooms(scene, { TR, kit, pit, car: mainCar, F1, aniso }) : null;   /* the test of the garage and the wind tunnel */
+  const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env, smoke, spray, rooms });
   const output = createOutput(renderer, scene, camera, { car: mainCar, smoke, spray });
 
   function resize() { const pr = targetPR(); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); output.resize(pr); camera.aspect = innerWidth / innerHeight; rig.fitEras(); }
@@ -114,7 +116,9 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const eye = new THREE.Vector3(); let pace = 0;
   const render = (dt, t) => {
     perfWatch();
-    const tr = F1.where();   /* on the track, or in the pit lane */
+    if (rooms) rooms.update(F1.ready3d ? dt : 0);
+    const inRoom = rooms && rooms.on, car = inRoom ? rooms.car : F1.car;
+    const tr = inRoom ? rooms.where() : F1.where();   /* on the track, or in the pit lane */
     P.set(tr.x, 0, -tr.y); Fw.set(tr.tx, 0, -tr.ty); Lw.set(-tr.ty, 0, -tr.tx);
     carRoot.position.copy(P);
     carRoot.rotation.y = Math.atan2(tr.ty, tr.tx);
@@ -123,7 +127,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     /* chapter weights: 1 while the chapter is on screen, fading to 0 between chapters */
     const n = view.n, ps = clamp(view.ps, 0, n - 1), w = id => { if (F1.ending.on) return id === 'finish' ? 1 : 0; const k = view.ids.indexOf(id); return k < 0 ? 0 : clamp(1 - Math.abs(ps - k) * 1.4, 0, 1); };
     const wEnd = F1.ending.on && F1.ending.line < 4 ? 1 : 0;   /* up to the line it drives as on the straight: sparks, a shaking camera */
-    const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex'), glow = car.temps.map(T => discGlow(T, w('braking')));
+    const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex'), glow = car.temps.map(T => discGlow(T, inRoom ? 0.8 : w('braking')));
     const steer = clamp(Math.atan(3.4 * tr.k) * 1.4, -0.4, 0.4);
     mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen && (car.partial ? 'front' : true), glow, smoke.lock);
     const { wet, rain } = F1.weather; T.wet.value = wet; T.clock.value = t % 600;
@@ -132,10 +136,10 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     gantryLamps.forEach((m, c) => { m.material = F1.lights > c || (warmX !== null && !c) ? lampOn : lampOff; });
 
     fx.update(dt, t, car, { wStr: Math.max(wStr, wEnd * 0.7), wCor, wEra }, Fw); ending.update(dt);
-    if (mainCar.setXray) mainCar.setXray(warmX ?? (F1.pit.on ? 0 : wPow), dt, car.ers);
+    if (mainCar.setXray) mainCar.setXray(warmX ?? (inRoom ? rooms.xray : F1.pit.on ? 0 : wPow), dt, car.ers);
     scene.fog.density = AIR.density * lerp(1, 0.22, wEra) * lerp(1, 2.2, rain);
     trackside.updateCity(wEra);
-    carRoot.position.y = pit.update(dt, camera);
+    carRoot.position.y = pit.update(dt, camera); if (inRoom) carRoot.position.y = rooms.lift;
     trackside.updateFlashes(dt);
 
     /* camera */
