@@ -15,7 +15,8 @@ const cases = {
     await p.waitForFunction(() => F1.car.mode === 'race', null, { timeout: 12000 }); check('and then the car', true, 0);
   },
   async autopilot(p) {
-    await p.click('#auto'); await p.waitForTimeout(6000); const s = await state(p);
+    await p.click('#auto'); await p.waitForFunction(() => F1.rooms.film); await p.evaluate(() => F1.rooms.play(130));   /* the end of the tour of the garage and the tunnel */
+    await p.waitForFunction(() => !F1.rooms.on, null, { timeout: 8000 }); await p.waitForTimeout(6000); const s = await state(p);
     check('the autopilot first leaves time to read Reflexes', s.mode === 'grid' && s.lights === 0, s);
     await p.waitForFunction(() => F1.lights > 0, null, { timeout: 40000 }); check('and then starts the lights', true, 0);
   },

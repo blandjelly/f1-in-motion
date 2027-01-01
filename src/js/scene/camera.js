@@ -80,7 +80,7 @@ export function createCameraRig(camera, TR, car, mainCar, pit, F1) {
   function pose(id, o, t) {
     o.sh = SHIFT; o.sv = 0;
     switch (id) {
-      case 'start': {
+      case 'start': case 'tunnel': {   /* seen only without the garage and the wind tunnel (rooms.js), and on the way from there to the cockpit */
         const { p, t: aim, fov } = SHOTS.start, sw = Math.sin(t * 0.25) * 0.6;
         const short = innerHeight <= 720, m = short ? 1.14 : 1, shG = short ? 0.19 : 0.17;
         if (car.mode === 'grid') { rel(o.p, p[0] * m, (p[1] + sw) * m, p[2] * m); o.sh = shG; rel(o.t, ...aim); o.fov = fov; heroSave.copy(o.p); heroOk = true; }

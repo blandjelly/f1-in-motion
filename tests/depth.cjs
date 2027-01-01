@@ -69,7 +69,7 @@ async function setup() {
   const note = (where, found) => { for (const [k, [n, at]] of Object.entries(found)) { const o = all.get(k) || { views: 0, most: 0 }; o.views++; if (n > o.most) { o.most = n; o.where = `${where}: ${at}`; } all.set(k, o); } };
   const look = async (p, where) => { const [n, near, at] = await p.evaluate(() => __cut()); if (n) cut.push([n, `${where}, near ${near.toFixed(2)} m, camera ${at}`]); };
   await Promise.all(jobs.map(async job => {
-    const { page: p, errors } = await open(b, { ...(job === 'phone' ? { width: 390, height: 844 } : { width: 1920, height: 1080 }), folder: process.argv.includes('src') ? 'src' : 'dist', query: env && '?env=' + env, init: clock });
+    const { page: p, errors } = await open(b, { ...(job === 'phone' ? { width: 390, height: 844 } : { width: 1920, height: 1080 }), folder: process.argv.includes('src') ? 'src' : 'dist', query: '?garage=off' + (env ? '&env=' + env : ''), init: clock });
     await p.addStyleTag({ content: 'html{scroll-behavior:auto!important}' }); await p.evaluate(setup);
     const go = c => p.evaluate(c => { document.getElementById(c).scrollIntoView({ block: 'center' }); F1.view.ps = F1.view.ids.indexOf(c); F1.car.mode = 'race'; }, c);
     if (job === 'pit') { await go('pit'); await p.waitForTimeout(100); for (let t = 0; t < 14; t += 0.4) { note(`Pit stop, ${t.toFixed(1)} s`, await p.evaluate(min => { for (let i = 0; i < 24; i++) __step(1000 / 60); return __compare(min); }, min)); await look(p, `Pit stop, ${t.toFixed(1)} s`); } } else if (job === 'between' || job === 'phone') {

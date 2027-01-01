@@ -22,7 +22,7 @@ const { launch2d, open, sizes } = require('./_page.cjs');
     const out = [];
     // the lines that only show after the reaction game and while the car drives
     await p.evaluate(() => { const r = document.querySelector('#rxLaunch'); r.hidden = false; r.textContent = 'Your start: 0.105 s. Suspiciously quick. Lucky guess?'; F1.car.mode = 'race'; });
-    for (const id of ['reflex', 'launch', 'corners', 'straight', 'braking', 'power', 'pit', 'rain', 'eras']) {
+    for (const id of ['tunnel', 'reflex', 'launch', 'corners', 'straight', 'braking', 'power', 'pit', 'rain', 'eras']) {
       await p.evaluate(id => { const s = document.getElementById(id); scrollTo(0, s.offsetTop + s.offsetHeight / 2 - innerHeight / 2); }, id);
       await p.waitForTimeout(250);
       const r = await p.evaluate(id => {

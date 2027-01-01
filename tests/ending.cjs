@@ -16,7 +16,7 @@ const check = (what, ok, got) => { if (!ok) bad++; console.log(ok ? 'ok    ' : '
     await p.clock.runFor(20000); s = await state(); check('it stays there, and the ending does not begin again', s.v === 0 && s.run === 1, s);
     await go('eras', 9000); s = await state(); check('back in Eras the car races again', !s.on && s.v > 15, s);
     await go('finish', 26000); s = await state(); check('the next visit shows it again, and the lap with the parked car is not in the table', s.on && s.run === 2 && s.line > 0 && laps === 1 && s.laps === 1, s);
-    await p.evaluate(() => document.querySelector('#regrid').click()); await p.clock.runFor(6000); s = await state(); check('Back to the grid', !s.on && s.mode === 'grid' && s.ps < 0.1, s);
+    await p.evaluate(() => document.querySelector('#regrid').click()); await p.clock.runFor(6000); s = await state(); check('Back to the grid', !s.on && s.mode === 'grid' && s.ps === await p.evaluate(() => F1.view.ids.indexOf('reflex')), s);
     check('no console errors', !errors.length, errors);
   }
   await b.close(); process.exitCode = bad ? 1 : 0;

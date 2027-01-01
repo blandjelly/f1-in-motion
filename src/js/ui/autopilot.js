@@ -3,13 +3,15 @@ import { car } from '../sim/physics.js';
 import { flash, timeTo } from '../sim/lookahead.js';
 import { ending } from '../sim/ending.js';
 import { secs, chapter, anchors, measure } from './scroll.js';
-import { start, startSequence, toGrid } from './start-lights.js';
+import { start, startSequence, toGrid, loaded } from './start-lights.js';
 import { rxActive, rxHit } from './reaction-game.js';
+import { roomHere } from './rooms.js';
 
 /* ---------- autopilot: the page scrolls itself like a camera move ----------
    It leaves a chapter when the text can have been read (data-dwell) and the car comes to the place where the next chapter begins (data-from,
    metres of the lap). So the car never has to jump, and whatever happened before evens out.
-   AP.mode: idle; glide: scrolling to a chapter; dwell: staying in one; lights: waiting for the car to start, in Reflexes or in Launch */
+   AP.mode: idle; glide: scrolling to a chapter; dwell: staying in one; lights: waiting for the car to start, in Reflexes or in Launch;
+   tour: in the garage or the wind tunnel, which have a tour of their own (ui/rooms.js); it also takes the page from one to the other and to the grid */
 const autoBtns = $$('[data-auto]'), nextEl = $('#next'), toastEl = $('#toast');
 const AP = { on: false, mode: 'idle', i: 0, t0: 0, from: 0, to: 0, dur: 1, dwell: 1, leave: 0, check: 0, hand: false, onEnd: null, done: false };
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
@@ -30,7 +32,7 @@ const glideMs = (y, ms) => Math.min(ms || clamp(1300 + Math.abs(y - scrollY) / i
 function glideTo(y, onEnd, ms, hand = true) {
   AP.mode = 'glide'; AP.from = scrollY; AP.to = y; AP.t0 = performance.now(); AP.onEnd = onEnd || null; AP.dur = glideMs(y, ms); AP.hand = hand;
 }
-function dwellAt(i) { AP.mode = 'dwell'; AP.i = i; AP.t0 = performance.now(); AP.dwell = (+secs[i].dataset.dwell || 8) * 1000; AP.check = 0; }
+function dwellAt(i) { AP.mode = roomHere(i) ? 'tour' : 'dwell'; AP.i = i; AP.t0 = performance.now(); AP.dwell = (+secs[i].dataset.dwell || 8) * 1000; AP.check = 0; }
 const driveTo = i => { nextEl.textContent = `Driving to ${secs[i].dataset.name}`; glideTo(anchors[i], () => dwellAt(i), +secs[i].dataset.glide, false); };
 /* when to leave the chapter. Pit stop takes the car over halfway through the scroll, the others when the camera has arrived */
 function leaveAt(now) {
@@ -39,7 +41,7 @@ function leaveAt(now) {
   const glide = glideMs(anchors[AP.i + 1], +next.dataset.glide) / 1000, lead = next.id === 'pit' ? glide / 2 + 0.2 : glide;
   return now + (timeTo(+next.dataset.from, read + lead) - lead) * 1000;
 }
-function fromGrid() { if (car.mode === 'race') { toGrid(); flash(); } driveTo(chapter('reflex')); }
+function fromGrid() { const again = car.mode === 'race'; if (again) { toGrid(); flash(); } if (!roomHere(0)) { driveTo(1); return; } dwellAt(0); if (again && F1.rooms) F1.rooms.play(0); }
 function apStart() {
   measure(); AP.on = true; AP.done = false; apUI();
   const y = scrollY;
@@ -50,12 +52,22 @@ function apStart() {
   const i = anchors.findIndex(a => a > y);
   glideTo(anchors[i], () => dwellAt(i));
 }
-function apStop(msg) { AP.on = false; AP.mode = 'idle'; apUI(); if (msg) toast(msg); }
+function apStop(msg) { const r = F1.rooms; if (AP.mode === 'tour' && !msg && r && r.film) r.show(r.on, r.at);   /* Pause also stops the tour */
+  AP.on = false; AP.mode = 'idle'; apUI(); if (msg) toast(msg); }
 function apStep(now) {
   if (AP.mode === 'glide') {
     const t = clamp((now - AP.t0) / AP.dur, 0, 1);
     scrollTo(0, AP.from + (AP.to - AP.from) * ease(t));
     if (t >= 1) { const cb = AP.onEnd; AP.mode = 'idle'; if (cb) cb(); }
+  } else if (AP.mode === 'tour' && AP.on) {
+    const r = F1.rooms;
+    if (!loaded()) { nextEl.textContent = 'Loading'; return; }
+    if (!roomHere(AP.i)) { if (AP.i) dwellAt(AP.i); else driveTo(1); return; }   /* the rooms did not come: as without 3D */
+    if (!r.on || r.next) return;
+    AP.i = r.on === 'garage' ? 0 : 1; if (!r.film) r.resume();
+    const left = r.left(); AP.whole = Math.max(left, AP.whole || 0); if (left > AP.last) AP.whole = left; AP.last = left;
+    autoBtns.forEach(b => b.style.setProperty('--w', ((1 - left / AP.whole) * 100).toFixed(1) + '%'));
+    nextEl.textContent = `Next: ${secs[AP.i + 1].dataset.name} in ${Math.ceil(left)} s`;
   } else if (AP.mode === 'lights' && AP.on) {
     autoBtns.forEach(b => b.style.setProperty('--w', ((F1.lightsOut ? 1 : F1.lights / 5) * 100).toFixed(1) + '%'));
     nextEl.textContent = F1.lightsOut ? 'Away!' : F1.lights ? `Light ${F1.lights} of 5` : 'Waiting for the lights';
@@ -88,6 +100,6 @@ addEventListener('keydown', e => {
   if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(e.key)) takeControl();
 });
 $('.brand').addEventListener('click', e => { e.preventDefault(); takeControl(); glideTo(0, null); });
-$('#regrid').addEventListener('click', () => { takeControl(); glideTo(0, () => { toGrid(); flash(); }, 2600); });
+$('#regrid').addEventListener('click', () => { takeControl(); glideTo(anchors[chapter('reflex')], () => { toGrid(); flash(); }, 2600); });
 
 export { AP, toast, glideTo, dwellAt, apStart, apStop, apStep, takeControl };

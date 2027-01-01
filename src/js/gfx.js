@@ -22,7 +22,7 @@
     mode: known(url.searchParams.get('gfx')) || known(get('localStorage', KEY)) || 'classic',
     supported: !!navigator.gpu && location.protocol !== 'file:',   /* file:// cannot load the model and the ultra script */
     env: url.searchParams.get('env'),                                 /* ?env=mockup: also the grey boxes of the surroundings, see scene/environment.js */
-    garage: url.searchParams.get('garage') === 'test',                 /* ?garage=test: a film of the garage and the wind tunnel, see scene/rooms.js */
+    garage: url.searchParams.get('garage') !== 'off',                  /* the page opens in the garage and the wind tunnel, see scene/rooms.js; ?garage=off: on the grid, as without 3D */
     note: get('sessionStorage', NOTE) || '',                          /* a message for the visitor, shown by ui/graphics.js */
     /* stores the choice and reloads the page in that mode */
     choose(mode, note = '') {

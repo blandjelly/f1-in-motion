@@ -171,7 +171,7 @@ light on the ground; a second `kit.haze()` is their smoke. They add a little to 
 
 ### The start
 
-There is one set of lights: the panels in Start and Reflexes, the gantry and the dome show `F1.lights`. In Reflexes a click (or Space) on the panel, or
+There is one set of lights: the panels in Start (only without the garage) and Reflexes, the gantry and the dome show `F1.lights`. In Reflexes a click (or Space) on the panel, or
 the autopilot after the reading time, starts them. After lights out the car waits up to 1 s for the visitor's click, which starts it; too early is a
 jump start and the lights begin again. Then the page goes on to Launch by itself, where the result is shown as well. Outside Reflexes the car
 leaves at lights out. Whoever scrolls past the game sees the lights and the launch from Launch.
@@ -388,10 +388,10 @@ A canvas is drawn again only when it is near and in front of the camera, a few t
 The dome's picture goes round it three times, so a scene has to fit together at its left and right edge. Drawing is cheap, reading pixels back
 (`getImageData`) is not: the logos are cut out of the atlas once and kept.
 
-### Test of the garage and the wind tunnel
+### The garage and the wind tunnel
 
-Only with `?garage=test` (`F1.gfx.garage`); without it none of this is built or loaded. It is meant to become the way into the page: a tour of about 2:10
-through the team's garage and a wind tunnel, which the visitor can leave at any time to look at single parts of the car (`../next-chapters-plan.md`, parts 3 to 5).
+The first two chapters, `#start` and `#tunnel`: a tour of about 2:10 through the team's garage and a wind tunnel, which the visitor can leave at any time to look at single parts of the car.
+It starts by itself as soon as the page has loaded. `?garage=off` (`F1.gfx.garage`) leaves both out; the page then opens on the grid.
 
 | File | What it does |
 |---|---|
@@ -415,7 +415,11 @@ through the team's garage and a wind tunnel, which the visitor can leave at any 
 - Downforce and drag in the panel use the numbers of `sim/physics.js`. The car goes to the ceiling only above 213 km/h, where the downforce is greater than its weight, and comes down when the wind drops.
 - The colour of the air is its speed: blue slower than the wind, green equal, yellow and red faster. Lines with `to` go into the sidepods, the airbox and the brakes, or come out at the
   tail; how much air goes in was assumed, not calculated. A view with `inlets` fades all other lines.
-- The tour ends with a cut, in the dark, to the eyes of the driver on the grid, the chapter Reflexes.
+- **Scrolling** (`follow()` in `ui/rooms.js`): halfway between the two sections the lamps go out and come on again in the other room; halfway to Reflexes the picture cuts to the track (`flash()`).
+  A glide that only passes by goes straight to where it leads. The first visit to a room gets its tour, later ones show the whole car.
+- **The tour takes the page along**: `rooms.moved` and `rooms.ended` move the scroll position with `jumpTo()`, in the dark. It ends at the eyes of the driver on the grid, the chapter Reflexes.
+- **The autopilot** leaves these two chapters to the tour (`AP.mode` is `tour`), so their `data-dwell` counts only without the rooms. Pausing it pauses the tour. "Back to the grid" in Finish leads to Reflexes.
+- **Without 3D**, or if the rooms could not be built, the two sections show their own texts and the first is called Start again. While the page loads, the hero is the title screen.
 - With reduced motion the tour does not start by itself and the camera cuts from view to view.
 
 ### Motion blur in classic
@@ -528,7 +532,7 @@ uses the real movement from the pre-pass. It reaches into `TRAANode._reprojectio
 
 ### Depth of field, hot air and smoke
 
-`lens.js` is one pass after the motion blur. **Depth of field** (`FOCUS`): on the grid in Start the car is sharp and what is far behind or in front of it goes soft.
+`lens.js` is one pass after the motion blur. **Depth of field** (`FOCUS`): on the grid in Start (`?garage=off`) the car is sharp and what is far behind or in front of it goes soft.
 It fades out as soon as the car moves: cameras this close to a racing car see everything sharp, and motion blur is soft enough. **Hot air** behind the exhaust
 and over hot brakes shifts the picture by a moving noise, only behind the hot place, never in front of it. It stops with `F1.reduce`.
 

@@ -93,6 +93,8 @@ function endingChapter() {
   else if (finArmed && loaded() && away < 0.5 && !passing) { finArmed = false; skipStart(); finishLap(); }
   document.body.classList.toggle('film', ending.on && ending.line < TEXT && !F1.reduce && !!F1.ready3d);
 }
+/* to a chapter at once, without the way there: for a cut in the dark (ui/rooms.js) */
+function jumpTo(i) { measure(); scrollTo({ top: anchors[i], behavior: 'instant' }); view.p = view.ps = before = i; }
 let activeCh = -1;
 function updateView(dt, now) {
   view.p = scrollP();
@@ -105,4 +107,4 @@ function updateView(dt, now) {
 /* chapter rail: jump to a chapter (autopilot keeps running from there if it was on) */
 railBtns.forEach(b => b.addEventListener('click', () => { const was = AP.on; measure(); const i = +b.dataset.i; if (was) { AP.mode = 'idle'; glideTo(anchors[i], () => dwellAt(i)); } else glideTo(anchors[i], null); }));
 
-export { secs, railBtns, view, chapter, anchors, measure, activeCh, updateView };
+export { secs, railBtns, view, chapter, anchors, measure, activeCh, updateView, jumpTo };
