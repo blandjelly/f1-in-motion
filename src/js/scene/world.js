@@ -121,13 +121,13 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
     const tr = inRoom ? rooms.where() : F1.where();   /* on the track, or in the pit lane */
     P.set(tr.x, 0, -tr.y); Fw.set(tr.tx, 0, -tr.ty); Lw.set(-tr.ty, 0, -tr.tx);
     carRoot.position.copy(P);
-    carRoot.rotation.y = Math.atan2(tr.ty, tr.tx);
+    carRoot.rotation.y = Math.atan2(tr.ty, tr.tx); carRoot.rotation.x = inRoom ? rooms.roll : 0;   /* in the wind tunnel it may turn over */
     pitchS += (car.aL * 0.0006 - pitchS) * Math.min(1, dt * 8);
     rollS += (car.aT * 0.00045 - rollS) * Math.min(1, dt * 8);
     /* chapter weights: 1 while the chapter is on screen, fading to 0 between chapters */
     const n = view.n, ps = clamp(view.ps, 0, n - 1), w = id => { if (F1.ending.on) return id === 'finish' ? 1 : 0; const k = view.ids.indexOf(id); return k < 0 ? 0 : clamp(1 - Math.abs(ps - k) * 1.4, 0, 1); };
     const wEnd = F1.ending.on && F1.ending.line < 4 ? 1 : 0;   /* up to the line it drives as on the straight: sparks, a shaking camera */
-    const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex'), glow = car.temps.map(T => discGlow(T, inRoom ? 0.8 : w('braking')));
+    const wLaunch = w('launch'), wStr = w('straight'), wCor = w('corners'), wPow = w('power'), wEra = w('eras'), wOnb = w('reflex'), glow = car.temps.map(T => discGlow(T, inRoom ? 0.35 : w('braking')));
     const steer = clamp(Math.atan(3.4 * tr.k) * 1.4, -0.4, 0.4);
     mainCar.update(dt, car.v, steer, pitchS, rollS, car.aeroOpen && (car.partial ? 'front' : true), glow, smoke.lock);
     const { wet, rain } = F1.weather; T.wet.value = wet; T.clock.value = t % 600;

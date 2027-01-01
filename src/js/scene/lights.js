@@ -8,6 +8,7 @@ import { FLARE } from './fireworks.js';
 const FLASH = 3;   /* light of the fireworks, against that of the sky */
 export function createLights({ scene, circuit, rooms }) {
   const sky = new THREE.HemisphereLight(0x9fb4ff, 0x2a2018, 0.6), blue = sky.color.clone(), UP = new V3(0, 1, 0); scene.add(sky);
+  const work = rooms && new THREE.SpotLight(0xfff6ea, 0, 7, 0.8, 1, 2); if (work) scene.add(work, work.target);   /* the lamp on a stand in the garage (rooms.js) */
   const key = new THREE.DirectionalLight(0xfff2e0, 2.6);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -28,8 +29,9 @@ export function createLights({ scene, circuit, rooms }) {
       key.intensity = 2.4 + 0.5 * Math.max(0, Math.cos(ph)) ** 6;
       sky.intensity = 0.6; fill.intensity = 0.9; scene.environmentIntensity = 0.3;
       if (rooms && rooms.on) {   /* the test of the garage and the wind tunnel (rooms.js): one lamp above the car, a weaker one from the other side */
-        const l = rooms.level, hall = rooms.on === 'tunnel'; key.position.copy(focus).add(tmpV.set(hall ? 2 : 3, 14, hall ? 1.5 : 2.5)); fill.position.copy(focus).add(tmpV.set(-5, 7, hall ? 9 : -4));
-        key.intensity = (hall ? 3.6 : 2.4) * l; fill.intensity = (hall ? 1.1 : 1.1) * l; sky.intensity = (hall ? 0.35 : 0.9) * l; scene.environmentIntensity = (hall ? 0.16 : 0.3) * l;
+        const l = rooms.level, hall = rooms.on === 'tunnel'; key.position.copy(focus).add(tmpV.set(hall ? 2 : 3, 14, hall ? 1.5 : 2.5)); fill.position.copy(focus).add(tmpV.set(-5, 7, hall ? 9 : -4)); if (rooms.up) { const u = rooms.roll / Math.PI; key.position.y = 14 - 24 * u; fill.position.y = 7 - 9 * u; }
+        const w = rooms.lamps.find(q => q.k === 'work'); work.position.copy(w.p); work.target.position.copy(w.aim); work.intensity = w.full * w.level * 0.35;
+        key.intensity = (hall ? 3.6 : 2.4) * l; fill.intensity = 1.1 * l; sky.intensity = (hall ? 0.35 : 0.9) * l; scene.environmentIntensity = (hall ? 0.16 : 0.3) * l;
       }
     }
   };

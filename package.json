@@ -17,6 +17,7 @@
     "test:eras": "node tests/eras.cjs",
     "test:ending": "node tests/ending.cjs",
     "test:sound": "node tests/sound.cjs",
+    "test:rooms": "node tests/rooms.cjs",
     "test:gpu": "node tests/gpu.cjs",
     "test:motion": "node tests/motion.cjs",
     "test:start": "node tests/start.cjs",

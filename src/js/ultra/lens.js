@@ -16,10 +16,10 @@ const spiral = Array.from({ length: TAPS }, (_, i) => { const r = Math.sqrt((i +
 
 /* picture: a texture node; D: the depth of the pre-pass; view: the uniforms of the camera in post.js. Returns the texture node of the result and update() */
 export function createLens(picture, D, view, camera, car) {
-  const uDisc = uniform(0), uFocus = uniform(10), uAir = uniform(0), uTime = uniform(0), points = uniformArray(spiral, 'vec4');
+  const uDisc = uniform(0), uSharp = uniform(0), uFocus = uniform(10), uAir = uniform(0), uTime = uniform(0), points = uniformArray(spiral, 'vec4');
   const uFrom = uniform(new V3()), uTo = uniform(new V3()), uFlow = uniform(new V3()), uTan = uniform(1), balls = uniformArray(Array.from({ length: 4 }, () => new THREE.Vector4()), 'vec4'), ballR = 0.3;
   const wide = screenSize.y.div(screenSize.x), away = at => perspectiveDepthToViewZ(D.sample(at).r, view.near, view.far).negate();
-  const disc = z => uDisc.mul(z.sub(uFocus).abs()).div(z).min(uDisc.mul(WIDEST));
+  const disc = z => uDisc.mul(z.sub(uFocus).abs().sub(uSharp).max(0)).div(z).min(uDisc.mul(WIDEST));
 
   /* where the picture is really seen through the hot air */
   const bend = Fn(([here]) => {
@@ -63,9 +63,11 @@ export function createLens(picture, D, view, camera, car) {
     save() { saved = true; },
     /* w(id): the weight of a chapter; v: the car's speed; temps: of the brake discs */
     update(dt, { w, v, temps, wEra }) {
-      const r = FOCUS * w('start') * sstep(6, 0.5, v); uDisc.value = saved || r < 1e-5 ? 0 : r;
+      const rooms = window.F1.rooms, part = rooms && rooms.on ? rooms.focus : null;   /* in the garage the lens is set to the part on show */
+      const r = part ? part.disc : FOCUS * w('start') * sstep(6, 0.5, v); uDisc.value = saved || r < 1e-5 ? 0 : r;
       inv.copy(camera.matrixWorldInverse).multiply(car.root.matrixWorld);
-      uFocus.value = lerp(uFocus.value, Math.max(0.5, -o.set(0.4, 0.4, 0).applyMatrix4(inv).z), dt > 0 ? 1 : 0);
+      uSharp.value = part ? part.sharp : 0;
+      uFocus.value = lerp(uFocus.value, Math.max(0.5, -(part ? o.copy(part.p).applyMatrix4(camera.matrixWorldInverse) : o.set(0.4, 0.4, 0).applyMatrix4(inv)).z), dt > 0 ? 1 : 0);
       uTan.value = Math.tan(camera.fov * Math.PI / 360);
       /* standing still the hot air rises, at speed it is drawn out behind the car and thins */
       const fast = sstep(2, 40, v);
