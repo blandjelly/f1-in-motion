@@ -17,7 +17,7 @@ function clock() {
 }
 (async () => {
   const [[width, height]] = sizes([[1920, 1080]]), chapter = process.argv[2], n = +arg('n', 24), query = new URLSearchParams({ ...(ultra && { gfx: 'ultra' }), ...(arg('env') && { env: arg('env') }), ...(arg('rain') && { rain: arg('rain') }) });
-  const b = await launchGpu(), { page: p, errors } = await open(b, { width, height, folder: 'src', query: '?' + query, init: clock });
+  const b = await launchGpu(), { page: p, errors } = await open(b, { width, height, folder: 'src', query: '?garage=off&' + query, init: clock });
   await p.addStyleTag({ content: 'html{scroll-behavior:auto!important} body>*:not(#stage){visibility:hidden!important} #stage{visibility:visible!important}' });
   await p.evaluate(id => { document.getElementById(id).scrollIntoView({ block: 'center' }); F1.view.ps = F1.view.ids.indexOf(id); F1.car.mode = 'race'; F1.stage.perf.min = 0; }, chapter);
   await p.waitForTimeout(1200);

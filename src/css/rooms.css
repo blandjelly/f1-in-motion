@@ -1,12 +1,16 @@
-/* The garage and the wind tunnel (ui/rooms.js), only with ?garage=test: buttons on the car, the card with its line, the panel of the wind, the bar at the bottom */
-body.rooms{overflow:hidden}
-body.rooms>*:not(#stage):not(#rooms):not(#load):not(script){visibility:hidden}
-#rooms{position:fixed;inset:0;z-index:50;pointer-events:none;color:var(--ink);font:400 calc(19px*var(--s))/1.45 Barlow,sans-serif;display:none;user-select:none;-webkit-user-select:none}
-body.rooms.ready #rooms{display:block}
+/* The garage and the wind tunnel (ui/rooms.js): buttons on the car, the card with its line, the panel of the wind, the bar at the bottom */
+/* their sections in the page have texts of their own, for when the rooms could not be built */
+main,.hud{transition:opacity .5s,visibility .5s}
+body.rooms main,body.rooms .hud,body.rooms .vig{opacity:0;visibility:hidden}
+body.roomy .hero,body.roomy #tunnel .pan{visibility:hidden}
+#rooms{position:fixed;inset:0;z-index:10;pointer-events:none;color:var(--ink);font:400 calc(19px*var(--s))/1.45 Barlow,sans-serif;display:none;user-select:none;-webkit-user-select:none}
+body.rooms #rooms{display:block}
 #rooms::before{content:'';position:absolute;inset:auto 0 0;height:46%;background:linear-gradient(#0000,#05060acc);pointer-events:none}
 #rooms .grab{position:absolute;inset:0;pointer-events:auto;cursor:grab;touch-action:pan-y}
 #rooms .grab:active{cursor:grabbing}
-#rooms h1{position:absolute;left:4vw;bottom:calc(128px*var(--s));margin:0;font:italic 800 min(8.2vw,15vh)/.88 var(--disp);letter-spacing:-.015em;max-width:6em;opacity:0;text-shadow:0 calc(4px*var(--s)) calc(40px*var(--s)) #000a}
+#rooms .title{position:absolute;left:4vw;bottom:calc(112px*var(--s));opacity:0}
+#rooms .title p{margin:calc(18px*var(--s)) 0 0;color:var(--soft);text-shadow:0 1px calc(12px*var(--s)) #000c}
+#rooms h1{margin:0;font:italic 800 min(8.2vw,15vh)/.88 var(--disp);letter-spacing:-.015em;max-width:6em;text-shadow:0 calc(4px*var(--s)) calc(40px*var(--s)) #000a}
 #rooms button{font:700 calc(16px*var(--s))/1 var(--disp);color:var(--ink);background:none;border:0;padding:0;cursor:pointer;pointer-events:auto;letter-spacing:.01em}
 #rooms button:disabled{opacity:.45;cursor:default}
 /* the card, and its line to the part */
@@ -32,7 +36,7 @@ body.rooms.ready #rooms{display:block}
 #rooms.close .mark:hover i,#rooms.close .mark:focus-visible i{transform:scale(1.2)}
 #rooms.close .mark:not(:hover):not(:focus-visible) span{opacity:0}
 /* the wind: speed, forces, colours */
-#rooms .wind{position:absolute;right:4vw;top:calc(34px*var(--s));width:calc(310px*var(--s));padding:calc(16px*var(--s)) calc(18px*var(--s));background:var(--panel);border-radius:calc(8px*var(--s));font-size:calc(15px*var(--s));line-height:1.35;pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s}
+#rooms .wind{position:absolute;right:4vw;top:calc(82px*var(--s));width:calc(310px*var(--s));padding:calc(16px*var(--s)) calc(18px*var(--s));background:var(--panel);border-radius:calc(8px*var(--s));font-size:calc(15px*var(--s));line-height:1.35;pointer-events:auto;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s}
 #rooms.air .wind{opacity:1;visibility:visible}
 #rooms .wind .v{display:flex;align-items:baseline;justify-content:space-between;font:700 calc(18px*var(--s))/1 var(--disp)} #rooms .wind .v b{font:800 calc(42px*var(--s))/1 var(--disp);font-variant-numeric:tabular-nums} #rooms .wind .v b small{font-size:.45em;font-weight:700;margin-left:.25em}
 #rooms input[type=range]{display:block;width:100%;margin:calc(10px*var(--s)) 0 calc(14px*var(--s));accent-color:var(--red);cursor:ew-resize;height:calc(20px*var(--s))}
@@ -47,18 +51,16 @@ body.rooms.ready #rooms{display:block}
 #rooms .scale p{margin:calc(8px*var(--s)) 0 0;color:var(--soft);font-size:calc(14px*var(--s))}
 /* the bar */
 #rooms .bar{position:absolute;left:4vw;right:4vw;bottom:calc(30px*var(--s));display:flex;align-items:center;gap:calc(26px*var(--s))}
-#rooms .where{display:flex;gap:calc(20px*var(--s))} #rooms .where button{font-size:calc(20px*var(--s));padding:calc(8px*var(--s)) 0;opacity:.6;border-bottom:calc(3px*var(--s)) solid #0000} #rooms .where button:hover{opacity:1} #rooms .where [aria-current=true]{opacity:1;border-color:var(--red)}
 #rooms .steps{display:flex;align-items:center;gap:calc(4px*var(--s));flex:1;justify-content:center;min-width:0}
 #rooms .steps button{position:relative;width:calc(46px*var(--s));height:calc(34px*var(--s))}
 #rooms .steps button i{position:absolute;left:calc(3px*var(--s));right:calc(3px*var(--s));top:50%;height:calc(4px*var(--s));margin-top:calc(-2px*var(--s));border-radius:99px;background:#fff4;overflow:hidden} #rooms .steps button i::before{content:'';position:absolute;inset:0;background:#fff;transform-origin:0 50%;transform:scaleX(var(--f,0))}
 #rooms .steps button:hover i{background:#fff9}
 #rooms .steps button span{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);white-space:nowrap;padding:.4em .6em;border-radius:calc(5px*var(--s));background:#0a0b10e8;opacity:0;pointer-events:none;transition:opacity .15s} #rooms .steps button:hover span,#rooms .steps button:focus-visible span{opacity:1}
 #rooms .steps .arrow{width:calc(38px*var(--s));font-size:calc(26px*var(--s))}
-#rooms .tour,#rooms .whole,#rooms .mute{padding:calc(11px*var(--s)) calc(15px*var(--s));border-radius:calc(6px*var(--s));background:#14161ecc;border:1px solid var(--line);white-space:nowrap} #rooms .tour:hover,#rooms .whole:hover,#rooms .mute:hover{border-color:#fff9}
+#rooms .tour,#rooms .whole{padding:calc(11px*var(--s)) calc(15px*var(--s));border-radius:calc(6px*var(--s));background:#14161ecc;border:1px solid var(--line);white-space:nowrap} #rooms .tour:hover,#rooms .whole:hover{border-color:#fff9}
 #rooms .whole{visibility:hidden} #rooms.close:not(.touring) .whole{visibility:visible}
 #rooms .race{padding:calc(12px*var(--s)) calc(18px*var(--s));border-radius:calc(6px*var(--s));background:var(--red);color:#fff;white-space:nowrap} #rooms .race:hover{background:#ff4a3d}
 #rooms .up{display:block;width:100%;margin-top:calc(14px*var(--s));padding:calc(11px*var(--s));border-radius:calc(6px*var(--s));border:1px solid #fff6} #rooms .up:not(:disabled):hover{background:#fff2}
 #rooms.bare .mark,#rooms.bare .bar{display:none}
 @media (max-width:900px){#rooms .wind{width:calc(260px*var(--s))} #rooms .scale p,#rooms .tour,#rooms .whole{display:none} #rooms .card{width:46vw} #rooms .steps button:not(.arrow){width:calc(22px*var(--s))} #rooms .bar{gap:calc(12px*var(--s))}}
-@media (max-width:620px){#rooms .card{width:92vw;bottom:calc(120px*var(--s));font-size:calc(16px*var(--s))} #rooms .wind{top:calc(14px*var(--s));padding:calc(10px*var(--s)) calc(12px*var(--s))} #rooms .wind .up,#rooms .steps{display:none} #rooms .bar{justify-content:space-between;gap:10px} #rooms .where{gap:12px} #rooms .where button{font-size:calc(18px*var(--s));white-space:nowrap} #rooms .mute,#rooms .race{padding-left:10px;padding-right:10px} #rooms h1{font-size:15vw} #rooms .line{display:none}}
 @media (prefers-reduced-motion:reduce){#rooms .mark i::after{animation:none}}

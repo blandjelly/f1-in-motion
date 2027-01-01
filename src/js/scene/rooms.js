@@ -1,22 +1,24 @@
 import * as THREE from 'three';
 import { V3, clamp, lerp, sstep } from './util.js';
 import { FIRST, MODULE, ZONES } from './pit-layout.js';
-import { FILM, HOME, MOVE, PLACES, TUNNEL_VIEWS } from './rooms-film.js';
+import { FILM, HOME, MOVE, PLACES, TUNNEL_VIEWS, startOf } from './rooms-film.js';
 import { around, createRoomCamera, ease, placeOn, travel } from './rooms-camera.js';
 import { HALL, buildTunnel } from './tunnel.js';
 import { buildAirflow } from './airflow.js';
 
 /* ---------- the garage and the wind tunnel: the way into the page ----------
-   Only with ?garage=test in the address (F1.gfx.garage); the page without it never builds any of this. The page's one car stands in the left bay of the
+   The first two chapters; ?garage=off leaves them out. The page's one car stands in the left bay of the
    team's garage in the pit building, up on the trestles of its mat, or on the road of a wind tunnel (tunnel.js) far outside the circuit.
-   A tour (FILM in rooms-film.js) goes through both; the visitor can leave it at any time and look at single parts (ui/rooms.js). What the rest of the scene asks for:
+   A tour (FILM in rooms-film.js) goes through both; the visitor can leave it at any time and look at single parts. ui/rooms.js ties them to the scrolling. What the rest of the scene asks for:
      on             'garage', 'tunnel', or null: then everything is as on the page
      where(), car   in place of F1.where() and F1.car; lift, roll: how high the car stands, and how far it has turned over on its way to the ceiling
      lamps          lights of both rooms for the ultra mode, each with `level` 0..1 and `moved` when its place has changed; level: all of them together
      focus          for the lens of the ultra mode: { p: point in the world, sharp: metres around it that are fully sharp, disc: how much the rest is blurred }
    and the page logic:
-     play(t), resume()    the tour from second t, or from where it was left;   show(room, k)  view k of a room, null: the whole car
-     film, t, caption, title, at (the view on show: a number, or null), speed and target (m/s), colours, camera.turn(), anchor(mark, v), leave() */
+     play(t), resume()    the tour from second t, or from where it was left in this room;   show(room, k)  view k of a room, null: the whole car
+     enter(room, tour)    the lamps go out and come on again in that room;   off()  back to the track;   left()  seconds of the tour in this room
+     moved(room), ended() set by the page logic: the tour has gone on to the next room by itself, or is over
+     film, t, caption, title, at (the view on show: a number, or null), speed and target (m/s), colours, camera.turn(), anchor(mark, v) */
 const BAY = { x: FIRST + MODULE - 3, z: ZONES.front + 4.1 }, LIFT = 0.232;      /* the middle of the mat and the height of the trestles: see garage_kit/build.py */
 /* what stands in the way of the cameras, as [x from, x to, z from, z to] in car axes: two fans, a stool, a screen and an engine cover. Cut out of the
    merged meshes here; if the garage becomes a chapter, garage_kit/build.py has to move them */
@@ -64,13 +66,15 @@ export async function buildRooms(scene, { TR, kit, pit, car: model, F1, aniso })
     camera, car: Object.create(F1.car), hidden: [], focus: { p: new V3(), sharp: 2.6, disc: 0 },
     where() { return room.on === 'tunnel' ? { x: mid.x, y: -mid.z, tx: 1, ty: 0, k: room.turn, i: 0 } : { x: at.x, y: -at.z, tx: nose.x, ty: -nose.z, k: room.turn, i: pit.at }; },
     play(t = 0) { Object.assign(room, { film: true, done: false, t, seg: null, view: null, next: null, from: null, speed: 0, settle: true }); camera.cut(); },
-    resume() { let t = 0, s = FILM[0]; for (const q of FILM) { s = q; if (t + q.time > room.t) break; t += q.time; } if (s.on !== room.on) { room.next = { t: 0, film: t }; return; } Object.assign(room, { film: true, done: false, t, from: camera.fresh ? null : camera.now, seg: null, view: null, ceiling: false }); },
+    resume() { let t = 0, k = 0; while (t + FILM[k].time <= room.t) t += FILM[k++].time; if (FILM[k].on !== room.on || !k) { k = FILM.findIndex(q => q.on === room.on) + 1; t = FILM.slice(0, k).reduce((a, q) => a + q.time, 0); } Object.assign(room, { film: true, done: false, t, from: camera.fresh ? null : camera.now, seg: null, view: null, ceiling: false }); },
+    enter(on, tour) { const t = tour && !F1.reduce ? startOf(on) : undefined; if (room.on && room.on !== on) room.next = { t: 0, on, k: null, film: t }; else if (t !== undefined) room.play(t); else { room.show(on, null); room.speed = on === 'tunnel' ? room.target * 0.5 : 0; } },
+    left() { let end = 0; for (let k = 0; FILM[k].on; k++) { end += FILM[k].time; if (end > room.t && FILM[k + 1].on !== FILM[k].on) break; } return end - room.t; },
     show(on, k = null) {
       if (room.on && room.on !== on) { room.next = { t: 0, on, k }; return; }
       const view = k === null ? rest(on) : (on === 'garage' ? PLACES : TUNNEL_VIEWS)[k], from = room.on && !room.done && !camera.fresh ? camera.now : null, to = placeOn(view, 0, on);
       Object.assign(room, { film: false, done: false, on, at: k, ceiling: !!view.ceiling, view: { view, t: 0, from, move: !from ? 0 : F1.reduce ? 0.01 : travel(from, to) } }); camera.release(); if (!from) camera.cut();
     },
-    leave, anchor: (mark, v) => v.set(...mark).applyMatrix4(model.root.parent.matrixWorld)
+    off, moved: null, ended: null, anchor: (mark, v) => v.set(...mark).applyMatrix4(model.root.parent.matrixWorld)
   };
   Object.defineProperties(room.car, Object.fromEntries(['v', 'aL', 'aT', 'aeroOpen', 'partial', 'temps', 'light', 'mode'].map(k => [k, { value: k === 'temps' ? [90, 90, 90, 90] : k === 'mode' ? 'grid' : 0, writable: true }])));
   let lit = 1;
@@ -89,8 +93,8 @@ export async function buildRooms(scene, { TR, kit, pit, car: model, F1, aniso })
     if (room.film) {
       if (!room.next) room.t += dt; let t = room.t, k = 0; while (k < FILM.length - 1 && t >= FILM[k].time) t -= FILM[k++].time;
       const q = FILM[k], last = FILM[k - 1];
-      if (q.on === null) { leave(); return; }
-      if (room.seg !== q) { if (room.seg) room.from = null; if (room.seg && room.seg.on !== q.on) { camera.cut(); room.speed = 0; } room.seg = q; room.held = q.view.stay && !camera.fresh ? camera.now : null; }
+      if (q.on === null) { off(); if (room.ended) room.ended(); return; }
+      if (room.seg !== q) { if (room.seg) room.from = null; if (room.seg && room.seg.on !== q.on) { camera.cut(); room.speed = 0; if (room.moved) room.moved(q.on); } room.seg = q; room.held = q.view.stay && !camera.fresh ? camera.now : null; }
       room.on = q.on; view = q.view.stay ? last.view : q.view;
       const from = room.from || (q.move ? { ...placeOn(last.view, last.time - (last.move || 0), q.on) } : null), move = room.from ? Math.max(q.move || 0, MOVE) : q.move || 0;
       pose = q.view.stay ? room.held || placeOn(view, 1e3, q.on) : from && t < move ? around(from, placeOn(view, 0, q.on), ease(t / move), q.on) : placeOn(view, t - move, q.on);
@@ -140,11 +144,10 @@ export async function buildRooms(scene, { TR, kit, pit, car: model, F1, aniso })
     return sstep(0, 1, work.glow) * room.level;
   }
   const show = () => { for (const o of room.hidden) o.visible = true; room.hidden.length = 0; };
-  /* the last cut, in the dark: the eyes of the driver on the grid, the page's own chapter Reflexes */
-  function leave() {
+  /* back to the track: everything as if these rooms did not exist */
+  function off() {
     if (room.done) return;
     Object.assign(room, { done: true, film: false, on: null, next: null, xray: 0, roll: 0, up: 0, caption: null, title: 0 }); F1.shot = null; if (!classic) scene.environmentIntensity = 1; setShine(1); if (strips) strips.emissiveIntensity = stripLight; if (lines) lines.mesh.visible = false; hall.group.visible = false; show(); for (const l of lamps) l.level = 0;
-    const s = document.getElementById('reflex'); document.documentElement.style.scrollBehavior = 'auto'; s.scrollIntoView({ block: 'center' }); F1.view.ps = F1.view.ids.indexOf('reflex'); setTimeout(() => { document.documentElement.style.scrollBehavior = ''; }, 300);
   }
   return room;
 }

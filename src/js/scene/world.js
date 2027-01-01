@@ -82,7 +82,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const masts = kit.glows(circuit.masts.map(m => m.p)), lampLevel = M.lamp.color.clone(); scene.add(masts.object);
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig, ending = buildEnding(scene, TR, kit, F1, camera, figure);
-  const rooms = F1.gfx.garage ? F1.rooms = await buildRooms(scene, { TR, kit, pit, car: mainCar, F1, aniso }) : null;   /* the test of the garage and the wind tunnel */
+  const rooms = F1.gfx.garage ? F1.rooms = await buildRooms(scene, { TR, kit, pit, car: mainCar, F1, aniso }).catch(e => { console.warn('Garage and wind tunnel not built:', e.message); return null; }) : null;   /* the first two chapters; without them the page opens on the grid */
   const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env, smoke, spray, rooms });
   const output = createOutput(renderer, scene, camera, { car: mainCar, smoke, spray });
 

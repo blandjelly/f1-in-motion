@@ -40,7 +40,7 @@ browsers offer WebGPU only there. `index.html` also opens with a double click, b
 | `npm run test:graphics` | the graphics mode switch and its fallbacks (~30 s) |
 | `npm run test:start` | the car waits on the grid until the visitor comes to Launch or the autopilot starts the lights (~40 s) |
 | `npm run test:sound` | the car sound (~30 s) |
-| `npm run test:rooms` | the garage and the wind tunnel behind `?garage=test`: clicks, keys, wind, ceiling, sound, draw calls (~45 s); `-- ultra` for the ultra mode |
+| `npm run test:rooms` | the garage and the wind tunnel, the first two chapters: tour, clicks, wind, sound, draw calls, scrolling, autopilot, the page without them (~50 s); `-- ultra` for the ultra mode, `-- page` for one part |
 | `npm run test:autopilot` | the whole autopilot run on a clock of its own (~30 s) |
 | `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
 | `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
@@ -65,7 +65,7 @@ says so. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#graphics-modes).
 
 `?rain=1` makes it rain in every chapter: [ARCHITECTURE.md](ARCHITECTURE.md#rain).
 
-`?garage=test` starts with a tour of the garage and the wind tunnel, with buttons on the car: [ARCHITECTURE.md](ARCHITECTURE.md#test-of-the-garage-and-the-wind-tunnel).
+`?garage=off` opens the page on the grid, without the garage and the wind tunnel: [ARCHITECTURE.md](ARCHITECTURE.md#the-garage-and-the-wind-tunnel).
 
 ## Adding a model to the surroundings
 
