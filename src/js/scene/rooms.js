@@ -15,10 +15,11 @@ import { buildAirflow } from './airflow.js';
      lamps          lights of both rooms for the ultra mode, each with `level` 0..1 and `moved` when its place has changed; level: all of them together
      focus          for the lens of the ultra mode: { p: point in the world, sharp: metres around it that are fully sharp, disc: how much the rest is blurred }
    and the page logic:
-     play(t), resume()    the tour from second t, or from where it was left in this room;   show(room, k)  view k of a room, null: the whole car
-     enter(room, tour)    the lamps go out and come on again in that room;   off()  back to the track;   left()  seconds of the tour in this room
+     play(t, tour)        the film from second t: the whole tour, or (tour: false) only the opening of this room, which ends at the whole car
+     resume(), pause()    the tour goes on from the part on show, or stops there;   show(room, k)  view k of a room, null: the whole car
+     enter(room, how)     the lamps go out and come on again in that room; how: 'tour', 'opening' or nothing (the whole car);   off()  back to the track;   left()  seconds of the tour in this room
      moved(room), ended() set by the page logic: the tour has gone on to the next room by itself, or is over
-     film, t, caption, title, at (the view on show: a number, or null), speed and target (m/s), colours, camera.turn(), anchor(mark, v) */
+     film, tour, t, caption, title, at (the view on show: a number, or null), speed and target (m/s), colours, camera.turn(), anchor(mark, v) */
 const BAY = { x: FIRST + MODULE - 3, z: ZONES.front + 4.1 }, LIFT = 0.232;      /* the middle of the mat and the height of the trestles: see garage_kit/build.py */
 /* what stands in the way of the cameras, as [x from, x to, z from, z to] in car axes: two fans, a stool, a screen and an engine cover. Cut out of the
    merged meshes here; if the garage becomes a chapter, garage_kit/build.py has to move them */
@@ -60,19 +61,24 @@ export async function buildRooms(scene, { TR, kit, pit, car: model, F1, aniso })
   let strips = null; pit.site && scene.traverse(o => { if (o.isMesh && o.material.name === 'M_Pit_Palette' && o.material.emissiveIntensity > 1 && !inside(o, hall.group)) strips = o.material; });
   const stripLight = strips ? strips.emissiveIntensity : 0;
 
-  const camera = createRoomCamera(), rest = on => ({ name: '', whole: true, way: [HOME[on]], sh: HOME[on].sh, mark: on === 'garage' ? [0.3, 0.7, 0] : [0.2, 0.62, 0.75] });
+  const camera = createRoomCamera(), rest = on => ({ name: '', ...(on === 'tunnel' && { name: TUNNEL_VIEWS[0].name, text: TUNNEL_VIEWS[0].text }), whole: true, way: [HOME[on]], sh: HOME[on].sh, mark: on === 'garage' ? [0.3, 0.7, 0] : [0.2, 0.62, 0.75] });
+  const opens = (on, t) => t < startOf(on) + FILM.find(q => q.on === on).time;   /* is second t in the opening of the room? */
   const room = {
-    on: 'garage', film: !F1.reduce, t: 0, seg: null, view: null, at: null, speed: 0, target: TOP, colours: 1, lamps, hall, lines, level: 0, lift: LIFT, roll: 0, up: 0, ceiling: false, xray: 0, turn: 0, caption: null, title: 0, done: false,
+    on: 'garage', film: !F1.reduce, tour: false, t: 0, seg: null, view: null, at: null, speed: 0, target: TOP, colours: 1, lamps, hall, lines, level: 0, lift: LIFT, roll: 0, up: 0, ceiling: false, xray: 0, turn: 0, caption: null, title: 0, done: false,
     camera, car: Object.create(F1.car), hidden: [], focus: { p: new V3(), sharp: 2.6, disc: 0 },
     where() { return room.on === 'tunnel' ? { x: mid.x, y: -mid.z, tx: 1, ty: 0, k: room.turn, i: 0 } : { x: at.x, y: -at.z, tx: nose.x, ty: -nose.z, k: room.turn, i: pit.at }; },
-    play(t = 0) { Object.assign(room, { film: true, done: false, t, seg: null, view: null, next: null, from: null, speed: 0, settle: true }); camera.cut(); },
-    resume() { let t = 0, k = 0; while (t + FILM[k].time <= room.t) t += FILM[k++].time; if (FILM[k].on !== room.on || !k) { k = FILM.findIndex(q => q.on === room.on) + 1; t = FILM.slice(0, k).reduce((a, q) => a + q.time, 0); } Object.assign(room, { film: true, done: false, t, from: camera.fresh ? null : camera.now, seg: null, view: null, ceiling: false }); },
-    enter(on, tour) { const t = tour && !F1.reduce ? startOf(on) : undefined; if (room.on && room.on !== on) room.next = { t: 0, on, k: null, film: t }; else if (t !== undefined) room.play(t); else { room.show(on, null); room.speed = on === 'tunnel' ? room.target * 0.5 : 0; } },
+    play(t = 0, tour = true) { Object.assign(room, { film: true, tour, done: false, t, seg: null, view: null, next: null, from: null, speed: 0, settle: true }); camera.cut(); },
+    pause() { if (room.film && opens(room.on, room.t)) room.tour = false; else if (room.film) room.show(room.on, room.at); },   /* an opening goes on to its end, or the lamps would jump */
+    resume() {
+      if (room.at !== null) { let end = 0; for (const q of FILM) { const from = end; end += q.time; if (q.view === room.view?.view) { if (room.t < from || room.t >= end) room.t = end; break; } } }   /* the visitor has gone on by hand: from there */
+      let t = 0, k = 0; while (t + FILM[k].time <= room.t) t += FILM[k++].time; if (FILM[k].on !== room.on || !k) { k = FILM.findIndex(q => q.on === room.on) + 1; t = FILM.slice(0, k).reduce((a, q) => a + q.time, 0); } Object.assign(room, { film: true, tour: true, done: false, t, from: camera.fresh ? null : camera.now, seg: null, view: null, ceiling: false }); },
+    enter(on, how) { const t = how && !F1.reduce ? startOf(on) : undefined, tour = how === 'tour'; if (room.on && room.on !== on) room.next = { t: 0, on, k: null, film: t, tour }; else if (t !== undefined) room.play(t, tour); else { room.show(on, null); room.speed = on === 'tunnel' ? room.target * 0.5 : 0; } },
     left() { let end = 0; for (let k = 0; FILM[k].on; k++) { end += FILM[k].time; if (end > room.t && FILM[k + 1].on !== FILM[k].on) break; } return end - room.t; },
     show(on, k = null) {
       if (room.on && room.on !== on) { room.next = { t: 0, on, k }; return; }
+      if (room.film) room.target = TOP;   /* the wind of the opening may still have been rising */
       const view = k === null ? rest(on) : (on === 'garage' ? PLACES : TUNNEL_VIEWS)[k], from = room.on && !room.done && !camera.fresh ? camera.now : null, to = placeOn(view, 0, on);
-      Object.assign(room, { film: false, done: false, on, at: k, ceiling: !!view.ceiling, view: { view, t: 0, from, move: !from ? 0 : F1.reduce ? 0.01 : travel(from, to) } }); camera.release(); if (!from) camera.cut();
+      Object.assign(room, { film: false, done: false, on, at: k, ceiling: !!view.ceiling, view: { view, t: 0, from, still: room.title > 0.9 || (k === null && !!room.caption?.whole), move: !from ? 0 : F1.reduce ? 0.01 : travel(from, to) } }); camera.release(); if (!from) camera.cut();
     },
     off, moved: null, ended: null, anchor: (mark, v) => v.set(...mark).applyMatrix4(model.root.parent.matrixWorld)
   };
@@ -88,8 +94,9 @@ export async function buildRooms(scene, { TR, kit, pit, car: model, F1, aniso })
     lit = Math.min(1, lit + dt * 1.1);
     if (room.next) {
       room.next.t += dt; lit = 1 - sstep(0, 0.5, room.next.t);
-      if (room.next.t > 0.6) { const n = room.next; room.next = null; room.on = null; lit = 0; if (n.film !== undefined) room.play(n.film); else { room.show(n.on, n.k); room.speed = n.on === 'tunnel' ? room.target * 0.5 : 0; } }
+      if (room.next.t > 0.6) { const n = room.next; room.next = null; room.on = null; lit = 0; if (n.film !== undefined) room.play(n.film, n.tour); else { room.show(n.on, n.k); room.speed = n.on === 'tunnel' ? room.target * 0.5 : 0; } }
     }
+    if (room.film && !room.tour && !room.next && !opens(room.on, room.t + dt)) room.show(room.on, null);
     if (room.film) {
       if (!room.next) room.t += dt; let t = room.t, k = 0; while (k < FILM.length - 1 && t >= FILM[k].time) t -= FILM[k++].time;
       const q = FILM[k], last = FILM[k - 1];
@@ -99,12 +106,13 @@ export async function buildRooms(scene, { TR, kit, pit, car: model, F1, aniso })
       const from = room.from || (q.move ? { ...placeOn(last.view, last.time - (last.move || 0), q.on) } : null), move = room.from ? Math.max(q.move || 0, MOVE) : q.move || 0;
       pose = q.view.stay ? room.held || placeOn(view, 1e3, q.on) : from && t < move ? around(from, placeOn(view, 0, q.on), ease(t / move), q.on) : placeOn(view, t - move, q.on);
       s = q.view.stay ? 10 : t - move * 0.85;
-      light = q.light ? n => q.light(t, n) : null; room.caption = !room.next && !q.view.stay && view.name && t > move * 0.55 && t < q.time - 0.2 ? view : null; room.title = q.title ? q.title(t) : 0;
+      light = q.light ? n => q.light(t, n) : null; room.caption = !room.next && !q.view.stay && view.name && t > move * 0.55 && (t < q.time - 0.2 || !room.tour) ? view : null; room.title = q.title ? q.title(t, room.tour) : 0;
       room.target = (q.speed ? q.speed(t) : 0) * TOP || (q.on === 'garage' ? TOP : 0); colours = q.colours ? q.colours(t) : 1; if (room.settle) { room.settle = false; room.speed = room.target; } room.at = (q.on === 'garage' ? PLACES : TUNNEL_VIEWS).indexOf(view); if (room.at < 0) room.at = null; room.ceiling = !!view.ceiling && s > 0.3;
     } else {
       const v = room.view; v.t += dt; view = v.view; s = v.t - v.move * 0.85;
       pose = v.from && v.t < v.move ? around(v.from, placeOn(view, 0, room.on), ease(v.t / v.move), room.on) : placeOn(view, v.t - v.move, room.on);
-      room.caption = view.name && v.t > v.move * 0.55 && !room.next ? view : null; room.title = 0;
+      room.caption = view.name && (v.still || v.t > v.move * 0.55) && !room.next ? view : null;
+      const titled = room.on === 'garage' && room.at === null && !room.next && (v.still || v.t > v.move * 0.55); room.title = clamp(room.title + (titled ? dt : -dt) / 0.45, 0, 1);
     }
     F1.shot = camera.follow(pose, dt, room.on);
     const act = view.act && s > 0 ? view.act(s) : {}, garage = room.on === 'garage';

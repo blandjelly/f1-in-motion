@@ -3,6 +3,7 @@
    Camera places in car axes: nose +x, up +y, the driver's right +z, metres above the floor (in the garage the car stands 0.23 m higher).
    A view:  name, text        what the card says; fact: one line in larger type
             mark              the point of the car it is about, in the car's own axes: the button on the car, the end of the card's line, and what the lens focuses on
+            spot              where its button sits while the whole car is on show, for a part that is hidden from there; left: its name stands on the left
             way               the camera: the first place is where it arrives; each other one is reached `move` seconds after it has waited `wait` seconds.
                               { p, t, fov }: camera, target, vertical field of view
             hold, move        how long the tour stays there, and how long it takes to come from the view before (MOVE when not given)
@@ -26,10 +27,10 @@ export const PLACES = [
     way: [{ p: [2.15, 1.22, 1.0], t: [0.12, 1.17, 0], fov: 36 }, { wait: 0.2, move: 5.4, p: [1.05, 1.27, 1.72], t: [0.1, 1.2, 0], fov: 34 }], act: s => ({ turn: 0.05 * Math.sin(Math.max(0, s) * 1.1) }), sharp: 0.9 },
   { name: 'Sidepod inlet', text: 'Air streams in here and cools the engine, the battery and the electronics. What is left over follows the bodywork to the rear.', fact: 'One inlet on each side', mark: [0.44, 0.62, 0.6], hold: 6.4,
     way: [{ p: [1.0, 1.2, 2.25], t: [-0.3, 0.78, 0.4], fov: 42 }, { wait: 1.1, move: 3.6, p: [1.55, 0.98, 1.12], t: [0.38, 0.86, 0.54], fov: 30 }], lamp: { p: [2.3, 1.9, 1.5], aim: [0.4, 0.85, 0.55], full: 9 }, sharp: 0.8 },
-  { name: 'Floor and diffuser', text: 'Under the car the air speeds up and sucks it onto the road. This is where most of the grip in fast corners comes from.', fact: 'Downforce for very little drag', mark: [-2.3, 0.2, 0.3], hold: 5, move: 4.6,
+  { name: 'Floor and diffuser', text: 'Under the car the air speeds up and sucks it onto the road. This is where most of the grip in fast corners comes from.', fact: 'Downforce for very little drag', mark: [-2.3, 0.2, 0.3], spot: [-0.75, 0.14, 0.78], left: true, hold: 5, move: 4.6,
     way: [{ p: [-2.98, 0.46, 0.85], t: [-2.1, 0.45, 0.05], fov: 58 }, { wait: 0.2, move: 5.2, p: [-3.02, 0.36, 0], t: [-2, 0.5, 0], fov: 66 }], lamp: { p: [-3.05, 0.95, 1.15], aim: [-2.2, 0.3, 0], full: 22 }, sharp: 0.9 },
-  { name: 'Rear wing', text: 'In corners it presses the rear wheels onto the road. On the straights it opens, lets the air through, and the car runs free.', fact: 'Opens on every long straight', mark: [-2.35, 0.9, 0], hold: 7.2, move: 3.4,
-    way: [{ p: [-3.3, 1.72, 1.45], t: [-2.1, 1.04, 0], fov: 46 }, { wait: 0.9, move: 5.6, p: [-3.22, 1.62, -1.4], t: [-2.1, 1.04, 0], fov: 46 }], act: s => ({ open: wave(s, 1.4, 2.4) }), sharp: 1 }
+  { name: 'Rear wing', text: 'In corners it presses the rear wheels onto the road. On the straights it opens, lets the air through, and the car runs free.', fact: 'Opens on every long straight', mark: [-2.35, 0.9, 0], spot: [-2.45, 0.95, 0.5], hold: 9, move: 3.4,
+    way: [{ p: [-3.3, 1.72, 1.45], t: [-2.1, 1.04, 0], fov: 46 }, { wait: 1.4, move: 5.2, p: [-0.5, 1.55, 1.75], t: [-2.2, 1.0, 0], fov: 42 }], act: s => ({ open: wave(s, 1.4, 2.4) }), sharp: 1 }
 ];
 export const TUNNEL_VIEWS = [
   { name: 'Wind tunnel', text: 'Here the road and the air move, and the car stands still. Smoke makes the wind visible.', mark: [0.2, 0.62, 0.75], whole: true, hold: 9,
@@ -55,7 +56,7 @@ const opening = { name: '', way: [{ p: [1.75, 1.12, 1.35], t: [0.1, 1.05, 0], fo
 export const MOVE = 3.1;   /* seconds from one view to the next in the tour */
 const stop = (on, view) => ({ on, view, move: view.move || MOVE, time: (view.move || MOVE) + view.hold });
 export const FILM = [
-  { on: 'garage', time: 12.4, view: opening, light: (t, k) => on(t, k, 1.1, 0.95), title: t => sstep(6.2, 7.6, t) * (1 - sstep(11.3, 12.2, t)) },
+  { on: 'garage', time: 12.4, view: opening, light: (t, k) => on(t, k, 1.1, 0.95), title: (t, tour) => sstep(6.2, 7.6, t) * (tour ? 1 - sstep(11.3, 12.2, t) : 1) },
   ...PLACES.map(view => stop('garage', view)),
   { on: 'garage', time: 1.7, view: { name: '', stay: true }, light: (t, k) => off(t, 3 - k, 0.1, 0.28) },
   { on: 'tunnel', time: 12, view: TUNNEL_VIEWS[0], light: (t, k) => on(t, k, 0.5, 0.45), speed: t => sstep(2.2, 9, t), colours: t => sstep(7.6, 9.6, t) },

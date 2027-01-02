@@ -40,7 +40,7 @@ browsers offer WebGPU only there. `index.html` also opens with a double click, b
 | `npm run test:graphics` | the graphics mode switch and its fallbacks (~30 s) |
 | `npm run test:start` | the car waits on the grid until the visitor comes to Launch or the autopilot starts the lights (~40 s) |
 | `npm run test:sound` | the car sound (~30 s) |
-| `npm run test:rooms` | the garage and the wind tunnel, the first two chapters: tour, clicks, wind, sound, draw calls, scrolling, autopilot, the page without them (~50 s); `-- ultra` for the ultra mode, `-- page` for one part |
+| `npm run test:rooms` | the garage and the wind tunnel, the first two chapters: landing page, openings, clicks, nothing on top of something else, wind, tour, sound, draw calls, scrolling, autopilot, the page without them (~50 s); `-- ultra` for the ultra mode, `-- page` for one part |
 | `npm run test:autopilot` | the whole autopilot run on a clock of its own (~30 s) |
 | `npm run screenshots -- 1920x1080` | the same pictures without a graphics card, in several minutes |
 | `npm run car:lite` | makes the light car model from the full one (see [Car model](#car-model)) |
@@ -84,7 +84,8 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 │  │  ├─ topbar.css           top bar, chapter menu, buttons (.ghost, .go)
 │  │  ├─ chapters.css         chapters and panels: hero, .pan, charts, eras, game, Finish
 │  │  ├─ hud.css              telemetry (bottom left) and timing with minimap (bottom right)
-│  │  ├─ overlays.css         loading message, toast, body.cutaway
+│  │  ├─ overlays.css         toast, body.cutaway
+│  │  ├─ loading.css          landing page while everything loads, message without 3D
 │  │  └─ responsive.css       @media breakpoints for narrow and short windows, reduced motion
 │  └─ js/
 │     ├─ main.js              page logic entry: 2D fallback and frame loop
@@ -149,6 +150,7 @@ The surroundings are finished. A new model can start as a grey box: leave it out
 | move something around the track, release a finished model (`READY`) | `src/js/scene/env-layout.js` |
 | change the pit stop: speed, how long it takes | `LANE` in `src/js/sim/physics.js`; the way the car takes in `src/js/sim/pit-lane.js`; the camera in `pitShot()` in `src/js/scene/camera.js` |
 | change the fallback car | `makeCar()` in `src/js/scene/car.js` |
+| change the landing page | `src/js/ui/loading.js`, `src/css/loading.css`; the picture: `node "../track model/lib/landing.cjs" .` |
 | add a file the page loads by address | `src/assets/` + the `ASSETS` list in `tools/build.mjs` |
 | add a chapter | a new `<section>` in `src/index.html` + a `case` in `pose()` (+ `data-from` if it needs a place of the lap) |
 

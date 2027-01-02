@@ -10,9 +10,9 @@ import { loadPitLane } from './pit-lane.js';
 import { loadEnvironment } from './environment.js';
 import { loadMarshal } from './marshal.js';
 import { loadGround } from './wear.js';
-import { download } from './util.js';
+import { download, filesProgress } from './util.js';
 
-const progress = () => window.F1.loading('Loading the 3D models…');   /* restarts the page's 20 s limit */
+const progress = filesProgress(4.1e6);   /* also restarts the page's 20 s limit */
 
 /* the light GLB car; without it (file://, blocked or stalled download) the car built in code takes its place */
 function loadCar(scene) {

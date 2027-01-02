@@ -19,7 +19,7 @@
                       that the graphics card has drawn what it was given. degrade() gives up one quality feature and
                       returns true, or false when only the resolution is left to lower                                   */
 import * as THREE from 'three';
-import { V3, clamp, lerp, makeRnd, sstep } from './util.js';
+import { FILES, V3, clamp, lerp, makeRnd, sstep } from './util.js';
 import { makeTextures } from './textures.js';
 import { makeMaterials } from './materials.js';
 import { AIR, addSky, cloudPicture } from './sky.js';
@@ -60,8 +60,9 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
 
   const { renderer, scene, camera, aniso, quality, targetPR, minFps } = await createStage();
   const [asset, lane, around, ground, figure] = await Promise.all([loadCar(scene), loadLane(), loadEnv(), loadSurface(), loadFigure()]);
-  const preparing = () => F1.loading('Preparing the 3D circuit…');   /* restarts the page's 20 s limit */
-  preparing();
+  /* part: how much of the building is done, 0..1; each report also restarts the page's 20 s limit */
+  let built = 0; const preparing = part => { built = part; F1.loading('Building the circuit', lerp(FILES, 1, part)); };
+  preparing(0);
   const T = makeTextures(aniso, rnd); Object.assign(T, makeWear(TR, F1.phys, aniso), ground); T.pace = { value: 0 }; T.wet = { value: 0 }; T.flow = { value: 0 }; T.clock = { value: 0 }; T.water = waterPicture(aniso); T.side = sidePicture(TR); T.lap = TR.Lc; T.clouds = cloudPicture(aniso); T.grain.anisotropy = T.grime.anisotropy = aniso;
   const M = kit.surfaces(makeMaterials(T), T);
   kit.air(scene);
@@ -83,7 +84,7 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
   const rig = createCameraRig(camera, TR, car, mainCar, pit, F1);
   const { P, Fw, Lw } = rig, ending = buildEnding(scene, TR, kit, F1, camera, figure);
   const rooms = F1.gfx.garage ? F1.rooms = await buildRooms(scene, { TR, kit, pit, car: mainCar, F1, aniso }).catch(e => { console.warn('Garage and wind tunnel not built:', e.message); return null; }) : null;   /* the first two chapters; without them the page opens on the grid */
-  const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env, smoke, spray, rooms });
+  preparing(0.15); const lights = createLights({ scene, TR, M, circuit, car: mainCar, pit, env, smoke, spray, rooms });
   const output = createOutput(renderer, scene, camera, { car: mainCar, smoke, spray });
 
   function resize() { const pr = targetPR(); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); output.resize(pr); camera.aspect = innerWidth / innerHeight; rig.fitEras(); }
@@ -166,11 +167,13 @@ export async function startScene({ createStage, kit, createLights, loadCar, load
      then with a real frame of each look, which also covers the shadows */
   const LOOKS = [0.2, 1, 0], setXray = x => { if (mainCar.setXray) mainCar.setXray(x, 0, 'Deploy'); };
   /* on a slow computer the first step alone can take longer than the page's limit, so the scene reports for up to a minute */
-  const alive = setInterval(preparing, 5000), enough = setTimeout(() => clearInterval(alive), 60000);
-  try { for (const x of LOOKS) { setXray(x); await output.compile(); preparing(); } }
+  /* STEPS: where the bar stands after each look, by the time they take; meanwhile it creeps towards the next one */
+  const STEPS = [0.7, 0.82, 0.93]; let step = 0;
+  const alive = setInterval(() => preparing(built + (STEPS[step] - built) * 0.05), 250), enough = setTimeout(() => clearInterval(alive), 60000);
+  try { for (const [k, x] of LOOKS.entries()) { setXray(x); await output.compile(); step = Math.min(k + 1, 2); preparing(STEPS[k]); } }
   finally { clearInterval(alive); clearTimeout(enough); }
   /* the passes of the ultra mode run once per frame of the browser, so each look needs its own (a hidden tab has none) */
-  for (warmX of LOOKS) { await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 250); }); render(0, 0); await output.finished(); }
+  for (warmX of LOOKS) { await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 250); }); render(0, 0); await output.finished(); preparing(0.95 + 0.025 * LOOKS.indexOf(warmX)); }
   warmX = null;
   /* loading does not count as a slow page, and a 50 Hz screen can never show more than 50 fps */
   watchAgain(4000); perf.min = Math.min(minFps, refresh() * 0.88);
