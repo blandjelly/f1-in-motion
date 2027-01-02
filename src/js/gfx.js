@@ -18,6 +18,8 @@
   const set = (store, k, v) => { try { window[store].setItem(k, v); return true; } catch (e) { return false; } };
   const url = new URL(location.href), known = m => (m === 'ultra' || m === 'classic' ? m : null);
 
+  document.documentElement.classList.add('loading');   /* the landing page, until ui/loading.js takes it away */
+
   const gfx = {
     mode: known(url.searchParams.get('gfx')) || known(get('localStorage', KEY)) || 'classic',
     supported: !!navigator.gpu && location.protocol !== 'file:',   /* file:// cannot load the model and the ultra script */

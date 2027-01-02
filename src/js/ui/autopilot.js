@@ -11,7 +11,8 @@ import { roomHere } from './rooms.js';
    It leaves a chapter when the text can have been read (data-dwell) and the car comes to the place where the next chapter begins (data-from,
    metres of the lap). So the car never has to jump, and whatever happened before evens out.
    AP.mode: idle; glide: scrolling to a chapter; dwell: staying in one; lights: waiting for the car to start, in Reflexes or in Launch;
-   tour: in the garage or the wind tunnel, which have a tour of their own (ui/rooms.js); it also takes the page from one to the other and to the grid */
+   tour: in the garage or the wind tunnel, which have a tour of their own (ui/rooms.js); it also takes the page from one to the other and to the grid. It runs
+   only on autopilot: whoever stops the autopilot there stops the tour */
 const autoBtns = $$('[data-auto]'), nextEl = $('#next'), toastEl = $('#toast');
 const AP = { on: false, mode: 'idle', i: 0, t0: 0, from: 0, to: 0, dur: 1, dwell: 1, leave: 0, check: 0, hand: false, onEnd: null, done: false };
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
@@ -52,7 +53,7 @@ function apStart() {
   const i = anchors.findIndex(a => a > y);
   glideTo(anchors[i], () => dwellAt(i));
 }
-function apStop(msg) { const r = F1.rooms; if (AP.mode === 'tour' && !msg && r && r.film) r.show(r.on, r.at);   /* Pause also stops the tour */
+function apStop(msg) { const r = F1.rooms; if (r && r.film) r.pause();
   AP.on = false; AP.mode = 'idle'; apUI(); if (msg) toast(msg); }
 function apStep(now) {
   if (AP.mode === 'glide') {
@@ -64,7 +65,7 @@ function apStep(now) {
     if (!loaded()) { nextEl.textContent = 'Loading'; return; }
     if (!roomHere(AP.i)) { if (AP.i) dwellAt(AP.i); else driveTo(1); return; }   /* the rooms did not come: as without 3D */
     if (!r.on || r.next) return;
-    AP.i = r.on === 'garage' ? 0 : 1; if (!r.film) r.resume();
+    AP.i = r.on === 'garage' ? 0 : 1; if (!r.film) r.resume(); else r.tour = true;
     const left = r.left(); AP.whole = Math.max(left, AP.whole || 0); if (left > AP.last) AP.whole = left; AP.last = left;
     autoBtns.forEach(b => b.style.setProperty('--w', ((1 - left / AP.whole) * 100).toFixed(1) + '%'));
     nextEl.textContent = `Next: ${secs[AP.i + 1].dataset.name} in ${Math.ceil(left)} s`;
@@ -85,7 +86,9 @@ function apStep(now) {
     else driveTo(AP.i + 1);
   }
 }
-autoBtns.forEach(b => b.addEventListener('click', () => (AP.on ? apStop() : apStart())));
+/* one more button that starts and pauses the autopilot; ui/rooms.js makes its own */
+function autoButton(b) { b.addEventListener('click', () => (AP.on ? apStop() : apStart())); }
+autoBtns.forEach(autoButton);
 function takeControl() { if (AP.mode !== 'idle' || AP.on) { const was = AP.on; AP.mode = 'idle'; if (was) apStop('Autopilot off: you have control'); } }
 addEventListener('wheel', takeControl, { passive: true });
 addEventListener('touchstart', takeControl, { passive: true });
@@ -102,4 +105,4 @@ addEventListener('keydown', e => {
 $('.brand').addEventListener('click', e => { e.preventDefault(); takeControl(); glideTo(0, null); });
 $('#regrid').addEventListener('click', () => { takeControl(); glideTo(anchors[chapter('reflex')], () => { toGrid(); flash(); }, 2600); });
 
-export { AP, toast, glideTo, dwellAt, apStart, apStop, apStep, takeControl };
+export { AP, toast, autoBtns, autoButton, glideTo, dwellAt, apStart, apStop, apStep, takeControl };

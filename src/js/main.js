@@ -4,7 +4,7 @@
    Rule for the ui/ modules, which import each other in a cycle: top-level code may only use
    core.js, state.js and sim/; anything from another ui/ module is used inside functions only
    (event handlers, the frame loop). Otherwise a module can run before the one it reads from. */
-import { F1, $ } from './core.js';
+import { F1 } from './core.js';
 import './sim/track.js';
 import './sim/weather.js';
 import { car, simStep } from './sim/physics.js';
@@ -21,17 +21,7 @@ import './ui/reaction-game.js';
 import { sndStep } from './ui/sound.js';
 import './ui/graphics.js';
 import { roomsStep } from './ui/rooms.js';
-
-/* ---------- 3D fallback ---------- */
-F1.no3d = () => {
-  if (F1.ready3d || document.body.classList.contains('no3d')) return;
-  if (F1.gfx.mode === 'ultra') { F1.gfx.choose('classic', 'Ultra graphics could not start, so classic graphics are on'); return; }
-  document.body.classList.add('no3d'); $('#load').textContent = 'The 3D view could not start in this browser; the live data still runs.';
-  F1.onReady();
-};
-let limit = setTimeout(F1.no3d, 20000);
-/* a scene that is still loading shows its progress and gets another 20 s */
-F1.loading = text => { $('#load').textContent = text; clearTimeout(limit); limit = setTimeout(F1.no3d, 20000); };
+import { loadingStep } from './ui/loading.js';
 
 /* ---------- main loop ---------- */
 let last = performance.now();
@@ -47,6 +37,7 @@ function frame(now) {
   if (F1.render) { try { F1.render(slow, now / 1000); } catch (e) { console.error(e); F1.render = null; } }
   sndStep(slow);
   roomsStep();
+  loadingStep();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

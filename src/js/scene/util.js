@@ -16,6 +16,17 @@ export function makeRnd(seed) {
 }
 /* bounding box [minX, minY, maxX, maxY] of a list of [x, y] points */
 export const bbox = P => P.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+/* progress of all files together for the landing page: they are the first FILES of its way, building the scene is the rest (world.js). bytes: about how much there is in all,
+   because a file is only known once it has begun, and some servers do not send the sizes */
+export const FILES = 0.4;
+export function filesProgress(bytes) {
+  const files = new Map();
+  return e => {
+    if (e && e.target) files.set(e.target, e);
+    const sum = k => [...files.values()].reduce((s, f) => s + (f[k] || 0), 0);
+    window.F1.loading('Loading the car and the circuit', FILES * Math.min(1, sum('loaded') / Math.max(bytes, sum('total'))));
+  };
+}
 /* a download that may be slow but not stuck: load(progress) starts it and returns its promise, which fails after `stall`
    milliseconds without new data, or after `most` in all */
 export const download = (load, { progress = () => {}, stall = 10000, most = 45000 } = {}) => new Promise((ok, no) => {

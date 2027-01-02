@@ -1,0 +1,17 @@
+/* The landing page while everything loads (ui/loading.js), and the message when the 3D view cannot start */
+.landing{position:fixed;inset:0;z-index:50;background:#07080b;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .9s,visibility .9s}
+html.loading .landing{opacity:1;visibility:visible;transition:none}
+html.loading{overflow:hidden;scrollbar-gutter:stable}
+html.loading .hud{visibility:hidden}
+.landing img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 50%}
+.landing::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#07080bd0,#07080b70 38%,#0000 62%),linear-gradient(#0000 62%,#07080bb0)}
+.landing .in{position:absolute;z-index:1;left:4vw;right:4vw;bottom:calc(56px*var(--s))}
+.landing .name{margin:0;font:italic 800 min(7.2vw,13.5vh)/.88 var(--disp);letter-spacing:-.015em;max-width:6em;text-shadow:0 calc(4px*var(--s)) calc(40px*var(--s)) #000a}
+.landing .state{display:flex;justify-content:space-between;align-items:baseline;margin:calc(44px*var(--s)) 0 calc(12px*var(--s));font:600 calc(17px*var(--s))/1 Barlow,sans-serif;color:var(--soft)}
+.landing .much{font:italic 800 calc(34px*var(--s))/1 var(--disp);color:var(--ink);font-variant-numeric:tabular-nums}
+.landing [role=progressbar]{height:calc(5px*var(--s));background:#fff2;transform:skewX(-24deg);overflow:hidden}
+.landing [role=progressbar] i{display:block;height:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(var(--f,0));transition:transform .9s cubic-bezier(.2,.7,.3,1)}
+.load{position:fixed;left:50%;bottom:calc(24px*var(--s));transform:translateX(-50%);z-index:25;font:600 calc(14px*var(--s)) Barlow;color:var(--soft);background:var(--panel);border:calc(1px*var(--s)) solid var(--line);border-radius:calc(999px*var(--s));padding:calc(9px*var(--s)) calc(16px*var(--s));white-space:nowrap}
+body:not(.no3d) .load{display:none}
+body.cutaway .load{opacity:0}
+@media (prefers-reduced-motion:reduce){.landing,.landing [role=progressbar] i{transition:none}}

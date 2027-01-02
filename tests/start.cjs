@@ -15,14 +15,15 @@ const cases = {
     await p.waitForFunction(() => F1.car.mode === 'race', null, { timeout: 12000 }); check('and then the car', true, 0);
   },
   async autopilot(p) {
-    await p.click('#auto'); await p.waitForFunction(() => F1.rooms.film); await p.evaluate(() => F1.rooms.play(130));   /* the end of the tour of the garage and the tunnel */
+    await p.click('#auto'); await p.waitForFunction(() => F1.rooms.film); await p.evaluate(() => { const r = F1.rooms; r.play(100); r.play(r.t + r.left() - 1.5); });   /* the end of the tour of the garage and the tunnel */
     await p.waitForFunction(() => !F1.rooms.on, null, { timeout: 8000 }); await p.waitForTimeout(6000); const s = await state(p);
     check('the autopilot first leaves time to read Reflexes', s.mode === 'grid' && s.lights === 0, s);
     await p.waitForFunction(() => F1.lights > 0, null, { timeout: 40000 }); check('and then starts the lights', true, 0);
   },
   async early(p, release) {
-    await go(p, 'launch'); await p.waitForTimeout(8000); const s = await state(p);
-    check('coming to Launch while the models load starts nothing yet', !s.ready && s.mode === 'grid' && s.lights === 0, s);
+    check('the landing page covers everything while the models load', await p.evaluate(() => !!document.elementFromPoint(innerWidth / 2, 20).closest('#landing') && document.querySelector('main').inert), 0);
+    await p.evaluate(() => document.querySelector('#launch').scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(8000); const s = await state(p);   /* as when a page opened further down is loaded again */
+    check('being at Launch while the models load starts nothing yet', !s.ready && s.mode === 'grid' && s.lights === 0, s);
     release(); await p.waitForFunction(() => F1.ready3d, null, { timeout: 60000 }); await p.waitForTimeout(2600); const t = await state(p);
     check('the lights start once the view is there', t.mode === 'grid' && t.lights > 0, t);
   },

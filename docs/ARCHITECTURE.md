@@ -32,12 +32,13 @@ index.html
 2. `scene/world.js` reads the circuit (`F1.track`), the car state (`F1.car`) and the scroll position (`F1.view`) from
    `F1`, builds the scene and sets `F1.render(dt, t)`. The loop in `main.js` calls it every frame once it exists.
 3. The scene waits for the car model. In classic, if `assets/f1_car_lite.glb` cannot load (`file://`, blocked download) or
-   takes over 10 s, the scene uses the car built in code and logs a warning. Ultra reports the progress of its 12 MB
-   download through `F1.loading()`, which also restarts the 20 s limit below, and both modes keep reporting while the shaders
-   compile (for up to a minute).
-4. When the scene is ready: `F1.ready3d = true`, class `body.ready` (the canvas fades in) and `F1.onReady()`.
+   takes over 10 s, the scene uses the car built in code and logs a warning.
+   Meanwhile the **landing page** (`#landing`, `ui/loading.js`, `css/loading.css`) covers everything: title, a picture of the car (`assets/landing.webp`), progress. `gfx.js` puts it up with the class
+   `loading` on `<html>`. Both modes report through `F1.loading(text, share)`, which also restarts the 20 s limit below: the files are the first 40 % (`filesProgress()` in `scene/util.js`), the rest is
+   building the scene, which takes longer than a fast download (`STEPS` in `world.js`, by measured times); while the shaders compile the bar creeps on, for up to a minute.
+4. When the scene is ready: `F1.ready3d = true`, class `body.ready` (the canvas fades in) and `F1.onReady()`. In the next frame, after the garage has taken the place of the page's own text, the landing page fades out (`loadingStep()`).
 5. If Three.js fails to load (no network, older browser), only the scene fails. After 20 s, or on a build
-   error, `F1.no3d()` goes back from ultra to classic, or in classic adds class `body.no3d` and changes the loading message; the telemetry keeps running.
+   error, `F1.no3d()` goes back from ultra to classic, or in classic adds class `body.no3d`, takes the landing page away and shows a message (`#load`); the telemetry keeps running.
 
 `F1` fields:
 
@@ -60,7 +61,7 @@ index.html
 | `F1.stage` (`renderer`, `scene`, `camera`, `car`, `pit`, `rig`, `output`, `perf`) | `scene/world.js` | console, tests |
 | `F1.sound` | `ui/sound.js` | console, tests |
 | `F1.shot` (`p`, `t`, `fov`, in car axes) | console, tests | `scene/camera.js`: replaces the chapter's camera |
-| `F1.no3d`, `F1.loading`, `F1.onReady` | `main.js`, `ui/start-lights.js` | scene |
+| `F1.no3d`, `F1.loading`, `F1.onReady` | `ui/loading.js`, `ui/start-lights.js` | scene |
 | `F1.simStep`, `F1.arrive`, `F1.pitStop`, `F1.restart`, `F1.longStraight`, `F1.bigStops`, `F1.launchData` | `sim/` and `ui/` modules | tests, console |
 
 ## Graphics modes
@@ -390,8 +391,9 @@ The dome's picture goes round it three times, so a scene has to fit together at 
 
 ### The garage and the wind tunnel
 
-The first two chapters, `#start` and `#tunnel`: a tour of about 2:10 through the team's garage and a wind tunnel, which the visitor can leave at any time to look at single parts of the car.
-It starts by itself as soon as the page has loaded. `?garage=off` (`F1.gfx.garage`) leaves both out; the page then opens on the grid.
+The first two chapters, `#start` and `#tunnel`: the team's garage and a wind tunnel, where the visitor clicks single parts of the car.
+Coming to a room for the first time plays its **opening** (12 s), which ends at the whole car with a button on every part. The **tour** of about 2:10 through all parts
+belongs to the autopilot: there is no second button for it. `?garage=off` (`F1.gfx.garage`) leaves both out; the page then opens on the grid.
 
 | File | What it does |
 |---|---|
@@ -400,13 +402,15 @@ It starts by itself as soon as the page has loaded. `?garage=off` (`F1.gfx.garag
 | `scene/rooms-camera.js` | the camera: round the car instead of through it, slow at both ends, and a damped spring over everything, so a click in the middle of a move never jerks |
 | `scene/tunnel.js` | the hall from Blender (`wind_tunnel.glb`, in classic `_lite`), moving belts, the fan, the screens of the control room; without the file a bare room |
 | `scene/airflow.js`, `streams()` in both kits | the lines of air from `assets/airflow.json`, white or coloured by speed; calculated in `../track model/airflow/` |
-| `ui/rooms.js`, `css/rooms.css` | buttons on the car, the card with its line to the part, the panel of the wind, the bar; `&bare` hides buttons and bar |
+| `ui/rooms.js`, `css/rooms.css` | title, buttons on the car, the card with its line to the part and its two buttons, the panel of the wind, the ways to the next chapters; `&bare` hides everything to click |
 | `audio/rooms.js` | lamps, hum, fan and wind, in place of the car's sound |
 
 - `F1.rooms.on` is `'garage'`, `'tunnel'` or `null`. While it is set, `world.js` takes the place and the state of the car from `rooms.where()` and `rooms.car`
   instead of `F1.where()` and `F1.car`, and the camera from `F1.shot`. The simulation goes on untouched: the car waits on the grid.
 - A view has a `mark`, a point of the car: there sits its button, there ends the line of the card, and there the lens of the ultra mode focuses (`rooms.focus`, read by `ultra/lens.js`).
-  `sharp` is how many metres around it are fully sharp.
+  `sharp` is how many metres around it are fully sharp. A part that is hidden while the whole car is on show has a `spot` for its button, so that all parts can always be reached from there.
+- **The ways through a room:** a card leads back ("Whole car") or on ("Next: …", from the last part to the next chapter); the arrow keys do the same, Esc shows the whole car. Parts already seen get a grey ring.
+- **The slider of the wind** has a handle with arrows that pulses, and a line that says so, until it has been used. "Drive on the ceiling" raises the wind by itself when it is too slow.
 - The garage is the one of the pit building. The car stands on the trestles that are part of its mat. Cabinets, benches and stands leave the cameras little room: try a new place with `../track model/lib/rooms_shots.cjs`.
 - The tunnel stands 900 m beyond the circuit, where no lamp of the circuit reaches. Everything else is hidden while the camera is in it, except groups with lights: taking
   lights away would build all shaders again.
@@ -416,10 +420,10 @@ It starts by itself as soon as the page has loaded. `?garage=off` (`F1.gfx.garag
 - The colour of the air is its speed: blue slower than the wind, green equal, yellow and red faster. Lines with `to` go into the sidepods, the airbox and the brakes, or come out at the
   tail; how much air goes in was assumed, not calculated. A view with `inlets` fades all other lines.
 - **Scrolling** (`follow()` in `ui/rooms.js`): halfway between the two sections the lamps go out and come on again in the other room; halfway to Reflexes the picture cuts to the track (`flash()`).
-  A glide that only passes by goes straight to where it leads. The first visit to a room gets its tour, later ones show the whole car.
+  A glide that only passes by goes straight to where it leads. The first visit to a room gets its opening, later ones show the whole car; on autopilot it is the tour.
 - **The tour takes the page along**: `rooms.moved` and `rooms.ended` move the scroll position with `jumpTo()`, in the dark. It ends at the eyes of the driver on the grid, the chapter Reflexes.
-- **The autopilot** leaves these two chapters to the tour (`AP.mode` is `tour`), so their `data-dwell` counts only without the rooms. Pausing it pauses the tour. "Back to the grid" in Finish leads to Reflexes.
-- **Without 3D**, or if the rooms could not be built, the two sections show their own texts and the first is called Start again. While the page loads, the hero is the title screen.
+- **The autopilot** leaves these two chapters to the tour (`AP.mode` is `tour`), so their `data-dwell` counts only without the rooms. Stopping it in any way stops the tour (`rooms.pause()`; an opening goes on to its end), and it goes on from the part on show (`rooms.resume()`). "Back to the grid" in Finish leads to Reflexes.
+- **Without 3D**, or if the rooms could not be built, the two sections show their own texts and the first is called Start again. While the page loads, the landing page covers everything.
 - With reduced motion the tour does not start by itself and the camera cuts from view to view.
 
 ### Motion blur in classic
